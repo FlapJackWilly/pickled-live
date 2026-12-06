@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>picklED Live</title>
+<style>
+/* VOICE: courtside scoreboard, glanceable from across the fence
+   IDEA: the stadium scorebug: two big numbers, the call, who's serving
+   PICTURE: a to-scale court drawn sideways with the serving side lit
+   COLOUR/TYPE: black, court blue and green, lime accent; Barlow Condensed numbers
+   LAYOUT: one screen, scores flank the court, stacks on phones */
+:root{color-scheme:dark;--bg:#0b0d0c;--ink:#f2f5ef;--dim:#9aa39a;--lime:#c8f03c;--a:#4aa3ff;--b:#ff8a3d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Barlow",system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700&family=Barlow+Condensed:wght@700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:10px;padding:14px max(4vw,16px)}
+.dot{width:10px;height:10px;border-radius:50%;background:#ff3b30;animation:p 1.6s infinite}
+@keyframes p{50%{opacity:.25}}
+header b{font:800 15px "Barlow Condensed";letter-spacing:.06em}
+header span{margin-left:auto;color:var(--dim);font-size:14px}
+</style>
+<header><div class="dot" id="dot"></div><b id="badge">LIVE</b><span id="meta">Connecting…</span></header>
+
+<style>
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr) minmax(0,1fr);gap:18px;align-items:center;padding:0 max(4vw,16px) 24px}
+.team{text-align:center}
+.team .n{font:700 clamp(15px,2.2vw,22px)/1.2 "Barlow";overflow-wrap:anywhere}
+.team .s{font:800 clamp(72px,13vw,170px)/1 "Barlow Condensed";font-variant-numeric:tabular-nums;transition:color .3s}
+.team .g{display:flex;gap:6px;justify-content:center;margin-top:6px}
+.team .g i{width:10px;height:10px;border-radius:50%;background:#ffffff26}
+.team.serve .s{color:var(--lime)}
+.team .tag{font:800 12px "Barlow Condensed";letter-spacing:.08em;color:var(--lime);min-height:16px}
+.mid{text-align:center}
+.call{font:800 clamp(34px,6vw,64px)/1 "Barlow Condensed";color:var(--lime);margin-bottom:10px}
+.court{width:100%;height:auto;display:block;border-radius:16px}
+.hist{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.hist span{background:#ffffff14;border-radius:99px;padding:4px 12px;font:700 14px "Barlow";font-variant-numeric:tabular-nums}
+@media(max-width:700px){main{grid-template-columns:1fr 1fr}.mid{grid-column:1/-1;order:-1}}
+.msg{grid-column:1/-1;text-align:center;color:var(--dim);padding:60px 10px}
+footer{color:var(--dim);font-size:13px;text-align:center;padding:0 16px 18px}
+footer a{color:var(--lime)}
+</style>
+<main id="main"><p class="msg">Loading the game…</p></main>
+<footer>Scored live on Apple Watch with picklED. Updates every few seconds.</footer>
+
+<script>
+{
+// ---- Set these once (see the setup notes) ----
+const CONTAINER = "iCloud.com.ed.picklED";
+const API_TOKEN = "068b2efb7f38c1ecd8f0068699d6b964844dbf5b700072c0e5a09ef9e9467e1a";
+// TestFlight / App Store copies post to "production"; copies installed from Xcode post to "development".
+// The page looks in production first, then development, and remembers where it found the game.
+const ENVIRONMENTS = ["production", "development"];
+// ----------------------------------------------
+
+const code = (new URLSearchParams(location.search).get("g") || location.hash.slice(1) || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let last = "", envIndex = 0;
+
+function courtSVG(servingA, finished) {
+  // 44 x 20 ft court, 2.5 ft run-off, kitchen 7 ft each side of the net.
+  const L = 44, W = 20, m = 2.5, k = 7, X = v => (m + v), Y = v => (m + v);
+  const lit = finished ? "" : `<rect x="${X(servingA ? 0 : 29)}" y="${Y(0)}" width="15" height="20" fill="#c8f03c" opacity=".16"/>`;
+  return `<svg class="court" viewBox="0 0 ${L + 2*m} ${W + 2*m}" role="img" aria-label="Court">
+    <rect width="100%" height="100%" fill="#215c45"/>
+    <rect x="${X(0)}" y="${Y(0)}" width="${L}" height="${W}" fill="#1a4d8c"/>
+    <rect x="${X(22 - k)}" y="${Y(0)}" width="${2*k}" height="${W}" fill="#127369"/>
+    ${lit}
+    <g stroke="#fff" stroke-width=".28" fill="none">
+      <rect x="${X(0)}" y="${Y(0)}" width="${L}" height="${W}"/>
+      <path d="M${X(22-k)} ${Y(0)}V${Y(W)}M${X(22+k)} ${Y(0)}V${Y(W)}M${X(0)} ${Y(10)}H${X(22-k)}M${X(22+k)} ${Y(10)}H${X(L)}"/>
+    </g>
+    <rect x="${X(22)-.15}" y="${Y(-1)}" width=".3" height="${W+2}" fill="#fff"/>
+    ${finished ? "" : `<circle cx="${servingA ? X(-.6) : X(L+.6)}" cy="${Y(15)}" r=".9" fill="#c8f03c" stroke="#000" stroke-width=".1"><title>Serving</title></circle>`}
+  </svg>`;
+}
+
+function render(f) {
+  const v = k => f[k]?.value;
+  const finished = v("finished") === 1, servingA = v("servingA") === 1;
+  const gamesToWin = (() => { try { return JSON.parse(v("state")).config.gamesToWin || 1 } catch { return 1 } })();
+  const dots = n => Array.from({length: gamesToWin}, (_, i) => `<i style="background:${i < n ? "var(--lime)" : ""}"></i>`).join("");
+  const team = (name, score, games, serve, color) => `
+    <div class="team${serve ? " serve" : ""}">
+      <div class="n" style="color:${color}">${esc(name)}</div>
+      <div class="s">${esc(score)}</div>
+      <div class="g">${dots(games)}</div>
+      <div class="tag">${serve ? "SERVING" : ""}</div>
+    </div>`;
+  const hist = (v("games") || "").split(",").filter(Boolean).map((g, i) => `<span>G${i + 1} ${esc(g)}</span>`).join("");
+  $("main").innerHTML =
+    team(v("teamA"), v("scoreA"), v("gamesA") || 0, !finished && servingA, "var(--a)") +
+    `<div class="mid"><div class="call">${finished ? "Final" : esc(v("call"))}</div>${courtSVG(servingA, finished)}<div class="hist">${hist}</div></div>` +
+    team(v("teamB"), v("scoreB"), v("gamesB") || 0, !finished && !servingA, "var(--b)");
+  const court = v("court"), host = v("host");
+  $("badge").textContent = finished ? "FINAL" : (court ? `LIVE · ${court}` : "LIVE");
+  $("dot").style.display = finished ? "none" : "";
+  const upd = v("updated") ? new Date(v("updated")) : null;
+  $("meta").textContent = [host && `Scored by ${host}`, finished ? null : `Game ${v("gameNumber") || 1}`, upd && `updated ${upd.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}`].filter(Boolean).join(" · ");
+  document.title = `${v("scoreA")}–${v("scoreB")} · picklED Live`;
+  return finished;
+}
+
+async function tick() {
+  if (!code) { $("main").innerHTML = `<p class="msg">This link is missing its game code.</p>`; return; }
+  let finished = false;
+  try {
+    let rec = null;
+    for (let tries = 0; tries < ENVIRONMENTS.length && !rec; tries++) {
+      const env = ENVIRONMENTS[envIndex];
+      const r = await fetch(`https://api.apple-cloudkit.com/database/1/${CONTAINER}/${env}/public/records/lookup?ckAPIToken=${encodeURIComponent(API_TOKEN)}`, {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({records: [{recordName: code}]})
+      });
+      const j = await r.json().catch(() => ({}));
+      const found = j.records && j.records[0];
+      if (found && !found.serverErrorCode) rec = found;
+      else if (!last) envIndex = (envIndex + 1) % ENVIRONMENTS.length;   // not found here: try the other one
+      else break;
+    }
+    if (!rec) {
+      $("main").innerHTML = `<p class="msg">Game ${esc(code)} isn't sharing right now. It may not have started, or sharing was turned off.</p>`;
+    } else {
+      const key = JSON.stringify(rec.fields);
+      if (key !== last) { last = key; finished = render(rec.fields); }
+      else finished = rec.fields.finished?.value === 1;
+    }
+  } catch (e) {
+    $("meta").textContent = "Reconnecting…";
+  }
+  setTimeout(tick, finished ? 30000 : 3000);
+}
+tick();
+}
+</script>
+</body>
+</html>
