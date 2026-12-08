@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Send your score · picklED</title>
+<meta name="theme-color" content="#0b0f12">
+<style>
+  :root { --lime: #cdee29; --bg: #0b0f12; --card: #161c21; --dim: #9aa4ad; --a: #2a8cfa; --b: #fa6644; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: #fff; font: 17px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Rounded", system-ui, sans-serif;
+         display: flex; min-height: 100vh; align-items: center; justify-content: center; padding: 24px; }
+  main { width: 100%; max-width: 420px; }
+  .brand { font-weight: 900; letter-spacing: -0.5px; font-size: 22px; margin-bottom: 18px; }
+  .brand b { color: var(--lime); }
+  .card { background: var(--card); border-radius: 22px; padding: 20px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .sub { color: var(--dim); font-size: 15px; margin-bottom: 16px; }
+  .team { font-weight: 800; font-size: 19px; }
+  .a { color: var(--a); } .b { color: var(--b); }
+  .vs { color: var(--dim); font-weight: 700; margin: 4px 0; }
+  .btn { display: block; text-align: center; text-decoration: none; background: var(--lime); color: #000; font-weight: 900;
+         padding: 16px; border-radius: 16px; margin-top: 20px; font-size: 18px; }
+  .or { color: var(--dim); font-size: 15px; margin-top: 18px; }
+  code { background: #222b31; color: var(--lime); padding: 2px 8px; border-radius: 8px; font-size: 16px; }
+  .err { color: var(--dim); }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">pickl<b>ED</b></div>
+  <div class="card" id="card"><p class="err">This score link looks incomplete. Reply to the text with your court and score instead.</p></div>
+</main>
+<script>
+  // The link carries the game itself (no server needed): ?d=<base64url JSON>
+  function decode(d) {
+    d = d.replace(/-/g, "+").replace(/_/g, "/");
+    while (d.length % 4) d += "=";
+    const bytes = Uint8Array.from(atob(d), c => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  try {
+    const d = new URLSearchParams(location.search).get("d");
+    const g = decode(d);
+    const app = "pickled://score?d=" + encodeURIComponent(d);
+    document.getElementById("card").innerHTML =
+      `<h1>${esc(g.n)}</h1>
+       <div class="sub">${esc(g.r)} · Court ${esc(g.c)}</div>
+       <div class="team a">${esc(g.a)}</div>
+       <div class="vs">vs</div>
+       <div class="team b">${esc(g.b)}</div>
+       <a class="btn" href="${app}">Send score in picklED</a>
+       <div class="or">No picklED? Just reply to the text:<br><code>C${esc(g.c)} 11-7</code> (${esc(g.a.split(" & ")[0])}'s team first)</div>`;
+    // Try the app right away; if it isn't installed, the page stays.
+    setTimeout(() => { location.href = app; }, 300);
+  } catch (e) { /* keep the fallback message */ }
+</script>
+</body>
+</html>
