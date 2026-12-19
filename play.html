@@ -120,6 +120,28 @@ function sbHeaders(extra) {
   if (SB_KEY.startsWith("eyJ")) h.Authorization = `Bearer ${SB_KEY}`;
   return h;
 }
+// Read from the web database: newest first.
+async function sbGet(query) {
+  if (!SB_URL || !SB_KEY) return [];
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/web_feed?${query}`, { headers: sbHeaders({}) });
+    if (!r.ok) { lastError = `web database ${r.status}`; return []; }
+    return await r.json();
+  } catch (e) { lastError = "no connection"; return []; }
+}
+let lastError = "";
+async function loadRoster() {
+  const rows = await sbGet(`event=eq.${EVENT.toLowerCase()}&kind=eq.roster&select=payload&order=created_at.desc&limit=1`);
+  if (rows[0]?.payload) return rows[0].payload;
+  const j = await ck("lookup", { records: [{ recordName: `roster-${EVENT}` }] });   // backup: iCloud
+  return payload(j?.records?.[0]);
+}
+async function loadCalls(pid) {
+  const rows = await sbGet(`event=eq.${EVENT.toLowerCase()}&kind=eq.call&player=eq.${pid.toLowerCase()}&select=payload&order=created_at.desc&limit=5`);
+  const web = rows.map(r => r.payload).filter(Boolean);
+  if (web.length) return web;
+  return [...await feed(`upnext:${pid}`), ...await feed(`clock:${pid}`)];           // backup: iCloud
+}
 async function sb(row) {
   if (!SB_URL || !SB_KEY) return false;
   try {
@@ -278,7 +300,7 @@ let polling = false;
 async function poll() {
   if (polling || !me) return; polling = true;
   while (me) {
-    const calls = [...await feed(`upnext:${me.id}`), ...await feed(`clock:${me.id}`)]
+    const calls = (await loadCalls(me.id))
       .filter(c => appDate(c.at) > Date.now() - 3 * 3600 * 1000)
       .sort((a, b) => appDate(a.at) - appDate(b.at));
     const newest = calls[calls.length - 1];
@@ -303,9 +325,15 @@ async function poll() {
   if (!EVENT) { $("app").innerHTML = `<div class="card"><p>This check-in link is incomplete. Scan the organizer's code again.</p></div>`; return; }
   // iPhones with picklED: open the app (the page stays if it isn't installed).
   if (ios && !me) setTimeout(() => { location.href = `pickled://checkin/${EVENT}`; }, 400);
-  const j = await ck("lookup", { records: [{ recordName: `roster-${EVENT}` }] });
-  roster = payload(j?.records?.[0]);
-  if (!roster) { $("app").innerHTML = `<div class="card"><p>Couldn't find this event yet. Ask the organizer to open their check-in code, then scan again.</p></div>`; return; }
+  // The organizer's phone puts the list up when they open the check-in code; keep looking for a minute.
+  for (let i = 0; i < 12 && !roster; i++) {
+    roster = await loadRoster();
+    if (!roster) {
+      $("app").innerHTML = `<div class="card"><span class="spin"></span> <span class="muted">Waiting for the organizer's check-in code… Keep their code open on their phone.</span></div>`;
+      await new Promise(r => setTimeout(r, 5000));
+    }
+  }
+  if (!roster) { $("app").innerHTML = `<div class="card"><p>Couldn't find this event yet. Ask the organizer to open their check-in code in picklED, then scan again.</p><p class="small muted">${esc(lastError || "event " + EVENT.slice(0, 8))}</p></div>`; return; }
   roster.players.forEach(p => p.id = String(p.id).toUpperCase());
   if (me && roster.players.some(p => p.id === me.id)) { home(); poll(); } else { me = null; pickName(null); }
 })();
