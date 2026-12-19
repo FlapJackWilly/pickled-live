@@ -31,7 +31,7 @@
   .btn { display:block; width:100%; text-align:center; text-decoration:none; background:var(--lime); color:#000; padding:16px; font-size:20px;
          border-radius:4px; margin-top:14px; font-family:"Barlow Condensed",sans-serif; font-weight:800; text-transform:uppercase; letter-spacing:.05em; }
   .btn.ghost { background:var(--steel); color:#fff; }
-  .btn:disabled { opacity:.4; }
+  .btn:disabled, .btn.dim { opacity:.4; }
   .list button { display:flex; width:100%; justify-content:space-between; align-items:center; background:var(--panel); color:#fff;
                  padding:14px 16px; margin:6px 0; border-radius:4px; font-size:18px; font-weight:600; border-left:4px solid transparent; }
   .list button.on { border-left-color:var(--lime); background:#20202a; }
@@ -78,6 +78,9 @@
   .photos { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px; }
   .photos img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:4px; display:block; }
   .photos img:only-child { grid-column:span 2; aspect-ratio:auto; }
+  .sheet { position:fixed; inset:0; background:rgba(0,0,0,.7); display:flex; align-items:flex-end; justify-content:center; z-index:10; padding:12px; }
+  .sheetbox { width:100%; max-width:460px; background:#1d1d25; border-top:3px solid var(--lime); border-radius:8px; padding:18px 16px calc(14px + env(safe-area-inset-bottom)); text-align:center; }
+  .sheetbox .btn { margin-top:10px; }
   .lightbox { position:fixed; inset:0; background:rgba(0,0,0,.92); display:flex; align-items:center; justify-content:center; z-index:9; padding:16px; }
   .lightbox img { max-width:100%; max-height:100%; border-radius:4px; }
 </style>
@@ -302,8 +305,8 @@ function scoreboard() {
         </div>
         <p class="small muted tapnote">Tap a score to type it, or use +1 as you play.</p>
         ${up ? `<div class="banner">TIME! Next point wins</div>` : ""}
-        <button class="btn" id="save" ${s.mine === s.theirs ? "disabled" : ""}>Save ${s.mine}–${s.theirs}</button>
-        <p class="small muted">The score goes straight to the event when you save.</p>
+        <button class="btn ${s.mine === s.theirs ? "dim" : ""}" id="save">Save ${s.mine}–${s.theirs}</button>
+        <p class="small muted" id="savenote">The score goes straight to the event when you save.</p>
       </div>`;
     if (ends) tick(ends);
     $("back").onclick = e => { e.preventDefault(); keepAwake(false); home(); };
@@ -314,10 +317,12 @@ function scoreboard() {
       draw();
     });
     document.querySelectorAll(".minus").forEach(b => b.onclick = () => { s[b.dataset.m] = Math.max(0, s[b.dataset.m] - 1); store.set(key, s); draw(); });
-    $("save").onclick = () => save();
+    // Don't let the tap close the keyboard first (on iPhone that moves the page and the tap misses Save).
+    $("save").addEventListener("pointerdown", e => e.preventDefault());
+    $("save").onclick = () => { document.activeElement?.blur?.(); save(); };
     // Typing a score: tap the big number, the number pad opens, type, Next jumps to their score.
     const fixSave = () => {
-      const b = $("save"); b.disabled = s.mine === s.theirs; b.textContent = `Save ${s.mine}–${s.theirs}`;
+      const b = $("save"); b.classList.toggle("dim", s.mine === s.theirs); b.textContent = `Save ${s.mine}–${s.theirs}`;
     };
     document.querySelectorAll("input.score").forEach(inp => {
       // Start empty so whatever you type replaces the old number (it shows faintly until you type).
@@ -337,13 +342,31 @@ function scoreboard() {
       };
     });
   };
+  // Asks on the page itself: some phones' browsers block pop-up confirm boxes, which made Save look dead.
+  const ask = () => new Promise(done => {
+    const sheet = document.createElement("div");
+    sheet.className = "sheet";
+    sheet.innerHTML = `<div class="sheetbox">
+        <div class="cond small muted">Send to the organizer?</div>
+        <div class="disp" style="font-size:64px;margin:6px 0 2px">${s.mine}–${s.theirs}</div>
+        <div class="small muted">${esc(["You", ...(c.partners || [])].join(" & "))} vs ${esc(c.opponents.join(" & "))}</div>
+        <button class="btn" id="yes">Send score</button>
+        <button class="btn ghost" id="no">Keep scoring</button></div>`;
+    document.body.appendChild(sheet);
+    const close = v => { sheet.remove(); done(v); };
+    sheet.querySelector("#yes").onclick = () => close(true);
+    sheet.querySelector("#no").onclick = () => close(false);
+    sheet.onclick = e => { if (e.target === sheet) close(false); };
+  });
   const save = async () => {
-    if (!confirm(`Send ${s.mine}–${s.theirs} to the organizer?`)) return;
+    if (s.mine === s.theirs) { $("savenote").textContent = "Games can't end in a tie. Fix the score, then save."; return; }
+    if (!(await ask())) return;
     $("save").disabled = true; $("save").textContent = "Sending…";
     const ok = await sb({ event: EVENT.toLowerCase(), kind: "score", player: me.id.toLowerCase(), match: c.id.toLowerCase(),
                           payload: { mine: s.mine, theirs: s.theirs, by: me.name, at: new Date().toISOString() } });
     if (ok) { store.set(`pickled.sent.${c.id}`, true); keepAwake(false); home(); buzz(); }
-    else { $("save").disabled = false; $("save").textContent = `Save ${s.mine}–${s.theirs}`; alert("Couldn't send. Check your connection and try again."); }
+    else { $("save").disabled = false; $("save").textContent = `Save ${s.mine}–${s.theirs}`;
+           $("savenote").innerHTML = `<span style="color:#ff8a65">Couldn't send. Check your connection and tap Save again.</span>`; }
   };
   draw();
 }
