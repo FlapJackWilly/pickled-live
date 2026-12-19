@@ -50,6 +50,10 @@
   .side.them { background:linear-gradient(180deg,rgba(255,90,31,.33),rgba(255,90,31,.10)); border-top:5px solid var(--b); }
   .side .names { font-size:15px; font-weight:700; min-height:40px; }
   .side .score { font-size:110px; line-height:1; margin:6px 0; font-variant-numeric:tabular-nums; }
+  input.score { width:100%; background:rgba(0,0,0,.22); border:2px solid transparent; border-radius:8px; color:#fff; text-align:center; font-family:inherit; padding:0; caret-color:var(--lime); -webkit-appearance:none; }
+  input.score::placeholder { color:rgba(255,255,255,.3); }
+  input.score:focus { outline:none; border-color:var(--lime); background:rgba(0,0,0,.4); }
+  .tapnote { text-align:center; margin:2px 0 8px; }
   .side .plus { width:100%; padding:18px 0; font-size:30px; font-weight:800; background:rgba(255,255,255,.14); color:#fff; border-radius:6px; }
   .side .minus { margin-top:6px; width:100%; padding:8px 0; background:transparent; color:var(--dim); font-size:15px; }
   .banner { margin-top:10px; padding:10px 12px; background:var(--red); border-radius:4px; font-weight:700; text-align:center; }
@@ -256,10 +260,11 @@ function scoreboard() {
         <div id="clock"></div>
         <div class="board">
           <div class="side me"><div class="names">${esc(["You", ...(c.partners || [])].join(" & "))}</div>
-            <div class="score disp">${s.mine}</div><button class="plus" data-t="mine">+1</button><button class="minus" data-m="mine">−1</button></div>
+            <input class="score disp" id="in-mine" data-t="mine" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" enterkeyhint="next" autocomplete="off" aria-label="Your score" value="${s.mine}"><button class="plus" data-t="mine">+1</button><button class="minus" data-m="mine">−1</button></div>
           <div class="side them"><div class="names">${esc(c.opponents.join(" & "))}</div>
-            <div class="score disp">${s.theirs}</div><button class="plus" data-t="theirs">+1</button><button class="minus" data-m="theirs">−1</button></div>
+            <input class="score disp" id="in-theirs" data-t="theirs" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" enterkeyhint="done" autocomplete="off" aria-label="Their score" value="${s.theirs}"><button class="plus" data-t="theirs">+1</button><button class="minus" data-m="theirs">−1</button></div>
         </div>
+        <p class="small muted tapnote">Tap a score to type it, or use +1 as you play.</p>
         ${up ? `<div class="banner">TIME! Next point wins</div>` : ""}
         <button class="btn" id="save" ${s.mine === s.theirs ? "disabled" : ""}>Save ${s.mine}–${s.theirs}</button>
         <p class="small muted">The score goes straight to the event when you save.</p>
@@ -274,6 +279,27 @@ function scoreboard() {
     });
     document.querySelectorAll(".minus").forEach(b => b.onclick = () => { s[b.dataset.m] = Math.max(0, s[b.dataset.m] - 1); store.set(key, s); draw(); });
     $("save").onclick = () => save();
+    // Typing a score: tap the big number, the number pad opens, type, Next jumps to their score.
+    const fixSave = () => {
+      const b = $("save"); b.disabled = s.mine === s.theirs; b.textContent = `Save ${s.mine}–${s.theirs}`;
+    };
+    document.querySelectorAll("input.score").forEach(inp => {
+      // Start empty so whatever you type replaces the old number (it shows faintly until you type).
+      inp.onfocus = () => { inp.placeholder = String(s[inp.dataset.t]); inp.value = ""; };
+      inp.oninput = () => {
+        const digits = inp.value.replace(/\D/g, "").slice(0, 2);
+        if (digits !== inp.value) inp.value = digits;
+        if (digits === "") return;
+        s[inp.dataset.t] = Math.min(99, parseInt(digits, 10));
+        store.set(key, s); fixSave();
+      };
+      inp.onblur = () => { inp.value = s[inp.dataset.t]; };
+      inp.onkeydown = e => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        if (inp.dataset.t === "mine") $("in-theirs").focus(); else inp.blur();
+      };
+    });
   };
   const save = async () => {
     if (!confirm(`Send ${s.mine}–${s.theirs} to the organizer?`)) return;
