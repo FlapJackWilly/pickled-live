@@ -64,6 +64,22 @@
   @keyframes sp { to { transform:rotate(360deg); } }
   .row { display:flex; justify-content:space-between; align-items:center; gap:10px; }
   a { color:var(--lime); }
+  .wrapcard { border-top-color:var(--lime); background:linear-gradient(180deg,#26301a,var(--ink)); }
+  .place { font-size:64px; line-height:.9; } .place small { font-size:18px; color:var(--dim); font-style:normal; }
+  .chip { display:inline-block; background:var(--lime); color:#000; padding:3px 9px; font-size:12px; border-radius:3px; }
+  .tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:12px 0; }
+  .tiles div { background:rgba(255,255,255,.07); border-radius:6px; padding:8px 2px; text-align:center; }
+  .tiles b { display:block; font-size:26px; } .tiles span { font-size:10px; color:var(--dim); letter-spacing:.08em; }
+  .lines div { display:flex; gap:10px; padding:5px 0; border-bottom:1px solid #22222b; font-size:15px; }
+  .lines div span:first-child { color:var(--dim); width:76px; flex:none; font-size:12px; text-transform:uppercase; letter-spacing:.06em; padding-top:2px; }
+  tr.mine td { background:rgba(212,245,61,.16); }
+  .gw { color:var(--lime); font-weight:800; } .gl { color:#ff8a65; font-weight:800; }
+  .pos { color:var(--lime); } .neg { color:#ff8a65; }
+  .photos { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px; }
+  .photos img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:4px; display:block; }
+  .photos img:only-child { grid-column:span 2; aspect-ratio:auto; }
+  .lightbox { position:fixed; inset:0; background:rgba(0,0,0,.92); display:flex; align-items:center; justify-content:center; z-index:9; padding:16px; }
+  .lightbox img { max-width:100%; max-height:100%; border-radius:4px; }
 </style>
 </head>
 <body>
@@ -146,6 +162,22 @@ async function loadCalls(pid) {
   if (web.length) return web;
   return [...await feed(`upnext:${pid}`), ...await feed(`clock:${pid}`)];           // backup: iCloud
 }
+// The organizer's recap, posted when they mark the event finished (with its photos).
+let report = null, reportPhotos = [], reportChecked = 0;
+async function loadReport() {
+  reportChecked = Date.now();
+  const rows = await sbGet(`event=eq.${EVENT.toLowerCase()}&kind=eq.recap&select=payload&order=created_at.desc&limit=1`);
+  const rep = rows[0]?.payload;
+  if (!rep) return null;
+  if (!report || report.batch !== rep.batch) {
+    const ph = rep.photos ? await sbGet(`event=eq.${EVENT.toLowerCase()}&kind=eq.photo&payload->>batch=eq.${encodeURIComponent(rep.batch)}&select=payload&order=created_at.asc`) : [];
+    reportPhotos = ph.map(r => r.payload).filter(p => p && p.jpg).sort((a, b) => a.i - b.i).map(p => "data:image/jpeg;base64," + p.jpg);
+  }
+  report = rep;
+  return rep;
+}
+const PARAMS = new URLSearchParams(location.search);
+const viewerId = () => String(PARAMS.get("p") || me?.id || "").toUpperCase();
 async function sb(row) {
   if (!SB_URL || !SB_KEY) return false;
   try {
@@ -219,11 +251,15 @@ function home() {
       ${store.get(`pickled.sent.${c.id}`) ? `<p class="ok cond">Score sent ✓</p>` : `<button class="btn" id="score">Keep score</button>`}
     </div>`;
   }
-  $("app").innerHTML = body + `
+  const wrap = report ? `<div class="card wrapcard"><div class="cond" style="color:var(--lime)">🏆 That's a wrap!</div>
+      <p style="margin:6px 0 0">Your recap is ready: final standings, your stats and the photos.</p>
+      <button class="btn" id="openrecap">See your recap</button></div>` : "";
+  $("app").innerHTML = wrap + body + `
     <div class="card" id="standings" style="display:none"></div>
     <p class="small muted" style="text-align:center">Not ${esc(me.name)}? <a href="#" id="switch">Change</a></p>`;
   $("switch").onclick = e => { e.preventDefault(); store.set(ME_KEY, null); me = null; pickName(null); };
   if ($("score")) $("score").onclick = () => scoreboard();
+  if ($("openrecap")) $("openrecap").onclick = () => recap();
   if (ends) tick(ends);
   standings();
 }
@@ -341,14 +377,257 @@ async function poll() {
         if (!document.querySelector(".board")) home();
       }
     }
+    if (Date.now() - reportChecked > 30000) {
+      const had = report?.batch;
+      if (await loadReport() && report.batch !== had) {
+        notify("🏆 That's a wrap!", "Your recap is ready: standings, your stats and photos.");
+        if (!document.querySelector(".board")) recap();
+      }
+    }
     await new Promise(r => setTimeout(r, document.hidden ? 15000 : 6000));
   }
   polling = false;
 }
 
+// ── The recap: standings, your night, your games, photos, and a PDF to keep ───
+const sign = n => (n > 0 ? "+" : "") + n;
+const ord = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? "th" : (["th","st","nd","rd"][n % 10] || "th"));
+const findPlayer = id => (report?.players || []).find(p => String(p.id).toUpperCase() === id);
+const fmtDate = d => appDate(d)?.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" }) || "";
+
+function recap(pickId) {
+  const r = report; if (!r) return;
+  clearInterval(timer); keepAwake(false);
+  $("tag").textContent = "Recap";
+  const vid = pickId || viewerId();
+  const p = findPlayer(vid);
+  loadJsPDF();
+  const you = p ? `
+    <div class="card wrapcard">
+      <div class="row"><div class="who" style="font-size:24px">${esc(p.name)}</div><span class="chip cond">${esc(p.headline)}</span></div>
+      ${p.place ? `<div class="disp place" style="margin-top:8px">${ord(p.place)} <small>of ${p.of}</small></div>` : ""}
+      <div class="tiles">
+        <div><b class="disp">${p.wins}–${p.losses}</b><span>W–L</span></div>
+        <div><b class="disp ${p.pointsFor - p.pointsAgainst >= 0 ? "pos" : "neg"}">${sign(p.pointsFor - p.pointsAgainst)}</b><span>+/−</span></div>
+        <div><b class="disp">${p.pointsFor}</b><span>SCORED</span></div>
+        <div><b class="disp">${p.pointsAgainst}</b><span>ALLOWED</span></div>
+      </div>
+      <div class="lines">
+        ${p.bestWin ? `<div><span>Best win</span><span>${esc(p.bestWin)}</span></div>` : ""}
+        ${p.streak >= 2 ? `<div><span>Streak</span><span>${p.streak} wins in a row</span></div>` : ""}
+        ${p.topCourt > 0 ? `<div><span>Top court</span><span>${p.topCourt} round${p.topCourt === 1 ? "" : "s"}</span></div>` : ""}
+        ${p.moment ? `<div><span>Moment</span><span>${esc(p.moment)}</span></div>` : ""}
+        ${p.partners?.length ? `<div><span>Partners</span><span>${esc(p.partners.join(", "))}</span></div>` : ""}
+      </div>
+    </div>
+    ${p.log?.length ? `<div class="card"><div class="cond" style="color:var(--lime)">Your games</div><table>${p.log.map(g => `
+      <tr><td class="small muted">${esc(g.round)}<br>Ct ${esc(g.court)}</td>
+          <td>${g.with.length ? "w/ " + esc(g.with.join(" & ")) + "<br>" : ""}<span class="muted small">vs ${esc(g.vs.join(" & "))}</span></td>
+          <td class="r"><span class="${g.won ? "gw" : "gl"}">${g.won ? "W" : "L"}</span> ${g.mine}–${g.theirs}</td></tr>`).join("")}</table></div>` : ""}`
+  : `<div class="card"><p style="margin-top:0">Pick your name to see your own stats:</p>
+       <div class="list" id="who">${r.players.map(x => `<button data-id="${esc(String(x.id).toUpperCase())}"><span>${esc(x.name)}</span><span>›</span></button>`).join("")}</div></div>`;
+  $("app").innerHTML = `
+    <div class="card">
+      <div class="cond small muted">${esc(fmtDate(r.date))}${r.location ? " · " + esc(r.location) : ""}</div>
+      <h1 class="disp">${esc(r.name)}</h1>
+      <div class="cond" style="color:var(--lime)">That's a wrap</div>
+      <button class="btn" id="pdf">Download PDF</button>
+      <p class="small muted" id="pdfnote" style="margin-bottom:0">Your stats, the standings and the photos, to keep.</p>
+    </div>
+    ${you}
+    <div class="card"><div class="cond" style="color:var(--lime)">Final standings</div>
+      <table><tr class="small muted"><td class="n">#</td><td>${r.teams ? "Team" : "Player"}</td><td class="r">W–L</td><td class="r">+/−</td></tr>
+      ${r.standings.map((s, i) => { const mine = s.ids.some(id => String(id).toUpperCase() === vid); const d = s.pointsFor - s.pointsAgainst;
+        return `<tr class="${mine ? "mine" : ""}"><td class="n">${i + 1}</td><td>${esc(s.names)}</td><td class="r">${s.wins}–${s.losses}</td><td class="r ${d >= 0 ? "pos" : "neg"}">${sign(d)}</td></tr>`; }).join("")}
+      </table></div>
+    ${r.podium?.length || r.matchOfNight ? `<div class="card">
+      ${r.podium.map((n, i) => `<div style="padding:3px 0"><b class="disp" style="font-size:22px;color:${["#e8b923","#c3c7cc","#d0884a"][i]}">${ord(i + 1)}</b> &nbsp;${esc(n)}</div>`).join("")}
+      ${r.matchOfNight ? `<div class="cond small" style="color:var(--lime);margin-top:12px">Match of the night</div><div style="font-weight:700">${esc(r.matchOfNight)}</div>${r.matchLine ? `<div class="small muted">${esc(r.matchLine)}</div>` : ""}` : ""}
+      <p class="small muted" style="margin-bottom:0">${r.games} games · ${r.points} points · ${r.playerCount} players${r.hottest ? " · Hottest hand: " + esc(r.hottest) : ""}</p></div>` : ""}
+    ${reportPhotos.length ? `<div class="card"><div class="cond" style="color:var(--lime)">Photos</div><div class="photos" id="photos">${reportPhotos.map((u, i) => `<img src="${u}" data-i="${i}" alt="Event photo ${i + 1}">`).join("")}</div></div>` : ""}
+    ${me ? `<p class="small muted" style="text-align:center"><a href="#" id="tohome">Back to the event</a></p>` : ""}`;
+  window.scrollTo(0, 0);
+  $("pdf").onclick = () => downloadPDF(p);
+  if ($("who")) $("who").onclick = e => { const b = e.target.closest("button"); if (b) recap(b.dataset.id); };
+  if ($("photos")) $("photos").onclick = e => { const im = e.target.closest("img"); if (!im) return;
+    const lb = document.createElement("div"); lb.className = "lightbox"; lb.innerHTML = `<img src="${im.src}" alt="">`; lb.onclick = () => lb.remove(); document.body.appendChild(lb); };
+  if ($("tohome")) $("tohome").onclick = e => { e.preventDefault(); home(); poll(); };
+}
+
+// PDF: made right on the phone (jsPDF), then shared to Files / Photos / Messages, or downloaded.
+let jsPDFReady = null, photoEls = [];
+function loadJsPDF() {
+  photoEls = reportPhotos.map(u => { const im = new Image(); im.src = u; return im; });
+  if (!jsPDFReady) jsPDFReady = new Promise((ok, no) => {
+    const sc = document.createElement("script");
+    sc.src = "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js";
+    sc.onload = () => ok(); sc.onerror = () => { jsPDFReady = null; no(); };
+    document.head.appendChild(sc);
+  });
+  return jsPDFReady;
+}
+async function downloadPDF(p) {
+  const note = $("pdfnote");
+  if (!window.jspdf) {
+    note.textContent = "Getting the PDF ready…";
+    try { await loadJsPDF(); } catch { note.textContent = "Couldn't make the PDF. Check your connection and try again."; return; }
+    note.textContent = "Ready! Tap Download PDF again.";      // a fresh tap lets the phone open its share sheet
+    return;
+  }
+  const r = report;
+  const doc = buildPDF(r, p);
+  const name = `${p ? p.name + " " : ""}${r.name} recap`.replace(/[^\w\s.-]/g, "").trim() + ".pdf";
+  const blob = doc.output("blob");
+  const file = new File([blob], name, { type: "application/pdf" });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+
+function buildPDF(r, p) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: "pt", format: "letter" });
+  const W = 612, H = 792, M = 40;
+  const LIME = [212, 245, 61], INK = [18, 20, 26], GRAY = [105, 110, 120], GREEN = [33, 140, 77], RED = [204, 56, 61], TINT = [244, 246, 248];
+  const clean = t => String(t ?? "").replace(/[^\x20-\x7E\u00A0-\u00FF\u2013\u2014\u2018\u2019\u201C\u201D\u2022]/g, "").trim();
+  let y = 0;
+  const color = c => doc.setTextColor(...c);
+  const font = (size, style = "normal") => { doc.setFont("helvetica", style); doc.setFontSize(size); };
+  const header = big => {
+    const h = big ? 104 : 62;
+    doc.setFillColor(...INK); doc.rect(0, 0, W, h, "F");
+    doc.setFillColor(...LIME); doc.rect(0, h, W, 4, "F");
+    font(big ? 22 : 15, "bolditalic"); color([255, 255, 255]); doc.text("PICKL", M, big ? 38 : 30);
+    const w = doc.getTextWidth("PICKL"); color(LIME); doc.text("ED", M + w, big ? 38 : 30);
+    font(9, "bold"); doc.setFillColor(...LIME); doc.rect(W - M - 86, big ? 24 : 18, 86, 18, "F"); color(INK); doc.text("EVENT RECAP", W - M - 43, big ? 36 : 30, { align: "center" });
+    if (big) {
+      font(18, "bold"); color([255, 255, 255]); doc.text(clean(r.name), M, 66, { maxWidth: W - 2 * M });
+      font(10); color([200, 202, 208]); doc.text(clean(fmtDate(r.date) + (r.location ? " · " + r.location : "")), M, 86);
+    } else { font(10, "bold"); color([200, 202, 208]); doc.text(clean(r.name), M, 50); }
+    y = h + 30;
+  };
+  const newPage = () => { doc.addPage(); header(false); };
+  const ensure = need => { if (y + need > H - 50) newPage(); };
+  const section = t => { ensure(30); doc.setFillColor(...LIME); doc.rect(M, y - 10, 4, 12, "F"); font(11, "bold"); color(INK); doc.text(clean(t).toUpperCase(), M + 10, y); y += 16; };
+  const diffColor = d => d >= 0 ? GREEN : RED;
+
+  header(true);
+
+  // Your night
+  if (p) {
+    const lines = [["Best win", p.bestWin], [p.streak >= 2 ? "Streak" : null, `${p.streak} wins in a row`],
+                   [p.topCourt > 0 ? "Top court" : null, `${p.topCourt} round${p.topCourt === 1 ? "" : "s"}`],
+                   ["Moment", p.moment], ["Partners", (p.partners || []).join(", ")]].filter(l => l[0] && l[1]);
+    const boxH = 128 + lines.length * 18;
+    doc.setFillColor(...TINT); doc.setDrawColor(225, 228, 232); doc.roundedRect(M, y - 14, W - 2 * M, boxH, 8, 8, "FD");
+    font(22, "bold"); color(INK); doc.text(clean(p.name), M + 16, y + 12);
+    font(8, "bold"); const hw = doc.getTextWidth(clean(p.headline).toUpperCase()) + 14;
+    doc.setFillColor(...LIME); doc.rect(W - M - 16 - hw, y - 2, hw, 16, "F"); color(INK); doc.text(clean(p.headline).toUpperCase(), W - M - 16 - hw / 2, y + 9, { align: "center" });
+    let ty = y + 36, tx = M + 16;
+    const tiles = [];
+    if (p.place) tiles.push([ord(p.place), `of ${p.of}`, INK]);
+    tiles.push([`${p.wins}–${p.losses}`, "W–L", INK], [sign(p.pointsFor - p.pointsAgainst), "POINT DIFF", diffColor(p.pointsFor - p.pointsAgainst)],
+               [String(p.pointsFor), "SCORED", INK], [String(p.pointsAgainst), "ALLOWED", INK]);
+    const tw = (W - 2 * M - 32 - (tiles.length - 1) * 8) / tiles.length;
+    tiles.forEach(([v, l, c], i) => {
+      const x = tx + i * (tw + 8);
+      doc.setFillColor(255, 255, 255); doc.roundedRect(x, ty, tw, 52, 6, 6, "F");
+      font(20, "bold"); color(c); doc.text(clean(v), x + tw / 2, ty + 28, { align: "center" });
+      font(7, "bold"); color(GRAY); doc.text(l, x + tw / 2, ty + 43, { align: "center" });
+    });
+    let ly = ty + 76;
+    lines.forEach(([l, t]) => {
+      font(7, "bold"); color(GRAY); doc.text(l.toUpperCase(), M + 16, ly);
+      font(10, "bold"); color(INK); doc.text(clean(t), M + 90, ly, { maxWidth: W - 2 * M - 110 });
+      ly += 18;
+    });
+    y += boxH + 14;
+  }
+
+  // Podium, numbers, match of the night
+  if (r.podium?.length) {
+    section("Podium");
+    r.podium.forEach((n, i) => {
+      font(13, "bold"); color([[201, 153, 23], [130, 136, 144], [178, 110, 50]][i] || INK); doc.text(ord(i + 1), M + 10, y);
+      font(11, "bold"); color(INK); doc.text(clean(n), M + 50, y, { maxWidth: W - 2 * M - 60 }); y += 18;
+    });
+    y += 8;
+  }
+  section("By the numbers");
+  font(11); color(INK); doc.text(`${r.games} games   ·   ${r.points} points   ·   ${r.playerCount} players`, M + 10, y); y += 16;
+  if (r.hottest) { font(10); color(GRAY); doc.text(clean("Hottest hand: " + r.hottest), M + 10, y); y += 16; }
+  y += 8;
+  if (r.matchOfNight) {
+    section("Match of the night");
+    font(12, "bold"); color(INK); doc.text(clean(r.matchOfNight), M + 10, y, { maxWidth: W - 2 * M - 20 }); y += 16;
+    if (r.matchLine) { font(10); color(GRAY); doc.text(clean(r.matchLine), M + 10, y, { maxWidth: W - 2 * M - 20 }); y += 16; }
+    y += 8;
+  }
+
+  // Your games
+  if (p?.log?.length) {
+    ensure(80); section(`${p.name}'s games`);
+    const cols = [M + 6, M + 112, M + 152, M + 290, W - M - 70, W - M - 18];
+    font(7, "bold"); color(GRAY); ["ROUND", "COURT", "WITH", "VS", "SCORE", ""].forEach((h, i) => doc.text(h, cols[i], y)); y += 12;
+    p.log.forEach((g, i) => {
+      ensure(20);
+      if (i % 2 === 0) { doc.setFillColor(...TINT); doc.rect(M, y - 12, W - 2 * M, 18, "F"); }
+      font(10); color(INK);
+      doc.text(clean(g.round), cols[0], y, { maxWidth: 100 }); doc.text(String(g.court), cols[1], y);
+      doc.text(clean(g.with.join(" & ") || "—"), cols[2], y, { maxWidth: 132 }); doc.text(clean(g.vs.join(" & ")), cols[3], y, { maxWidth: 150 });
+      font(10, "bold"); doc.text(`${g.mine}–${g.theirs}`, cols[4], y); color(g.won ? GREEN : RED); doc.text(g.won ? "W" : "L", cols[5], y);
+      y += 18;
+    });
+    y += 12;
+  }
+
+  // Standings
+  ensure(90); section("Final standings");
+  const sc = { n: M + 6, name: M + 34, w: W - M - 200, l: W - M - 160, pf: W - M - 120, pa: W - M - 80, d: W - M - 10 };
+  const vid = p ? String(p.id).toUpperCase() : "";
+  const head = () => { font(7, "bold"); color(GRAY); doc.text("#", sc.n, y); doc.text(r.teams ? "TEAM" : "PLAYER", sc.name, y);
+    [["W", sc.w], ["L", sc.l], ["PF", sc.pf], ["PA", sc.pa]].forEach(([t, x]) => doc.text(t, x, y, { align: "center" })); doc.text("+/-", sc.d, y, { align: "right" }); y += 12; };
+  head();
+  r.standings.forEach((s, i) => {
+    if (y + 20 > H - 50) { newPage(); head(); }
+    const mine = vid && s.ids.some(id => String(id).toUpperCase() === vid);
+    if (mine) { doc.setFillColor(...LIME); doc.rect(M, y - 12, W - 2 * M, 18, "F"); }
+    else if (i % 2 === 0) { doc.setFillColor(...TINT); doc.rect(M, y - 12, W - 2 * M, 18, "F"); }
+    const d = s.pointsFor - s.pointsAgainst;
+    font(10, "bold"); color(i < 3 ? [[201, 153, 23], [130, 136, 144], [178, 110, 50]][i] : INK); doc.text(String(i + 1), sc.n, y);
+    color(INK); doc.text(clean(s.names), sc.name, y, { maxWidth: sc.w - sc.name - 20 });
+    font(10); [[s.wins, sc.w], [s.losses, sc.l], [s.pointsFor, sc.pf], [s.pointsAgainst, sc.pa]].forEach(([v, x]) => doc.text(String(v), x, y, { align: "center" }));
+    font(10, "bold"); color(diffColor(d)); doc.text(sign(d), sc.d, y, { align: "right" });
+    y += 18;
+  });
+  font(8); color(GRAY); doc.text("Ranked by wins, then point differential (points for minus points against).", M, y + 6);
+
+  // Photos, two to a page
+  photoEls.forEach((im, i) => {
+    if (i % 2 === 0) { newPage(); section("Photos from the event"); }
+    const boxW = W - 2 * M, boxH = (H - 50 - y - 14) / (i % 2 === 0 ? 2 : 1) - (i % 2 === 0 ? 7 : 0);
+    const iw = im.naturalWidth || 4, ih = im.naturalHeight || 3, k = Math.min(boxW / iw, boxH / ih);
+    const w = iw * k, h = ih * k;
+    try { doc.addImage(im.src, "JPEG", M + (boxW - w) / 2, y, w, h); } catch {}
+    y += h + 14;
+  });
+
+  // Footers
+  const pages = doc.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i); font(8); color(GRAY);
+    doc.text("Scored with picklED", M, H - 24); doc.text(`Page ${i} of ${pages}`, W - M, H - 24, { align: "right" });
+  }
+  return doc;
+}
+
 // ── Start ─────────────────────────────────────────────────────────────────────
 (async () => {
   if (!EVENT) { $("app").innerHTML = `<div class="card"><p>This check-in link is incomplete. Scan the organizer's code again.</p></div>`; return; }
+  // A recap link (from the app's "Your recap is ready"), or the event is already over: show the recap.
+  if (await loadReport() && (PARAMS.get("recap") || PARAMS.get("p") || me)) { recap(); return; }
   // iPhones with picklED: open the app (the page stays if it isn't installed).
   if (ios && !me) setTimeout(() => { location.href = `pickled://checkin/${EVENT}`; }, 400);
   // The organizer's phone puts the list up when they open the check-in code; keep looking for a minute.
