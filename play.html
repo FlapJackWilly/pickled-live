@@ -202,7 +202,7 @@ function webCalls(pid) {
             partners: us.filter(x => x !== pid).map(name), opponents: them.map(name), at, endsAt: ends, final }];
 }
 function webStandings(st) {
-  const fixed = st.format === "fixed", rows = {};
+  const fixed = st.format === "fixed" || st.format === "drop", rows = {};
   const touch = ids => { const k = [...ids].sort().join("+"); return rows[k] = rows[k] || { ids, w: 0, l: 0, pf: 0, pa: 0 }; };
   if (!fixed) st.players.forEach(p => rows[p.id] = { ids: [p.id], w: 0, l: 0, pf: 0, pa: 0 });
   st.rounds.forEach(r => r.matches.forEach(m => {

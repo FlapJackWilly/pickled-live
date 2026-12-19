@@ -248,9 +248,89 @@ function buildRounds(cfg, startAt = 1) {
   }));
 }
 
+// ── Formats ───────────────────────────────────────────────────────────────────
+const FORMATS = {
+  rotating: { label: "Round robin", teams: false, about: "Everyone partners with everyone. New partners every round, with fair sit-outs." },
+  fixed:    { label: "Set teams", teams: true, about: "Partners stay together, and every team plays every other team." },
+  league:   { label: "League", teams: false, about: "A season of weekly round robin nights. Standings add up week to week, and each week you pick who's there." },
+  drop:     { label: "Drop ladder", teams: true, ladder: true, about: "Partners stay together. Top court: winners stay, losers drop to the bottom court. Every other court: winners move up one, losers stay. List the strongest teams first." },
+  split:    { label: "Court ladder", teams: false, ladder: true, about: "Top court winners stay together; its losers drop to the bottom court and split. Everyone else moves up or stays, and splits up with the pair they meet. List the strongest players first." },
+};
+const fmt = () => FORMATS[ev?.format] || FORMATS.rotating;
+const teamStandings = s => (FORMATS[s.format] || FORMATS.rotating).teams;
+
+// Ladders, round 1: the strongest (listed first) start on the top court.
+function ladderFirst(s) {
+  const courtNums = Array.from({ length: s.courts }, (_, i) => s.firstCourt + i);
+  let pairs = [];
+  if (s.format === "drop") pairs = s.teams.map(t => [...t]);
+  else {
+    const ids = s.players.map(p => p.id);
+    const games = Math.min(s.courts, Math.floor(ids.length / 4));
+    const matches = [];
+    for (let g = 0; g < games; g++) {
+      const [a, b, c, d] = ids.slice(g * 4, g * 4 + 4);
+      matches.push({ id: uid(), court: courtNums[g], a: [a, d], b: [b, c], sa: null, sb: null });
+    }
+    const sitting = ids.slice(games * 4);
+    return { id: uid(), title: "Round 1", sent: false, startedAt: null, extra: 0,
+             matches: [...matches, ...(sitting.length ? [{ id: uid(), court: 0, a: sitting, b: [], bye: true }] : [])] };
+  }
+  const games = Math.min(s.courts, Math.floor(pairs.length / 2));
+  const matches = Array.from({ length: games }, (_, g) => ({ id: uid(), court: courtNums[g], a: pairs[g * 2], b: pairs[g * 2 + 1], sa: null, sb: null }));
+  const sitting = pairs.slice(games * 2).flat();
+  return { id: uid(), title: "Round 1", sent: false, startedAt: null, extra: 0,
+           matches: [...matches, ...(sitting.length ? [{ id: uid(), court: 0, a: sitting, b: [], bye: true }] : [])] };
+}
+// Ladders, the next round (same rules as the PB1 app). Games are kept top court first.
+function ladderNext(s) {
+  const last = s.rounds[s.rounds.length - 1];
+  const played = last.matches.filter(m => !m.bye);
+  if (!played.length || !played.every(isDone)) return null;
+  const split = s.format === "split", n = played.length;
+  const nums = played.map(m => m.court);
+  const W = m => (m.sa > m.sb ? m.a : m.b), L = m => (m.sa > m.sb ? m.b : m.a);
+  const playing = new Set(played.flatMap(m => [...m.a, ...m.b]));
+  const byes = {};
+  s.rounds.forEach(r => r.matches.filter(m => m.bye).forEach(m => m.a.forEach(p => byes[p] = (byes[p] || 0) + 1)));
+  const wait = x => byes[Array.isArray(x) ? x[0] : x] || 0;
+  const shuffleByWait = list => list.sort(() => Math.random() - .5).sort((x, y) => wait(y) - wait(x));
+  let waiting = [];
+  if (split) {
+    const sitting = shuffleByWait(s.players.map(p => p.id).filter(id => !playing.has(id)));
+    for (let i = 0; i + 1 < sitting.length; i += 2) waiting.push([sitting[i], sitting[i + 1]]);
+  } else waiting = shuffleByWait(s.teams.filter(t => t.length === 2 && t.every(p => !playing.has(p))).map(t => [...t]));
+  let benched = [], bottomStay = L(played[n - 1]);
+  if (waiting.length) { benched = bottomStay; bottomStay = waiting.shift(); }
+  const groups = [];
+  if (n === 1) groups.push([W(played[0]), bottomStay, false]);
+  else {
+    groups.push([W(played[0]), W(played[1]), false]);
+    for (let c = 1; c < n - 1; c++) groups.push([L(played[c]), W(played[c + 1]), split]);
+    groups.push([bottomStay, L(played[0]), split]);
+  }
+  const matches = groups.filter(g => g[0].length && g[1].length).map(([x, y, sp], c) =>
+    sp && x.length === 2 && y.length === 2
+      ? { id: uid(), court: nums[c] ?? nums[nums.length - 1] + c, a: [x[0], y[0]], b: [x[1], y[1]], sa: null, sb: null }
+      : { id: uid(), court: nums[c] ?? nums[nums.length - 1] + c, a: x, b: y, sa: null, sb: null });
+  // Everyone not on a court this round sits (benched first, then whoever's waiting).
+  const onCourt = new Set(matches.flatMap(m => [...m.a, ...m.b]));
+  const everyone = split ? s.players.map(p => p.id) : s.teams.flat();
+  const sitting = [...new Set([...benched, ...waiting.flat(), ...everyone])].filter(id => !onCourt.has(id));
+  const num = s.rounds.length + 1;
+  return { id: uid(), title: `Round ${num}`, sent: false, startedAt: null, extra: 0,
+           matches: [...matches, ...(sitting.length ? [{ id: uid(), court: 0, a: sitting, b: [], bye: true }] : [])] };
+}
+// Leagues: a new week of rotating partners for whoever's there.
+function leagueWeek(s, ids, count) {
+  const week = (Math.max(0, ...s.rounds.map(r => r.session || 1))) + (s.rounds.length ? 1 : 0) || 1;
+  return buildRounds({ format: "rotating", ids, teams: [], courts: Math.max(1, Math.min(s.courts, Math.floor(ids.length / 4))), firstCourt: s.firstCourt, rounds: count })
+    .map((r, i) => ({ ...r, session: week, title: `Week ${week} · Round ${i + 1}` }));
+}
+
 // ── Standings ─────────────────────────────────────────────────────────────────
 function standings(s = ev) {
-  const fixed = s.format === "fixed";
+  const fixed = teamStandings(s);
   const rows = {};
   const keyOf = ids => fixed ? [...ids].sort().join("+") : null;
   const touch = ids => { const k = keyOf(ids); if (!rows[k]) rows[k] = { ids, w: 0, l: 0, pf: 0, pa: 0, gp: 0 }; return rows[k]; };
@@ -284,8 +364,8 @@ function startScreen() {
   $("app").innerHTML = `
     <div class="card">
       <h1 class="disp">Run an event</h1>
-      <p class="muted" style="margin:6px 0 0">Run a round robin from any phone or laptop: pairings, courts, the game clock, scores, standings and the recap. Players check in with a QR code, on the PB1 app or in their browser.</p>
-      <button class="btn" id="new">New round robin</button>
+      <p class="muted" style="margin:6px 0 0">Run a round robin, league or ladder from any phone or laptop: pairings, courts, the game clock, scores, standings and the recap. Players check in with a QR code, on the PB1 app or in their browser.</p>
+      <button class="btn" id="new">New event</button>
     </div>
     <div class="card plain">
       <div class="cond">Help run an event</div>
@@ -314,7 +394,7 @@ function createScreen() {
   let format = "rotating";
   $("app").innerHTML = `
     <div class="card">
-      <h2 class="disp">New round robin</h2>
+      <h2 class="disp">New event</h2>
       <label>Event name</label><input id="name" placeholder="Thursday Round Robin" maxlength="60">
       <div class="grid2">
         <div><label>Date & time</label><input id="date" type="datetime-local" value="${today.toISOString().slice(0, 16)}"></div>
@@ -322,14 +402,15 @@ function createScreen() {
       </div>
       <label>Your name</label><input id="host" placeholder="Organizer" maxlength="40" value="${esc(store.get("pb1.run.name") || "")}">
       <label>Format</label>
-      <div class="seg" id="fmt"><button data-f="rotating" class="on">Rotating partners</button><button data-f="fixed">Fixed teams</button></div>
+      <div class="seg" id="fmt" style="flex-wrap:wrap">${Object.entries(FORMATS).map(([k, f]) => `<button data-f="${k}" class="${k === "rotating" ? "on" : ""}" style="flex:1 1 30%">${f.label}</button>`).join("")}</div>
+      <p class="small muted" id="fabout" style="margin:6px 0 0">${FORMATS.rotating.about}</p>
       <label id="plabel">Players (one per line)</label>
       <textarea id="players" placeholder="Ed Martinez\nRyan Torres\nAmy Chen\nJohn Smith"></textarea>
       <div class="small muted" id="pcount">0 players</div>
       <div class="grid3">
         <div><label>Courts</label><input id="courts" type="number" inputmode="numeric" min="1" max="20" value="2"></div>
         <div><label>First court #</label><input id="first" type="number" inputmode="numeric" min="1" max="99" value="1"></div>
-        <div><label>Rounds</label><input id="rounds" type="number" inputmode="numeric" min="1" max="20" value="7"></div>
+        <div id="roundsbox"><label id="rlabel">Rounds</label><input id="rounds" type="number" inputmode="numeric" min="1" max="20" value="7"></div>
       </div>
       <div class="grid3">
         <div><label>Games to</label><select id="target"><option>11</option><option>15</option><option>21</option><option>9</option><option>7</option></select></div>
@@ -345,9 +426,10 @@ function createScreen() {
     </div>`;
   const count = () => {
     const lines = $("players").value.split("\n").map(s => s.trim()).filter(Boolean);
-    $("pcount").textContent = format === "fixed" ? `${lines.length} teams` : `${lines.length} players`;
-    if (format === "rotating") {
-      const fit = Math.max(1, Math.floor(lines.length / 4));
+    const teamsFmt = FORMATS[format].teams;
+    $("pcount").textContent = teamsFmt ? `${lines.length} teams` : `${lines.length} players`;
+    if (lines.length >= 4 || (teamsFmt && lines.length >= 2)) {
+      const fit = Math.max(1, teamsFmt ? Math.floor(lines.length / 2) : Math.floor(lines.length / 4));
       if (+$("courts").value > fit && lines.length >= 4) $("courts").value = fit;
     }
   };
@@ -356,20 +438,25 @@ function createScreen() {
     const b = e.target.closest("button"); if (!b) return;
     format = b.dataset.f;
     [...$("fmt").children].forEach(x => x.classList.toggle("on", x === b));
-    $("plabel").textContent = format === "fixed" ? "Teams (one per line: Name & Name)" : "Players (one per line)";
-    $("players").placeholder = format === "fixed" ? "Ed Martinez & Ryan Torres\nAmy Chen & Sue Park" : "Ed Martinez\nRyan Torres\nAmy Chen\nJohn Smith";
+    const f = FORMATS[format];
+    $("fabout").textContent = f.about;
+    $("plabel").textContent = (f.teams ? "Teams (one per line: Name & Name)" : format === "league" ? "Season roster (one per line)" : "Players (one per line)")
+      + (f.ladder ? ", strongest first" : "");
+    $("players").placeholder = f.teams ? "Ed Martinez & Ryan Torres\nAmy Chen & Sue Park" : "Ed Martinez\nRyan Torres\nAmy Chen\nJohn Smith";
+    $("roundsbox").style.visibility = f.ladder ? "hidden" : "visible";
+    $("rlabel").textContent = format === "league" ? "Rounds a week" : "Rounds";
     count();
   };
   $("cancel").onclick = e => { e.preventDefault(); startScreen(); };
   $("go").onclick = async () => {
-    const name = $("name").value.trim() || "Round Robin";
+    const name = $("name").value.trim() || FORMATS[format].label;
     const lines = $("players").value.split("\n").map(s => s.trim()).filter(Boolean);
     const pin = $("pin").value.trim();
     const courts = Math.max(1, +$("courts").value || 1), firstCourt = Math.max(1, +$("first").value || 1), rounds = Math.max(1, Math.min(20, +$("rounds").value || 7));
     const note = t => { $("note").innerHTML = `<span class="warn">${esc(t)}</span>`; };
     if (!/^\d{4,8}$/.test(pin)) return note("Pick a PIN of 4 to 8 digits.");
     let players = [], teams = [];
-    if (format === "fixed") {
+    if (FORMATS[format].teams) {
       for (const l of lines) {
         const two = l.split(/\s*(?:&|\/|,|\band\b)\s*/i).filter(Boolean);
         if (two.length !== 2) return note(`"${l}" needs two names, like "Ed & Ryan".`);
@@ -390,7 +477,9 @@ function createScreen() {
     ev = { v: 1, source: "web", rev: 0, id: EV, name, date: new Date($("date").value || Date.now()).toISOString(), location: $("loc").value.trim(), host,
            format, target: +$("target").value, winBy: +$("winby").value, timed: +$("timed").value || null, courts, firstCourt,
            players, teams, rounds: [], finished: false };
-    ev.rounds = buildRounds({ format, ids: players.map(p => p.id), teams, courts, firstCourt, rounds });
+    ev.rounds = FORMATS[format].ladder ? [ladderFirst(ev)]
+      : format === "league" ? leagueWeek(ev, players.map(p => p.id), rounds)
+      : buildRounds({ format, ids: players.map(p => p.id), teams, courts, firstCourt, rounds });
     if (!(await save())) { $("go").disabled = false; $("go").textContent = "Create event"; return note(`Couldn't save it (${lastError || "try again"}).`); }
     remember();
     history.replaceState(null, "", `run.html?e=${EV.slice(0, 8).toLowerCase()}`);
@@ -502,7 +591,7 @@ function courtsTab() {
   const cur = currentRound();
   const i = shownIndex();
   const r = ev.rounds[i];
-  const chips = `<div class="chips" id="rounds">${ev.rounds.map((x, j) => `<button data-i="${j}" class="${j === i ? "on" : ""} ${playable(x).every(isDone) ? "done" : ""}">${esc(x.title.replace("Round ", "R"))}${playable(x).every(isDone) ? " ✓" : ""}</button>`).join("")}</div>`;
+  const chips = `<div class="chips" id="rounds">${ev.rounds.map((x, j) => `<button data-i="${j}" class="${j === i ? "on" : ""} ${playable(x).every(isDone) ? "done" : ""}">${esc(x.title.replace("Week ", "W").replace(" · Round ", "R").replace("Round ", "R"))}${playable(x).every(isDone) ? " ✓" : ""}</button>`).join("")}</div>`;
   const done = playable(r).every(isDone);
   let control = "";
   if (!ev.finished && !done && i === cur) {
@@ -534,8 +623,12 @@ function courtsTab() {
     ${games}
     ${byes.length ? `<p class="small muted">Sitting out: ${esc(byes.map(nm).join(", "))}</p>` : ""}
     <div class="row" style="margin-top:12px"><button class="btn ghost sm" id="shift">Change court numbers</button>
-      ${isWeb() && !ev.finished ? `<button class="btn ghost sm" id="more">Add a round</button>` : ""}</div>
-    ${allDone && isWeb() && !ev.finished ? `<div class="card"><p style="margin:0">Every game has a score. 🎉</p><button class="btn" id="finish2">Mark finished and send the recap</button></div>` : ""}
+      ${isWeb() && !ev.finished && !fmt().ladder && ev.format !== "league" ? `<button class="btn ghost sm" id="more">Add a round</button>` : ""}</div>
+    ${allDone && isWeb() && !ev.finished ? `<div class="card">
+        ${fmt().ladder ? `<p style="margin:0">Round ${ev.rounds.length} is in. Winners move up, losers move down.</p><button class="btn" id="nextladder">Make Round ${ev.rounds.length + 1}</button>`
+          : ev.format === "league" ? `<p style="margin:0">This week is done. 🎉 Standings carry over to next week.</p><button class="btn" id="nextweek">Start next week</button>`
+          : `<p style="margin:0">Every game has a score. 🎉</p>`}
+        <button class="btn ${fmt().ladder || ev.format === "league" ? "ghost" : ""}" id="finish2">${ev.format === "league" ? "Finish the season and send recaps" : "Mark finished and send the recap"}</button></div>` : ""}
 `;
 }
 
@@ -551,6 +644,9 @@ function playersTab() {
       <div class="grid2"><button class="btn ghost sm" id="copy">Copy link</button><button class="btn ghost sm" id="share">Share</button></div>
       <p class="small muted" style="margin-bottom:0">Players with the PB1 app can use it too. Everyone else plays in their browser.</p>
     </div>
+    ${isWeb() && !ev.finished && !fmt().teams ? `<div class="card plain"><div class="cond">Add a player</div>
+      <div class="row" style="margin-top:8px"><input id="newp" placeholder="Name" maxlength="40"><button class="btn sm" id="addp">Add</button></div>
+      <p class="small muted" style="margin-bottom:0">${ev.format === "league" ? "They'll be in next week's rounds." : fmt().ladder ? "They'll come in on the bottom court when a spot opens." : "They'll be in the rounds you add next."}</p></div>` : ""}
     <div class="card plain"><div class="row"><div class="cond">Checked in</div><span class="pill lime">${ids.size} of ${ev.players.length}</span></div>
       <table>${ev.players.map(p => `<tr><td>${esc(p.name)}</td><td class="r">${ids.has(p.id) ? `<span class="ok cond">✓ Here</span>` : `<span class="muted small">Not yet</span>`}</td></tr>`).join("")}</table>
     </div>`;
@@ -559,7 +655,7 @@ function playersTab() {
 function standingsTab() {
   const rows = standings();
   return `<div class="card"><div class="cond" style="color:var(--lime)">Standings</div>
-    <table><tr class="small muted"><td class="n">#</td><td>${ev.format === "fixed" ? "Team" : "Player"}</td><td class="r">W–L</td><td class="r">PF</td><td class="r">+/−</td></tr>
+    <table><tr class="small muted"><td class="n">#</td><td>${teamStandings(ev) ? "Team" : "Player"}</td><td class="r">W–L</td><td class="r">PF</td><td class="r">+/−</td></tr>
     ${rows.map((x, i) => { const d = x.pf - x.pa; return `<tr><td class="n">${i + 1}</td><td>${esc(team(x.ids))}</td><td class="r">${x.w}–${x.l}</td><td class="r muted">${x.pf}</td><td class="r ${d >= 0 ? "pos" : "neg"}">${sign(d)}</td></tr>`; }).join("")}
     </table><p class="small muted" style="margin-bottom:0">Ranked by wins, then point differential.</p></div>`;
 }
@@ -625,6 +721,11 @@ function wire() {
   });
   document.querySelectorAll("[data-court]").forEach(el => el.onclick = () => courtSheet(el.dataset.court));
   if ($("shift")) $("shift").onclick = () => courtSheet(null);
+  if ($("nextladder")) $("nextladder").onclick = () => change(s => {
+    const next = ladderNext(s);
+    if (next) { s.rounds.push(next); viewRound = null; }
+  }, "Next round is ready. Send the pairings when everyone's set.");
+  if ($("nextweek")) $("nextweek").onclick = () => weekSheet();
   if ($("more")) $("more").onclick = () => change(s => {
     const n = s.rounds.length;
     const extra = buildRounds({ format: s.format, ids: s.players.map(p => p.id), teams: s.teams, courts: s.courts, firstCourt: s.firstCourt, rounds: 1 }, n + 1);
@@ -632,6 +733,11 @@ function wire() {
   }, "Added a round");
   const share = async (url, title) => { try { if (navigator.share) { await navigator.share({ url, title }); return; } } catch { return; } copy(url); };
   const copy = async url => { try { await navigator.clipboard.writeText(url); toast("Link copied"); } catch { prompt("Copy this link:", url); } };
+  if ($("addp")) $("addp").onclick = () => {
+    const n = $("newp").value.trim(); if (!n) return;
+    if (ev.players.some(p => p.name.toLowerCase() === n.toLowerCase())) return toast("Already on the list");
+    change(s => { s.players.push({ id: uid(), name: n }); }, `Added ${n}`);
+  };
   if ($("copy")) $("copy").onclick = () => copy(PLAY(EV));
   if ($("share")) $("share").onclick = () => share(PLAY(EV), `Check in: ${ev.name}`);
   if ($("copyhelp")) $("copyhelp").onclick = () => copy(RUN(EV, null));
@@ -644,6 +750,28 @@ function wire() {
   if ($("finish") || $("finish2")) [$("finish"), $("finish2")].filter(Boolean).forEach(b => b.onclick = () => finish(b));
   if ($("reopen")) $("reopen").onclick = () => change(s => { s.finished = false; }, "Event reopened");
   if ($("leave")) $("leave").onclick = e => { e.preventDefault(); EV = null; PIN = null; ev = null; history.replaceState(null, "", "run.html"); startScreen(); };
+}
+// League: who's here this week, then a fresh set of rounds for them.
+function weekSheet() {
+  const sheet = document.createElement("div");
+  sheet.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center;z-index:10;padding:12px";
+  const here = new Set(checkins.map(c => String(c.player).toUpperCase()));
+  sheet.innerHTML = `<div class="card" style="width:100%;max-width:520px;margin:0;max-height:85vh;overflow:auto">
+      <div class="cond">Who's playing this week?</div>
+      <p class="small muted">Everyone's checked. Uncheck anyone who's out.</p>
+      <div id="wk">${ev.players.map(p => `<label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;color:#fff;font-size:17px;margin:8px 0">
+        <input type="checkbox" value="${esc(p.id)}" checked style="width:22px;height:22px"> ${esc(p.name)}${here.has(p.id) ? ` <span class="pill lime">here</span>` : ""}</label>`).join("")}</div>
+      <label>Rounds this week</label><input id="wkr" type="number" inputmode="numeric" min="1" max="15" value="${Math.max(1, ev.rounds.filter(r => (r.session || 1) === Math.max(...ev.rounds.map(x => x.session || 1))).length)}">
+      <button class="btn" id="wkok">Make this week's rounds</button><button class="btn ghost" id="wkno">Cancel</button></div>`;
+  document.body.appendChild(sheet);
+  $("wkno").onclick = () => sheet.remove();
+  $("wkok").onclick = () => {
+    const ids = [...sheet.querySelectorAll("#wk input:checked")].map(x => x.value);
+    if (ids.length < 4) return toast("Pick at least 4 players");
+    const count = Math.max(1, Math.min(15, +$("wkr").value || 1));
+    sheet.remove();
+    change(s => { s.rounds.push(...leagueWeek(s, ids, count)); viewRound = null; }, "This week's rounds are ready");
+  };
 }
 let armed = {};
 function confirmTap(k) { if (armed[k] && Date.now() - armed[k] < 4000) { armed[k] = 0; return true; } armed[k] = Date.now(); toast("Tap again to confirm"); return false; }
@@ -695,7 +823,7 @@ async function shrink(file, longest = 1280) {
 
 // ── Finish: the same recap the iPhone app sends ───────────────────────────────
 function recapData() {
-  const rows = standings(), fixed = ev.format === "fixed";
+  const rows = standings(), fixed = teamStandings(ev);
   const games = ev.rounds.flatMap(r => playable(r).filter(isDone).map(m => ({ r, m })));
   const log = {}, streak = {}, run = {}, best = {}, partners = {};
   ev.rounds.forEach(r => playable(r).filter(isDone).forEach(m => {
