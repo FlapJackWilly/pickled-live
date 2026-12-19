@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PB1 · Run an event</title>
+<meta name="theme-color" content="#0b0b0e">
+<meta name="description" content="Run a pickleball round robin from any browser: pairings, courts, the game clock, scores, standings and recaps.">
+<meta property="og:title" content="Run an event · PB1">
+<meta property="og:description" content="Run a round robin from any phone or laptop, or help run one as a co-organizer.">
+<meta property="og:image" content="https://flapjackwilly.github.io/pickled-live/preview.png">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Condensed:ital,wght@0,700;0,800;1,800;1,900&display=swap" rel="stylesheet">
+<style>
+  :root { --lime:#d4f53d; --ink:#0b0b0e; --steel:#24242e; --panel:#16161c; --dim:#9a9aa6; --a:#2e6bff; --b:#ff5a1f; --red:#eb1f29; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--ink); color:#fff; font:16px/1.4 "Barlow", system-ui, sans-serif; min-height:100%; }
+  body { padding:env(safe-area-inset-top) 16px calc(90px + env(safe-area-inset-bottom)); }
+  main { max-width:720px; margin:0 auto; }
+  .cond { font-family:"Barlow Condensed", "Barlow", sans-serif; font-weight:800; text-transform:uppercase; letter-spacing:.04em; }
+  .disp { font-family:"Barlow Condensed", sans-serif; font-weight:900; font-style:italic; text-transform:uppercase; line-height:.95; }
+  header { display:flex; align-items:baseline; gap:10px; padding:18px 0 6px; }
+  .logo { font-size:30px; } .logo b { color:var(--lime); }
+  .tag { background:var(--lime); color:#000; padding:2px 9px; font-size:13px; clip-path:polygon(6% 0,100% 0,94% 100%,0 100%); }
+  .card { background:linear-gradient(180deg,#1d1d25,#121218); border-top:3px solid var(--lime); border-radius:4px; padding:16px; margin:12px 0; }
+  .card.plain { border-top-color:var(--steel); }
+  .muted { color:var(--dim); } .small { font-size:13px; } .ok { color:var(--lime); } .warn { color:#ff8a65; }
+  h1 { margin:4px 0 2px; font-size:34px; } h2 { margin:0 0 8px; font-size:24px; }
+  button, .btn { font:inherit; border:0; cursor:pointer; }
+  .btn { display:block; width:100%; text-align:center; text-decoration:none; background:var(--lime); color:#000; padding:14px; font-size:19px;
+         border-radius:4px; margin-top:12px; font-family:"Barlow Condensed",sans-serif; font-weight:800; text-transform:uppercase; letter-spacing:.05em; }
+  .btn.ghost { background:var(--steel); color:#fff; } .btn.red { background:var(--red); color:#fff; }
+  .btn.sm { display:inline-block; width:auto; padding:9px 14px; font-size:15px; margin:0; }
+  .btn:disabled { opacity:.4; }
+  label { display:block; margin:12px 0 4px; font-size:13px; color:var(--dim); font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
+  input, select, textarea { width:100%; background:var(--panel); color:#fff; border:1px solid #2b2b36; border-radius:4px; padding:12px; font:inherit; font-size:17px; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--lime); }
+  textarea { min-height:170px; resize:vertical; }
+  .row { display:flex; gap:10px; align-items:center; justify-content:space-between; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+  .seg { display:flex; background:var(--panel); border-radius:4px; padding:3px; gap:3px; }
+  .seg button { flex:1; background:transparent; color:var(--dim); padding:10px 6px; border-radius:3px; font-weight:700; }
+  .seg button.on { background:var(--lime); color:#000; }
+  .chips { display:flex; gap:6px; overflow-x:auto; padding:2px 0 6px; }
+  .chips button { flex:none; background:var(--panel); color:#fff; padding:8px 12px; border-radius:16px; font-weight:700; font-size:14px; }
+  .chips button.on { background:var(--lime); color:#000; } .chips button.done { color:var(--dim); }
+  .match { background:var(--panel); border-radius:6px; padding:12px; margin:8px 0; display:grid; grid-template-columns:62px 1fr; gap:12px; align-items:center; }
+  .match.done { opacity:.75; }
+  .ct { background:var(--lime); color:#000; border-radius:6px; text-align:center; padding:6px 0; cursor:pointer; }
+  .ct small { display:block; font-size:10px; font-family:"Barlow Condensed",sans-serif; font-weight:800; letter-spacing:.1em; }
+  .ct span { font-size:34px; }
+  .teams { display:grid; grid-template-columns:1fr 64px; gap:6px 10px; align-items:center; }
+  .teams .t { font-weight:700; font-size:16px; } .teams .t.win { color:var(--lime); }
+  .teams input { text-align:center; font-size:22px; font-weight:800; padding:8px 4px; }
+  .mfoot { grid-column:1 / -1; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .clock { display:flex; align-items:center; gap:10px; padding:10px 14px; background:var(--steel); border-radius:4px; margin-top:10px; }
+  .clock .t { font-size:40px; font-variant-numeric:tabular-nums; }
+  .clock.up { background:rgba(235,31,41,.18); } .clock.up .t { color:#ff6b6b; }
+  table { width:100%; border-collapse:collapse; } td { padding:8px 4px; border-bottom:1px solid #24242e; }
+  td.n { width:28px; color:var(--dim); font-weight:700; } td.r { text-align:right; white-space:nowrap; } .pos { color:var(--lime); } .neg { color:#ff8a65; }
+  .tabs { position:fixed; left:0; right:0; bottom:0; display:flex; background:#121218; border-top:1px solid #24242e; padding:6px 6px calc(6px + env(safe-area-inset-bottom)); z-index:5; }
+  .tabs button { flex:1; background:transparent; color:var(--dim); padding:8px 2px; font-weight:800; font-family:"Barlow Condensed",sans-serif; text-transform:uppercase; letter-spacing:.05em; font-size:15px; }
+  .tabs button.on { color:var(--lime); }
+  .qr { background:#fff; padding:12px; border-radius:6px; width:min(260px,100%); margin:10px auto; } .qr svg { width:100%; height:auto; display:block; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:10px; font-size:12px; font-weight:800; background:var(--steel); }
+  .pill.lime { background:var(--lime); color:#000; }
+  .banner { padding:10px 12px; background:#20202a; border-left:4px solid var(--lime); border-radius:4px; margin:10px 0; }
+  .toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(84px + env(safe-area-inset-bottom)); background:var(--lime); color:#000; padding:10px 16px; border-radius:20px; font-weight:800; z-index:9; box-shadow:0 6px 20px rgba(0,0,0,.4); }
+  .spin { display:inline-block; width:16px; height:16px; border:2px solid var(--steel); border-top-color:var(--lime); border-radius:50%; animation:sp 1s linear infinite; vertical-align:middle; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+  a { color:var(--lime); }
+  .list button { display:flex; width:100%; justify-content:space-between; align-items:center; background:var(--panel); color:#fff; padding:14px 16px; margin:6px 0; border-radius:4px; font-size:17px; font-weight:600; text-align:left; }
+</style>
+</head>
+<body>
+<main>
+  <header><div class="disp logo">PB<b>1</b></div><div class="cond tag" id="tag">Run an event</div></header>
+  <div id="app"><div class="card"><span class="spin"></span> <span class="muted">Loading…</span></div></div>
+</main>
+<nav class="tabs" id="tabs" style="display:none"></nav>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script>
+(() => {
+// ── Setup ─────────────────────────────────────────────────────────────────────
+const SB_URL = "https://lhqyeqlmogpqvdndotvh.supabase.co";
+const SB_KEY = "sb_publishable_CqwOb4vFyk22eywrsTlcaw_pn98UJFZ";
+const BASE = location.href.replace(/[^/]*([?#].*)?$/, "");
+const PLAY = id => `${BASE}play.html?e=${id.toLowerCase()}`;
+const RUN = (id, pin) => `${BASE}run.html?e=${id.toLowerCase()}${pin ? "&pin=" + encodeURIComponent(pin) : ""}`;
+
+const $ = s => document.getElementById(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c =>
+  (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16))).toUpperCase();
+const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+                set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const toDate = v => typeof v === "number" ? new Date((v + 978307200) * 1000) : (v ? new Date(v) : null);
+const sign = n => (n > 0 ? "+" : "") + n;
+const ord = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? "th" : (["th","st","nd","rd"][n % 10] || "th"));
+function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+function sbHeaders(extra) {
+  const h = { apikey: SB_KEY, ...extra };
+  if (SB_KEY.startsWith("eyJ")) h.Authorization = `Bearer ${SB_KEY}`;
+  return h;
+}
+let lastError = "";
+async function sbGet(query) {
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/web_feed?${query}`, { headers: sbHeaders({}) });
+    if (!r.ok) { lastError = `web database ${r.status}`; return []; }
+    return await r.json();
+  } catch { lastError = "no connection"; return []; }
+}
+async function rpc(fn, args) {
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: "POST", headers: sbHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(args) });
+    if (!r.ok) { lastError = `web database ${r.status}${r.status === 404 ? " (run update 3 in Supabase)" : ""}`; return false; }
+    return (await r.json()) === true;
+  } catch { lastError = "no connection"; return false; }
+}
+const post = (kind, payload, extra = {}) => rpc("pb1_org_post", { p_event: EV.toLowerCase(), p_pin: PIN, p_kind: kind, p_payload: payload,
+                                                                 p_player: extra.player || null, p_match: extra.match || null });
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let EV = null, PIN = null, ev = null, checkins = [], scoreRows = [], tab = "courts", viewRound = null, photos = [];
+const params = new URLSearchParams(location.search);
+const recent = () => store.get("pb1.run.events") || [];
+function remember() {
+  const list = recent().filter(x => x.id !== EV);
+  list.unshift({ id: EV, name: ev?.name || "Event", pin: PIN, at: Date.now() });
+  store.set("pb1.run.events", list.slice(0, 12));
+}
+const isWeb = () => ev?.source === "web";
+const P = id => ev.players.find(p => p.id === id);
+const nm = id => P(id)?.name || "?";
+const first = id => (P(id)?.name || "?").split(" ")[0];
+const team = ids => ids.map(nm).join(" & ");
+const isDone = m => !m.bye && m.sa != null && m.sb != null;
+const playable = r => r.matches.filter(m => !m.bye && !m.skipped);
+const currentRound = () => ev.rounds.findIndex(r => playable(r).some(m => !isDone(m)));
+const shownIndex = () => { const c = currentRound(); return viewRound ?? (c >= 0 ? c : ev.rounds.length - 1); };
+const endsAt = r => (ev.timed && r.startedAt) ? new Date(new Date(r.startedAt).getTime() + (ev.timed + (r.extra || 0)) * 60000) : null;
+
+async function loadState() {
+  const rows = await sbGet(`event=eq.${EV.toLowerCase()}&kind=eq.event&select=payload,created_at&order=created_at.desc&limit=1`);
+  const s = rows[0]?.payload;
+  if (s && (!ev || (s.rev || 0) >= (ev.rev || 0) || s.source === "app")) {
+    s.players.forEach(p => p.id = String(p.id).toUpperCase());
+    s.rounds.forEach(r => r.matches.forEach(m => { m.a = m.a.map(x => String(x).toUpperCase()); m.b = m.b.map(x => String(x).toUpperCase()); m.id = String(m.id).toUpperCase(); }));
+    ev = s;
+  }
+  return s;
+}
+async function save(note) {
+  ev.rev = (ev.rev || 0) + 1;
+  ev.updated = new Date().toISOString();
+  const ok = await post("event", ev);
+  if (!ok) toast("Couldn't save. Check your connection.");
+  else if (note) toast(note);
+  return ok;
+}
+// Web events: change the event (fresh copy first, so two organizers don't undo each other).
+async function change(fn, note) {
+  await loadState();
+  fn(ev);
+  await save(note);
+  render();
+}
+// Co-organizer of an iPhone event: ask the organizer's phone to do it.
+async function ask(cmd, note) {
+  const ok = await post("cohost", { ...cmd, by: store.get("pb1.run.name") || "Co-organizer", at: new Date().toISOString() });
+  toast(ok ? (note || "Sent to the organizer's iPhone") : "Couldn't send. Check your connection.");
+  return ok;
+}
+
+// ── Pairings ──────────────────────────────────────────────────────────────────
+function rotatingRounds(ids, courts, count) {
+  const partner = {}, opp = {}, sat = Object.fromEntries(ids.map(i => [i, 0]));
+  const key = (a, b) => a < b ? a + "|" + b : b + "|" + a;
+  const rounds = [];
+  let lastSat = new Set();
+  for (let r = 0; r < count; r++) {
+    const spots = Math.min(courts * 4, Math.floor(ids.length / 4) * 4);
+    // Fairest sit-outs: fewest so far, not twice in a row if it can be helped.
+    const order = [...ids].sort((a, b) => sat[a] - sat[b] || (lastSat.has(a) - lastSat.has(b)) || Math.random() - .5);
+    const sitting = new Set(order.slice(0, ids.length - spots));
+    const active = ids.filter(i => !sitting.has(i));
+    let best = null, bestCost = Infinity;
+    for (let t = 0; t < 400; t++) {
+      const pool = [...active].sort(() => Math.random() - .5), pairs = [];
+      while (pool.length) {
+        const a = pool.shift();
+        let bi = 0, bc = Infinity;
+        pool.forEach((b, i) => { const c = (partner[key(a, b)] || 0) * 10 + Math.random(); if (c < bc) { bc = c; bi = i; } });
+        pairs.push([a, pool.splice(bi, 1)[0]]);
+      }
+      let cost = pairs.reduce((s, [a, b]) => s + (partner[key(a, b)] || 0) * 10, 0);
+      const games = [];
+      const left = [...pairs];
+      while (left.length) {
+        const p = left.shift();
+        let bi = 0, bc = Infinity;
+        left.forEach((q, i) => { const c = p.flatMap(x => q.map(y => opp[key(x, y)] || 0)).reduce((s, v) => s + v, 0); if (c < bc) { bc = c; bi = i; } });
+        const q = left.splice(bi, 1)[0];
+        cost += bc * 2;
+        games.push([p, q]);
+      }
+      if (cost < bestCost) { bestCost = cost; best = games; if (cost === 0) break; }
+    }
+    best.forEach(([p, q]) => {
+      partner[key(...p)] = (partner[key(...p)] || 0) + 1; partner[key(...q)] = (partner[key(...q)] || 0) + 1;
+      p.forEach(x => q.forEach(y => opp[key(x, y)] = (opp[key(x, y)] || 0) + 1));
+    });
+    sitting.forEach(i => sat[i]++);
+    lastSat = sitting;
+    rounds.push({ games: best, sitting: [...sitting] });
+  }
+  return rounds;
+}
+function fixedRounds(teams, courts, count) {
+  // Circle method: everyone plays everyone; a "bye" team sits out when the count is odd.
+  const list = [...teams.map((_, i) => i)]; if (list.length % 2) list.push(-1);
+  const n = list.length, out = [];
+  for (let r = 0; r < Math.min(count, n - 1); r++) {
+    const games = [], sitting = [];
+    for (let i = 0; i < n / 2; i++) {
+      const a = list[i], b = list[n - 1 - i];
+      if (a < 0 || b < 0) sitting.push(...(a < 0 ? teams[b] : teams[a]));
+      else games.push([teams[a], teams[b]]);
+    }
+    // More games than courts: the extras sit this round.
+    games.slice(courts).forEach(([p, q]) => sitting.push(...p, ...q));
+    out.push({ games: games.slice(0, courts), sitting });
+    list.splice(1, 0, list.pop());
+  }
+  return out;
+}
+function buildRounds(cfg, startAt = 1) {
+  const courtNums = Array.from({ length: cfg.courts }, (_, i) => cfg.firstCourt + i);
+  const plan = cfg.format === "fixed" ? fixedRounds(cfg.teams, cfg.courts, cfg.rounds) : rotatingRounds(cfg.ids, cfg.courts, cfg.rounds);
+  return plan.map((r, i) => ({
+    id: uid(), title: `Round ${startAt + i}`, sent: false, startedAt: null, extra: 0,
+    matches: [...r.games.map(([a, b], g) => ({ id: uid(), court: courtNums[g % courtNums.length], a, b, sa: null, sb: null })),
+              ...(r.sitting.length ? [{ id: uid(), court: 0, a: r.sitting, b: [], bye: true }] : [])]
+  }));
+}
+
+// ── Standings ─────────────────────────────────────────────────────────────────
+function standings(s = ev) {
+  const fixed = s.format === "fixed";
+  const rows = {};
+  const keyOf = ids => fixed ? [...ids].sort().join("+") : null;
+  const touch = ids => { const k = keyOf(ids); if (!rows[k]) rows[k] = { ids, w: 0, l: 0, pf: 0, pa: 0, gp: 0 }; return rows[k]; };
+  if (!fixed) s.players.forEach(p => rows[p.id] = { ids: [p.id], w: 0, l: 0, pf: 0, pa: 0, gp: 0 });
+  else s.rounds.forEach(r => r.matches.forEach(m => { if (!m.bye) { touch(m.a); touch(m.b); } }));
+  s.rounds.forEach(r => r.matches.forEach(m => {
+    if (m.bye || m.sa == null || m.sb == null) return;
+    const add = (ids, mine, theirs) => {
+      const list = fixed ? [touch(ids)] : ids.map(i => rows[i]).filter(Boolean);
+      list.forEach(x => { x.gp++; x.pf += mine; x.pa += theirs; mine > theirs ? x.w++ : x.l++; });
+    };
+    add(m.a, m.sa, m.sb); add(m.b, m.sb, m.sa);
+  }));
+  return Object.values(rows).sort((x, y) => y.w - x.w || (y.pf - y.pa) - (x.pf - x.pa) || y.pf - x.pf);
+}
+
+// ── Screens ───────────────────────────────────────────────────────────────────
+function setTabs(show) {
+  const t = $("tabs");
+  if (!show) { t.style.display = "none"; return; }
+  t.style.display = "flex";
+  const items = [["courts", "Courts"], ["players", "Check-in"], ["standings", "Standings"], ["more", isWeb() ? "More" : "Help"]];
+  t.innerHTML = items.map(([k, l]) => `<button data-k="${k}" class="${tab === k ? "on" : ""}">${l}</button>`).join("");
+  t.onclick = e => { const b = e.target.closest("button"); if (b) { tab = b.dataset.k; render(); window.scrollTo(0, 0); } };
+}
+
+function startScreen() {
+  setTabs(false);
+  $("tag").textContent = "Run an event";
+  const list = recent();
+  $("app").innerHTML = `
+    <div class="card">
+      <h1 class="disp">Run an event</h1>
+      <p class="muted" style="margin:6px 0 0">Run a round robin from any phone or laptop: pairings, courts, the game clock, scores, standings and the recap. Players check in with a QR code, on the PB1 app or in their browser.</p>
+      <button class="btn" id="new">New round robin</button>
+    </div>
+    <div class="card plain">
+      <div class="cond">Help run an event</div>
+      <p class="muted small" style="margin:4px 0 8px">Got a link or a code from the organizer? Paste the link, then enter their PIN.</p>
+      <input id="link" placeholder="Paste the organizer's link" autocomplete="off">
+      <button class="btn ghost" id="open">Open</button>
+    </div>
+    ${list.length ? `<div class="cond small muted" style="margin:16px 2px 0">Your events</div>
+      <div class="list" id="mine">${list.map(x => `<button data-id="${esc(x.id)}"><span>${esc(x.name)}</span><span class="small muted">${new Date(x.at).toLocaleDateString()}</span></button>`).join("")}</div>` : ""}
+    <p class="small muted" style="text-align:center;margin-top:24px">Players: scan the organizer's check-in code instead.</p>`;
+  $("new").onclick = () => createScreen();
+  $("open").onclick = () => {
+    const v = $("link").value.trim();
+    const m = v.match(/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/);
+    if (!m) { toast("That link doesn't have an event in it"); return; }
+    const pin = (v.match(/pin=([^&\s]+)/) || [])[1];
+    openEvent(m[0].toUpperCase(), pin ? decodeURIComponent(pin) : null);
+  };
+  if ($("mine")) $("mine").onclick = e => { const b = e.target.closest("button"); if (!b) return; const x = list.find(y => y.id === b.dataset.id); openEvent(x.id, x.pin); };
+}
+
+function createScreen() {
+  setTabs(false);
+  $("tag").textContent = "New event";
+  const today = new Date(); today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+  let format = "rotating";
+  $("app").innerHTML = `
+    <div class="card">
+      <h2 class="disp">New round robin</h2>
+      <label>Event name</label><input id="name" placeholder="Thursday Round Robin" maxlength="60">
+      <div class="grid2">
+        <div><label>Date & time</label><input id="date" type="datetime-local" value="${today.toISOString().slice(0, 16)}"></div>
+        <div><label>Where</label><input id="loc" placeholder="Pecos Park" maxlength="60"></div>
+      </div>
+      <label>Your name</label><input id="host" placeholder="Organizer" maxlength="40" value="${esc(store.get("pb1.run.name") || "")}">
+      <label>Format</label>
+      <div class="seg" id="fmt"><button data-f="rotating" class="on">Rotating partners</button><button data-f="fixed">Fixed teams</button></div>
+      <label id="plabel">Players (one per line)</label>
+      <textarea id="players" placeholder="Ed Martinez\nRyan Torres\nAmy Chen\nJohn Smith"></textarea>
+      <div class="small muted" id="pcount">0 players</div>
+      <div class="grid3">
+        <div><label>Courts</label><input id="courts" type="number" inputmode="numeric" min="1" max="20" value="2"></div>
+        <div><label>First court #</label><input id="first" type="number" inputmode="numeric" min="1" max="99" value="1"></div>
+        <div><label>Rounds</label><input id="rounds" type="number" inputmode="numeric" min="1" max="20" value="7"></div>
+      </div>
+      <div class="grid3">
+        <div><label>Games to</label><select id="target"><option>11</option><option>15</option><option>21</option><option>9</option><option>7</option></select></div>
+        <div><label>Win by</label><select id="winby"><option value="2">2</option><option value="1">1</option></select></div>
+        <div><label>Timed games</label><select id="timed"><option value="0">Off</option>${[5,8,10,12,13,15,18,20,25,30,40].map(m => `<option value="${m}">${m} min</option>`).join("")}</select></div>
+      </div>
+      <label>Organizer PIN (4–8 digits)</label>
+      <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="Only organizers use this">
+      <p class="small muted" style="margin:6px 0 0">You and any co-organizer use this PIN to run the event. Players never need it.</p>
+      <button class="btn" id="go">Create event</button>
+      <p class="small muted" id="note"></p>
+      <p class="small" style="text-align:center"><a href="#" id="cancel">Cancel</a></p>
+    </div>`;
+  const count = () => {
+    const lines = $("players").value.split("\n").map(s => s.trim()).filter(Boolean);
+    $("pcount").textContent = format === "fixed" ? `${lines.length} teams` : `${lines.length} players`;
+    if (format === "rotating") {
+      const fit = Math.max(1, Math.floor(lines.length / 4));
+      if (+$("courts").value > fit && lines.length >= 4) $("courts").value = fit;
+    }
+  };
+  $("players").oninput = count;
+  $("fmt").onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    format = b.dataset.f;
+    [...$("fmt").children].forEach(x => x.classList.toggle("on", x === b));
+    $("plabel").textContent = format === "fixed" ? "Teams (one per line: Name & Name)" : "Players (one per line)";
+    $("players").placeholder = format === "fixed" ? "Ed Martinez & Ryan Torres\nAmy Chen & Sue Park" : "Ed Martinez\nRyan Torres\nAmy Chen\nJohn Smith";
+    count();
+  };
+  $("cancel").onclick = e => { e.preventDefault(); startScreen(); };
+  $("go").onclick = async () => {
+    const name = $("name").value.trim() || "Round Robin";
+    const lines = $("players").value.split("\n").map(s => s.trim()).filter(Boolean);
+    const pin = $("pin").value.trim();
+    const courts = Math.max(1, +$("courts").value || 1), firstCourt = Math.max(1, +$("first").value || 1), rounds = Math.max(1, Math.min(20, +$("rounds").value || 7));
+    const note = t => { $("note").innerHTML = `<span class="warn">${esc(t)}</span>`; };
+    if (!/^\d{4,8}$/.test(pin)) return note("Pick a PIN of 4 to 8 digits.");
+    let players = [], teams = [];
+    if (format === "fixed") {
+      for (const l of lines) {
+        const two = l.split(/\s*(?:&|\/|,|\band\b)\s*/i).filter(Boolean);
+        if (two.length !== 2) return note(`"${l}" needs two names, like "Ed & Ryan".`);
+        const ids = two.map(n => { const p = { id: uid(), name: n }; players.push(p); return p.id; });
+        teams.push(ids);
+      }
+      if (teams.length < 2) return note("Add at least 2 teams.");
+    } else {
+      players = [...new Set(lines)].map(n => ({ id: uid(), name: n }));
+      if (players.length < 4) return note("Add at least 4 players.");
+    }
+    $("go").disabled = true; $("go").textContent = "Creating…";
+    EV = uid(); PIN = pin;
+    if (!(await rpc("pb1_claim", { p_event: EV.toLowerCase(), p_pin: PIN }))) {
+      $("go").disabled = false; $("go").textContent = "Create event"; return note(`Couldn't create it (${lastError || "try again"}).`);
+    }
+    const host = $("host").value.trim(); store.set("pb1.run.name", host);
+    ev = { v: 1, source: "web", rev: 0, id: EV, name, date: new Date($("date").value || Date.now()).toISOString(), location: $("loc").value.trim(), host,
+           format, target: +$("target").value, winBy: +$("winby").value, timed: +$("timed").value || null, courts, firstCourt,
+           players, teams, rounds: [], finished: false };
+    ev.rounds = buildRounds({ format, ids: players.map(p => p.id), teams, courts, firstCourt, rounds });
+    if (!(await save())) { $("go").disabled = false; $("go").textContent = "Create event"; return note(`Couldn't save it (${lastError || "try again"}).`); }
+    remember();
+    history.replaceState(null, "", `run.html?e=${EV.toLowerCase()}`);
+    tab = "players"; viewRound = null;
+    dashboard();
+  };
+}
+
+function pinScreen(why) {
+  setTabs(false);
+  $("app").innerHTML = `
+    <div class="card">
+      <h2 class="disp">Organizer PIN</h2>
+      <p class="muted">${esc(why || "Enter the PIN the organizer gave you.")}</p>
+      <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="PIN">
+      <label>Your name</label><input id="who" placeholder="So the organizer knows who made changes" value="${esc(store.get("pb1.run.name") || "")}">
+      <button class="btn" id="go">Open event</button>
+      <p class="small" style="text-align:center"><a href="run.html">Back</a></p>
+    </div>`;
+  $("go").onclick = async () => {
+    const pin = $("pin").value.trim();
+    store.set("pb1.run.name", $("who").value.trim());
+    $("go").disabled = true;
+    if (await rpc("pb1_check", { p_event: EV.toLowerCase(), p_pin: pin })) { PIN = pin; remember(); dashboard(); }
+    else { $("go").disabled = false; toast(lastError ? `Couldn't check (${lastError})` : "That PIN isn't right"); }
+  };
+}
+
+async function openEvent(id, pin) {
+  EV = id.toUpperCase(); ev = null;
+  history.replaceState(null, "", `run.html?e=${EV.toLowerCase()}`);
+  $("app").innerHTML = `<div class="card"><span class="spin"></span> <span class="muted">Opening the event…</span></div>`;
+  await loadState();
+  if (!ev) {
+    $("app").innerHTML = `<div class="card"><p>Couldn't find this event yet.</p><p class="small muted">If it's run from the PB1 iPhone app, ask the organizer to open Co-organizer in the event's menu and keep it on. ${esc(lastError)}</p><a class="btn ghost" href="run.html">Back</a></div>`;
+    return;
+  }
+  if (pin && await rpc("pb1_check", { p_event: EV.toLowerCase(), p_pin: pin })) { PIN = pin; remember(); dashboard(); }
+  else pinScreen(pin ? "That link's PIN didn't work. Ask the organizer for the current one." : null);
+}
+
+let looping = false;
+function dashboard() {
+  render();
+  if (!looping) loop();
+}
+async function loop() {
+  looping = true;
+  while (EV && PIN) {
+    await refresh();
+    if (!document.querySelector("input:focus, textarea:focus, select:focus") && !typing()) render();
+    await new Promise(r => setTimeout(r, document.hidden ? 15000 : 5000));
+  }
+  looping = false;
+}
+// Scores typed but not saved yet: don't wipe them with a refresh.
+function typing() {
+  return [...document.querySelectorAll("input[id^='a-'], input[id^='b-']")].some(inp => {
+    const m = ev?.rounds.flatMap(r => r.matches).find(x => x.id === inp.id.slice(2));
+    const v = inp.id[0] === "a" ? m?.sa : m?.sb;
+    return inp.value.trim() !== (v == null ? "" : String(v));
+  });
+}
+let seenScores = store.get("pb1.run.seen") || {};
+async function refresh() {
+  await loadState();
+  checkins = (await sbGet(`event=eq.${EV.toLowerCase()}&kind=eq.checkin&select=player,payload,created_at&order=created_at.asc`));
+  scoreRows = (await sbGet(`event=eq.${EV.toLowerCase()}&kind=eq.score&select=player,match,payload,created_at&order=created_at.asc`));
+  // Web events: players' scores go straight into games that don't have one yet.
+  if (isWeb() && !ev.finished) {
+    const pending = [];
+    for (const row of scoreRows) {
+      const mid = String(row.match || "").toUpperCase(), pid = String(row.player || "").toUpperCase();
+      const k = mid + row.created_at;
+      if (seenScores[k]) continue;
+      const m = ev.rounds.flatMap(r => r.matches).find(x => x.id === mid);
+      if (m && !isDone(m) && row.payload) {
+        const onA = m.a.includes(pid);
+        pending.push({ k, mid, a: onA ? row.payload.mine : row.payload.theirs, b: onA ? row.payload.theirs : row.payload.mine, by: row.payload.by });
+      } else seenScores[k] = 1;
+    }
+    if (pending.length) {
+      await loadState();
+      pending.forEach(p => { const m = ev.rounds.flatMap(r => r.matches).find(x => x.id === p.mid);
+        if (m && !isDone(m)) { m.sa = +p.a; m.sb = +p.b; m.by = p.by; } seenScores[p.k] = 1; });
+      if (await save(`${pending.length} score${pending.length > 1 ? "s" : ""} came in from ${[...new Set(pending.map(p => p.by))].slice(0, 2).join(", ")}`)) store.set("pb1.run.seen", seenScores);
+    } else store.set("pb1.run.seen", seenScores);
+  }
+}
+
+function render() {
+  if (!ev) return;
+  setTabs(true);
+  $("tag").textContent = isWeb() ? (ev.finished ? "Finished" : "Organizer") : "Co-organizer";
+  const head = `<div class="row" style="margin-top:4px"><div><h1 class="disp" style="font-size:28px">${esc(ev.name)}</h1>
+      <div class="small muted">${esc(toDate(ev.date)?.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) || "")}${ev.location ? " · " + esc(ev.location) : ""}</div></div></div>
+    ${!isWeb() ? `<div class="banner small">Helping run this event. ${esc(ev.host || "The organizer")}'s iPhone is in charge: your changes go to it and show up here in a few seconds.</div>` : ""}`;
+  const body = { courts: courtsTab, players: playersTab, standings: standingsTab, more: moreTab }[tab]();
+  const keep = document.activeElement?.id;
+  $("app").innerHTML = head + body;
+  wire();
+  if (keep && $(keep)) $(keep).focus();
+}
+
+// Courts: the round in play, its clock and every game's score.
+let clockTimer = null;
+function courtsTab() {
+  if (!ev.rounds.length) return `<div class="card"><p class="muted">No rounds yet.</p></div>`;
+  const cur = currentRound();
+  const i = shownIndex();
+  const r = ev.rounds[i];
+  const chips = `<div class="chips" id="rounds">${ev.rounds.map((x, j) => `<button data-i="${j}" class="${j === i ? "on" : ""} ${playable(x).every(isDone) ? "done" : ""}">${esc(x.title.replace("Round ", "R"))}${playable(x).every(isDone) ? " ✓" : ""}</button>`).join("")}</div>`;
+  const done = playable(r).every(isDone);
+  let control = "";
+  if (!ev.finished && !done && i === cur) {
+    if (!r.sent) control = `<button class="btn" id="send">Send ${esc(r.title)} pairings</button>
+      <p class="small muted" style="margin:6px 0 0">Players see their court and partner on their phones.${ev.timed ? " Start the clock once everyone's at their court." : ""}</p>`;
+    else if (ev.timed && !r.startedAt) control = `<div class="small ok cond">Pairings sent ✓</div><button class="btn" id="start">Start the clock · ${ev.timed} min</button>
+      <button class="btn ghost" id="resend">Send pairings again</button>`;
+    else if (ev.timed) control = `<div id="clock"></div><div class="grid2"><button class="btn ghost" id="plus">Add 1 minute</button><button class="btn ghost" id="restart">Restart the clock</button></div>`;
+    else control = `<div class="small ok cond">Pairings sent ✓ · Playing</div>`;
+  }
+  const byes = r.matches.filter(m => m.bye).flatMap(m => m.a);
+  const reported = mid => scoreRows.filter(s => String(s.match).toUpperCase() === mid).slice(-1)[0];
+  const games = playable(r).sort((x, y) => x.court - y.court).map(m => {
+    const fin = isDone(m), rep = reported(m.id);
+    const aw = fin && m.sa > m.sb, bw = fin && m.sb > m.sa;
+    return `<div class="match ${fin ? "done" : ""}">
+      <div class="ct" data-court="${esc(m.id)}"><small>COURT</small><span class="disp">${esc(m.court)}</span></div>
+      <div class="teams">
+        <div class="t ${aw ? "win" : ""}">${esc(team(m.a))}</div><input id="a-${m.id}" inputmode="numeric" maxlength="2" value="${m.sa ?? ""}" placeholder="–">
+        <div class="t ${bw ? "win" : ""}">${esc(team(m.b))}</div><input id="b-${m.id}" inputmode="numeric" maxlength="2" value="${m.sb ?? ""}" placeholder="–">
+        <div class="mfoot"><span class="small muted">${fin ? (m.by ? `From ${esc(m.by)}` : "Final") : rep ? `${esc(rep.payload?.by || "A player")} says ${rep.payload?.mine}–${rep.payload?.theirs}` : "No score yet"}</span>
+          <button class="btn sm" data-save="${esc(m.id)}">${fin ? "Fix" : "Save"}</button></div>
+      </div></div>`;
+  }).join("");
+  const allDone = ev.rounds.every(x => playable(x).every(isDone));
+  return `${chips}<div class="card"><div class="row"><h2 class="disp" style="margin:0">${esc(r.title)}</h2>
+      ${done ? `<span class="pill lime">Done</span>` : i === cur ? `<span class="pill">Now</span>` : `<span class="pill">${i < cur ? "Earlier" : "Up next"}</span>`}</div>
+      ${control}</div>
+    ${games}
+    ${byes.length ? `<p class="small muted">Sitting out: ${esc(byes.map(nm).join(", "))}</p>` : ""}
+    <div class="row" style="margin-top:12px"><button class="btn ghost sm" id="shift">Change court numbers</button>
+      ${isWeb() && !ev.finished ? `<button class="btn ghost sm" id="more">Add a round</button>` : ""}</div>
+    ${allDone && isWeb() && !ev.finished ? `<div class="card"><p style="margin:0">Every game has a score. 🎉</p><button class="btn" id="finish2">Mark finished and send the recap</button></div>` : ""}
+`;
+}
+
+function playersTab() {
+  const link = PLAY(EV);
+  const ids = new Set(checkins.map(c => String(c.player).toUpperCase()));
+  let qr = "";
+  try { const q = qrcode(0, "M"); q.addData(link); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch { qr = ""; }
+  return `<div class="card" style="text-align:center">
+      <div class="cond">Players: scan to check in</div>
+      <div class="qr">${qr || `<p class="small" style="color:#000">QR code didn't load. Share the link below.</p>`}</div>
+      <p class="small muted" style="word-break:break-all;margin:4px 0">${esc(link)}</p>
+      <div class="grid2"><button class="btn ghost sm" id="copy">Copy link</button><button class="btn ghost sm" id="share">Share</button></div>
+      <p class="small muted" style="margin-bottom:0">Players with the PB1 app can use it too. Everyone else plays in their browser.</p>
+    </div>
+    <div class="card plain"><div class="row"><div class="cond">Checked in</div><span class="pill lime">${ids.size} of ${ev.players.length}</span></div>
+      <table>${ev.players.map(p => `<tr><td>${esc(p.name)}</td><td class="r">${ids.has(p.id) ? `<span class="ok cond">✓ Here</span>` : `<span class="muted small">Not yet</span>`}</td></tr>`).join("")}</table>
+    </div>`;
+}
+
+function standingsTab() {
+  const rows = standings();
+  return `<div class="card"><div class="cond" style="color:var(--lime)">Standings</div>
+    <table><tr class="small muted"><td class="n">#</td><td>${ev.format === "fixed" ? "Team" : "Player"}</td><td class="r">W–L</td><td class="r">PF</td><td class="r">+/−</td></tr>
+    ${rows.map((x, i) => { const d = x.pf - x.pa; return `<tr><td class="n">${i + 1}</td><td>${esc(team(x.ids))}</td><td class="r">${x.w}–${x.l}</td><td class="r muted">${x.pf}</td><td class="r ${d >= 0 ? "pos" : "neg"}">${sign(d)}</td></tr>`; }).join("")}
+    </table><p class="small muted" style="margin-bottom:0">Ranked by wins, then point differential.</p></div>`;
+}
+
+function moreTab() {
+  const help = RUN(EV, null);
+  if (!isWeb()) return `<div class="card plain"><div class="cond">You're a co-organizer</div>
+      <p class="muted">You can send pairings, run the clock, enter and fix scores, and change court numbers. Finishing the event and the recap happen on ${esc(ev.host || "the organizer")}'s iPhone.</p>
+      <a class="btn ghost" href="${esc(PLAY(EV))}" target="_blank">Open the player page</a></div>`;
+  return `<div class="card plain"><div class="cond">Co-organizer</div>
+      <p class="muted small">Send this link to a helper and tell them the PIN. They can run courts, the clock and scores from any phone or laptop.</p>
+      <p class="small" style="word-break:break-all">${esc(help)}</p>
+      <div class="grid2"><button class="btn ghost sm" id="copyhelp">Copy link</button><button class="btn ghost sm" id="sharehelp">Share</button></div></div>
+    <div class="card plain"><div class="cond">Photos for the recap</div>
+      <p class="muted small">Add event photos. They go out with everyone's recap and PDF.</p>
+      <input type="file" id="pics" accept="image/*" multiple>
+      <p class="small muted" id="picnote">${photos.length ? `${photos.length} photo${photos.length > 1 ? "s" : ""} ready` : "No photos yet"}</p></div>
+    <div class="card"><div class="cond">${ev.finished ? "Finished ✓" : "Finish the event"}</div>
+      <p class="muted small">Sends every player their recap: final standings, their own stats and games, and the photos, with a Download PDF button.</p>
+      <button class="btn" id="finish">${ev.finished ? "Send the recap again" : "Mark finished and send the recap"}</button>
+      ${ev.finished ? `<button class="btn ghost" id="reopen">Reopen the event</button>` : ""}
+      <p class="small muted" id="finnote"></p></div>
+    <p class="small muted" style="text-align:center"><a href="run.html" id="leave">All events</a></p>`;
+}
+
+function wire() {
+  clearInterval(clockTimer);
+  if ($("rounds")) $("rounds").onclick = e => { const b = e.target.closest("button"); if (b) { viewRound = +b.dataset.i; render(); } };
+  const cur = currentRound(), r = ev.rounds[shownIndex()];
+  if ($("send")) $("send").onclick = () => isWeb()
+    ? change(s => { s.rounds[cur].sent = true; s.rounds[cur].sentAt = new Date().toISOString(); }, "Pairings sent to players")
+    : ask({ type: "send", round: ev.rounds[cur].id });
+  if ($("resend")) $("resend").onclick = () => isWeb()
+    ? change(s => { s.rounds[cur].sentAt = new Date().toISOString(); }, "Pairings sent again")
+    : ask({ type: "send", round: ev.rounds[cur].id });
+  if ($("start")) $("start").onclick = () => isWeb()
+    ? change(s => { s.rounds[cur].startedAt = new Date().toISOString(); s.rounds[cur].extra = 0; }, "Clock started")
+    : ask({ type: "clock", action: "start", round: ev.rounds[cur].id }, "Starting the clock…");
+  if ($("restart")) $("restart").onclick = () => { if (!confirmTap("restart")) return; isWeb()
+    ? change(s => { s.rounds[cur].startedAt = new Date().toISOString(); s.rounds[cur].extra = 0; }, "Clock restarted")
+    : ask({ type: "clock", action: "start", round: ev.rounds[cur].id }, "Restarting the clock…"); };
+  if ($("plus")) $("plus").onclick = () => isWeb()
+    ? change(s => { s.rounds[cur].extra = (s.rounds[cur].extra || 0) + 1; }, "Added a minute")
+    : ask({ type: "clock", action: "add", round: ev.rounds[cur].id }, "Adding a minute…");
+  if ($("clock") && r) {
+    const ends = endsAt(r);
+    const draw = () => {
+      const el = $("clock"); if (!el || !ends) return;
+      const left = (ends - Date.now()) / 1000;
+      el.innerHTML = left > 0
+        ? `<div class="clock"><span>⏱</span><span class="t disp">${Math.floor(Math.ceil(left) / 60)}:${String(Math.ceil(left) % 60).padStart(2, "0")}</span><span class="muted">left · ${ev.timed + (r.extra || 0)} min</span></div>`
+        : `<div class="clock up"><span class="t disp">TIME!</span><b>Next point wins</b></div>`;
+    };
+    draw(); clockTimer = setInterval(draw, 1000);
+  }
+  document.querySelectorAll("[data-save]").forEach(b => b.onclick = () => {
+    const id = b.dataset.save, a = $(`a-${id}`).value.trim(), bb = $(`b-${id}`).value.trim();
+    if (!/^\d+$/.test(a) || !/^\d+$/.test(bb)) return toast("Type both scores");
+    if (+a === +bb) return toast("Games can't end in a tie");
+    b.disabled = true;
+    if (isWeb()) change(s => { const m = s.rounds.flatMap(x => x.matches).find(x => x.id === id); m.sa = +a; m.sb = +bb; m.by = store.get("pb1.run.name") || "Organizer"; }, `Saved ${a}–${bb}`);
+    else ask({ type: "score", match: id, a: +a, b: +bb }, `Sent ${a}–${bb} to the organizer's iPhone`);
+  });
+  document.querySelectorAll("[data-court]").forEach(el => el.onclick = () => courtSheet(el.dataset.court));
+  if ($("shift")) $("shift").onclick = () => courtSheet(null);
+  if ($("more")) $("more").onclick = () => change(s => {
+    const n = s.rounds.length;
+    const extra = buildRounds({ format: s.format, ids: s.players.map(p => p.id), teams: s.teams, courts: s.courts, firstCourt: s.firstCourt, rounds: 1 }, n + 1);
+    s.rounds.push(...extra);
+  }, "Added a round");
+  const share = async (url, title) => { try { if (navigator.share) { await navigator.share({ url, title }); return; } } catch { return; } copy(url); };
+  const copy = async url => { try { await navigator.clipboard.writeText(url); toast("Link copied"); } catch { prompt("Copy this link:", url); } };
+  if ($("copy")) $("copy").onclick = () => copy(PLAY(EV));
+  if ($("share")) $("share").onclick = () => share(PLAY(EV), `Check in: ${ev.name}`);
+  if ($("copyhelp")) $("copyhelp").onclick = () => copy(RUN(EV, null));
+  if ($("sharehelp")) $("sharehelp").onclick = () => share(RUN(EV, null), `Help run ${ev.name}`);
+  if ($("pics")) $("pics").onchange = async e => {
+    $("picnote").textContent = "Getting photos ready…";
+    for (const f of [...e.target.files].slice(0, 12 - photos.length)) { const d = await shrink(f); if (d) photos.push(d); }
+    $("picnote").textContent = `${photos.length} photo${photos.length === 1 ? "" : "s"} ready`;
+  };
+  if ($("finish") || $("finish2")) [$("finish"), $("finish2")].filter(Boolean).forEach(b => b.onclick = () => finish(b));
+  if ($("reopen")) $("reopen").onclick = () => change(s => { s.finished = false; }, "Event reopened");
+  if ($("leave")) $("leave").onclick = e => { e.preventDefault(); EV = null; PIN = null; ev = null; history.replaceState(null, "", "run.html"); startScreen(); };
+}
+let armed = {};
+function confirmTap(k) { if (armed[k] && Date.now() - armed[k] < 4000) { armed[k] = 0; return true; } armed[k] = Date.now(); toast("Tap again to confirm"); return false; }
+
+// Court numbers: tap one court to renumber it, or shift every court up or down.
+function courtSheet(matchId) {
+  const r = ev.rounds[shownIndex()];
+  const m = matchId ? r.matches.find(x => x.id === matchId) : null;
+  const sheet = document.createElement("div");
+  sheet.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center;z-index:10;padding:12px";
+  sheet.innerHTML = `<div class="card" style="width:100%;max-width:460px;margin:0">
+      <div class="cond">${m ? `Court for ${esc(team(m.a))} vs ${esc(team(m.b))}` : "Change court numbers"}</div>
+      ${m ? `<label>New court number</label><input id="cnum" type="number" inputmode="numeric" min="1" max="99" value="${m.court}">`
+          : `<p class="small muted">Moves every game that hasn't finished.</p><label>Shift every court by</label>
+             <div class="grid3"><button class="btn ghost" data-by="-1">−1</button><input id="cby" type="number" inputmode="numeric" value="0" style="text-align:center"><button class="btn ghost" data-by="1">+1</button></div>`}
+      <button class="btn" id="cok">Save</button><button class="btn ghost" id="cno">Cancel</button></div>`;
+  document.body.appendChild(sheet);
+  sheet.querySelectorAll("[data-by]").forEach(b => b.onclick = () => { $("cby").value = (+$("cby").value || 0) + +b.dataset.by; });
+  $("cno").onclick = () => sheet.remove();
+  sheet.onclick = e => { if (e.target === sheet) sheet.remove(); };
+  $("cok").onclick = () => {
+    if (m) {
+      const n = +$("cnum").value; if (!(n >= 1)) return toast("Pick a court number");
+      sheet.remove();
+      if (isWeb()) change(s => { s.rounds.flatMap(x => x.matches).find(x => x.id === m.id).court = n; }, `Moved to court ${n}`);
+      else ask({ type: "court", match: m.id, court: n }, `Moving to court ${n}…`);
+    } else {
+      const by = +$("cby").value || 0; if (!by) return sheet.remove();
+      const courts = [...new Set(ev.rounds.flatMap(x => playable(x).filter(y => !isDone(y)).map(y => y.court)))];
+      if (Math.min(...courts) + by < 1) return toast("Court numbers start at 1");
+      sheet.remove();
+      if (isWeb()) change(s => { s.rounds.forEach(x => x.matches.forEach(y => { if (!y.bye && !isDone(y)) y.court += by; })); s.firstCourt += by; }, "Court numbers changed");
+      else ask({ type: "shift", amount: by }, "Changing court numbers…");
+    }
+  };
+}
+
+async function shrink(file, longest = 1280) {
+  try {
+    const url = URL.createObjectURL(file);
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+    const k = Math.min(1, longest / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    return c.toDataURL("image/jpeg", 0.6).split(",")[1];
+  } catch { return null; }
+}
+
+// ── Finish: the same recap the iPhone app sends ───────────────────────────────
+function recapData() {
+  const rows = standings(), fixed = ev.format === "fixed";
+  const games = ev.rounds.flatMap(r => playable(r).filter(isDone).map(m => ({ r, m })));
+  const log = {}, streak = {}, run = {}, best = {}, partners = {};
+  ev.rounds.forEach(r => playable(r).filter(isDone).forEach(m => {
+    [[m.a, m.b, m.sa, m.sb], [m.b, m.a, m.sb, m.sa]].forEach(([us, them, mine, theirs]) => us.forEach(p => {
+      (log[p] = log[p] || []).push({ round: r.title, court: m.court, with: us.filter(x => x !== p).map(first), vs: them.map(first), mine, theirs, won: mine > theirs });
+      run[p] = mine > theirs ? (run[p] || 0) + 1 : 0; streak[p] = Math.max(streak[p] || 0, run[p]);
+      if (mine > theirs && (!best[p] || mine - theirs > best[p].d)) best[p] = { d: mine - theirs, text: `${mine}–${theirs}${us.length > 1 ? " with " + us.filter(x => x !== p).map(first).join(" & ") : ""} vs ${team(them)}` };
+      us.filter(x => x !== p).forEach(x => (partners[p] = partners[p] || new Set()).add(first(x)));
+    }));
+  }));
+  const placeOf = id => rows.findIndex(x => x.ids.includes(id)) + 1;
+  const close = games.filter(({ m }) => Math.abs(m.sa - m.sb) <= 2).sort((x, y) => (y.m.sa + y.m.sb) - (x.m.sa + x.m.sb))[0];
+  const hot = ev.players.map(p => [p, streak[p.id] || 0]).sort((a, b) => b[1] - a[1])[0];
+  const head = (pl, row) => pl === 1 ? "Champion of the night" : pl === 2 ? "Runner-up" : pl === 3 ? "On the podium"
+    : (streak[row] || 0) >= 3 ? "Heater" : "Played every round";
+  return {
+    eventID: EV, name: ev.name, date: new Date(ev.date).getTime() / 1000 - 978307200, location: ev.location || "", host: ev.host || "",
+    games: games.length, points: games.reduce((s, { m }) => s + m.sa + m.sb, 0),
+    playerCount: ev.players.filter(p => log[p.id]).length,
+    podium: rows.slice(0, 3).map(x => team(x.ids)),
+    matchOfNight: close ? (() => { const w = close.m.sa > close.m.sb; return `${team(w ? close.m.a : close.m.b)} ${Math.max(close.m.sa, close.m.sb)}–${Math.min(close.m.sa, close.m.sb)} over ${team(w ? close.m.b : close.m.a)}`; })() : null,
+    matchLine: close ? `${close.r.title}, court ${close.m.court}` : null,
+    hottest: hot && hot[1] >= 3 ? `${hot[0].name} won ${hot[1]} straight` : null,
+    standings: rows.map(x => ({ names: team(x.ids), ids: x.ids, wins: x.w, losses: x.l, pointsFor: x.pf, pointsAgainst: x.pa })),
+    players: ev.players.filter(p => log[p.id]).map(p => {
+      const row = rows.find(x => x.ids.includes(p.id)) || { w: 0, l: 0, pf: 0, pa: 0, gp: 0 };
+      const mine = log[p.id];
+      const pf = mine.reduce((s, g) => s + g.mine, 0), pa = mine.reduce((s, g) => s + g.theirs, 0);
+      const place = placeOf(p.id);
+      return { id: p.id, name: p.name, place, of: rows.length, headline: head(place, p.id), games: mine.length,
+               wins: mine.filter(g => g.won).length, losses: mine.filter(g => !g.won).length, pointsFor: pf, pointsAgainst: pa,
+               streak: streak[p.id] || 0, topCourt: 0, bestWin: best[p.id]?.text || null, moment: null,
+               partners: fixed ? [] : [...(partners[p.id] || [])], log: mine };
+    }),
+    batch: uid().toLowerCase(), photos: 0, teams: fixed
+  };
+}
+async function finish(btn) {
+  btn.disabled = true;
+  const note = $("finnote");
+  const say = t => { if (note) note.textContent = t; toast(t); };
+  const r = recapData();
+  let sent = 0;
+  for (let i = 0; i < photos.length; i++) {
+    if (note) note.textContent = `Sending photo ${i + 1} of ${photos.length}…`;
+    if (await post("photo", { batch: r.batch, i, jpg: photos[i] })) sent++;
+  }
+  r.photos = sent;
+  if (!(await post("recap", r))) { btn.disabled = false; say(`Couldn't send the recap (${lastError || "try again"}).`); return; }
+  await change(s => { s.finished = true; }, "Recap sent to every player 🏆");
+  tab = "standings"; render();
+}
+
+// ── Start ─────────────────────────────────────────────────────────────────────
+const e = (params.get("e") || "").match(/[0-9a-fA-F-]{36}/);
+if (e) openEvent(e[0], params.get("pin") || (recent().find(x => x.id === e[0].toUpperCase())?.pin));
+else startScreen();
+})();
+</script>
+</body>
+</html>

@@ -89,7 +89,7 @@
 <main>
   <header><div class="disp logo">PB<b>1</b></div><div class="cond tag" id="tag">Check in</div></header>
   <div id="app"><div class="card"><span class="spin"></span> <span class="muted">Finding the event…</span></div></div>
-  <p class="small muted" style="text-align:center;margin-top:28px">PB1 on the web · <a href="#" id="getapp">Get the iPhone app</a></p>
+  <p class="small muted" style="text-align:center;margin-top:28px">PB1 on the web · <a href="#" id="getapp">Get the iPhone app</a> · <a href="run.html">Run an event</a></p>
 </main>
 <script>
 (() => {
@@ -153,13 +153,53 @@ async function sbGet(query) {
   } catch (e) { lastError = "no connection"; return []; }
 }
 let lastError = "";
+// Events run from the web (run.html): the event itself is the source of the player list, courts and clock.
+let webState = null;
+async function loadWebState() {
+  const rows = await sbGet(`event=eq.${EVENT.toLowerCase()}&kind=eq.event&select=payload&order=created_at.desc&limit=1`);
+  const st = rows[0]?.payload;
+  if (!st || st.source !== "web") return webState = null;
+  const up = x => String(x).toUpperCase();
+  st.players.forEach(p => p.id = up(p.id));
+  st.rounds.forEach(r => r.matches.forEach(m => { m.id = up(m.id); m.a = m.a.map(up); m.b = m.b.map(up); }));
+  return webState = st;
+}
+function webCalls(pid) {
+  const st = webState; if (!st) return [];
+  const sent = st.rounds.filter(r => r.sent);
+  const r = sent[sent.length - 1]; if (!r) return [];
+  const m = r.matches.find(x => x.a.includes(pid) || x.b.includes(pid)); if (!m) return [];
+  const name = id => (st.players.find(p => p.id === id)?.name || "?").split(" ")[0];
+  const at = r.sentAt || st.updated || new Date().toISOString();
+  if (m.bye) return [{ id: `${m.id}-bye`, bye: true, round: r.title, court: 0, partners: [], opponents: [], at }];
+  const onA = m.a.includes(pid), us = onA ? m.a : m.b, them = onA ? m.b : m.a;
+  const ends = st.timed && r.startedAt ? new Date(new Date(r.startedAt).getTime() + (st.timed + (r.extra || 0)) * 60000).toISOString() : null;
+  const final = m.sa != null && m.sb != null ? (onA ? `${m.sa}–${m.sb}` : `${m.sb}–${m.sa}`) : null;
+  return [{ id: m.id, eventID: st.id, eventName: st.name, round: r.title, court: m.court,
+            partners: us.filter(x => x !== pid).map(name), opponents: them.map(name), at, endsAt: ends, final }];
+}
+function webStandings(st) {
+  const fixed = st.format === "fixed", rows = {};
+  const touch = ids => { const k = [...ids].sort().join("+"); return rows[k] = rows[k] || { ids, w: 0, l: 0, pf: 0, pa: 0 }; };
+  if (!fixed) st.players.forEach(p => rows[p.id] = { ids: [p.id], w: 0, l: 0, pf: 0, pa: 0 });
+  st.rounds.forEach(r => r.matches.forEach(m => {
+    if (m.bye || m.sa == null || m.sb == null) return;
+    [[m.a, m.sa, m.sb], [m.b, m.sb, m.sa]].forEach(([ids, mine, theirs]) =>
+      (fixed ? [touch(ids)] : ids.map(i => rows[i]).filter(Boolean)).forEach(x => { x.pf += mine; x.pa += theirs; mine > theirs ? x.w++ : x.l++; }));
+  }));
+  const name = id => st.players.find(p => p.id === id)?.name || "?";
+  return Object.values(rows).filter(x => x.w + x.l > 0).sort((x, y) => y.w - x.w || (y.pf - y.pa) - (x.pf - x.pa) || y.pf - x.pf)
+    .map(x => [x.ids.map(name).join(" & "), `${x.w}-${x.l}`, String(x.pf - x.pa)]);
+}
 async function loadRoster() {
+  if (await loadWebState()) return { eventName: webState.name, date: webState.date, host: webState.host, players: webState.players.map(p => ({ id: p.id, name: p.name })) };
   const rows = await sbGet(`event=eq.${EVENT.toLowerCase()}&kind=eq.roster&select=payload&order=created_at.desc&limit=1`);
   if (rows[0]?.payload) return rows[0].payload;
   const j = await ck("lookup", { records: [{ recordName: `roster-${EVENT}` }] });   // backup: iCloud
   return payload(j?.records?.[0]);
 }
 async function loadCalls(pid) {
+  if (webState) { await loadWebState(); return webCalls(pid.toUpperCase()); }
   const rows = await sbGet(`event=eq.${EVENT.toLowerCase()}&kind=eq.call&player=eq.${pid.toLowerCase()}&select=payload&order=created_at.desc&limit=5`);
   const web = rows.map(r => r.payload).filter(Boolean);
   if (web.length) return web;
@@ -213,7 +253,7 @@ function pickName(selected) {
     <div class="card">
       <div class="small muted cond">${esc(new Date(appDate(r.date)).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}${r.host ? " · run by " + esc(r.host) : ""}</div>
       <h1 class="disp">${esc(r.eventName)}</h1>
-      ${ios ? `<a class="btn ghost" href="pickled://checkin/${esc(EVENT)}">Have PB1? Open the app</a>` : ""}
+      ${ios && !webState ? `<a class="btn ghost" href="pickled://checkin/${esc(EVENT)}">Have PB1? Open the app</a>` : ""}
     </div>
     <div class="cond small muted" style="margin:16px 2px 4px">Which one are you?</div>
     <div class="list" id="names">${r.players.map(p => `<button data-id="${esc(p.id)}" class="${p.id === selected ? "on" : ""}"><span>${esc(p.name)}</span><span>${p.id === selected ? "✓" : ""}</span></button>`).join("")}</div>
@@ -239,7 +279,10 @@ function home() {
   const c = call;
   const ends = c?.endsAt != null ? appDate(c.endsAt) : null;
   let body;
-  if (!c) {
+  if (c?.bye) {
+    body = `<div class="card"><div class="cond small" style="color:var(--lime)">${esc(c.round)}</div><div class="who" style="margin-top:6px">You sit out this round</div>
+            <p class="muted" style="margin-bottom:0">Grab some water. Your next court shows up here when the next round goes out.</p></div>`;
+  } else if (!c) {
     body = `<div class="card"><div class="row"><div><div class="cond small muted">Checked in</div><div class="who">${esc(me.name)}</div></div><span class="spin"></span></div>
             <p class="muted">Hang tight. Your court and partner show up here as soon as the organizer sends the round.</p></div>`;
   } else {
@@ -251,7 +294,7 @@ function home() {
         <div class="who">${partners}<span class="vs">vs</span>${esc(c.opponents.join(" & "))}</div>
       </div>
       <div id="clock"></div>
-      ${store.get(`pickled.sent.${c.id}`) ? `<p class="ok cond">Score sent ✓</p>` : `<button class="btn" id="score">Keep score</button>`}
+      ${c.final ? `<p class="ok cond">Final: ${esc(c.final)} ✓</p>` : store.get(`pickled.sent.${c.id}`) ? `<p class="ok cond">Score sent ✓</p>` : `<button class="btn" id="score">Keep score</button>`}
     </div>`;
   }
   const wrap = report ? `<div class="card wrapcard"><div class="cond" style="color:var(--lime)">🏆 That's a wrap!</div>
@@ -372,8 +415,12 @@ function scoreboard() {
 }
 
 async function standings() {
-  const j = await ck("lookup", { records: [{ recordName: EVENT.toLowerCase() }] });
-  const rows = (j?.records?.[0]?.fields?.standings?.value || "").split("\n").filter(Boolean).map(l => l.split("|"));
+  let rows;
+  if (webState) rows = webStandings(webState);
+  else {
+    const j = await ck("lookup", { records: [{ recordName: EVENT.toLowerCase() }] });
+    rows = (j?.records?.[0]?.fields?.standings?.value || "").split("\n").filter(Boolean).map(l => l.split("|"));
+  }
   const el = $("standings"); if (!el || !rows.length) return;
   el.style.display = "";
   el.innerHTML = `<div class="cond" style="color:var(--lime)">Standings</div><table>${rows.map((r, i) =>
@@ -390,12 +437,13 @@ async function poll() {
       .sort((a, b) => appDate(a.at) - appDate(b.at));
     const newest = calls[calls.length - 1];
     if (newest) {
-      const changed = newest.id !== lastCallId || String(newest.endsAt) !== String(lastClock) || newest.court !== call?.court;
+      const changed = newest.id !== lastCallId || String(newest.endsAt) !== String(lastClock) || newest.court !== call?.court || newest.final !== call?.final;
       const isNew = newest.id !== lastCallId;
       call = newest;
       if (changed) {
         lastCallId = newest.id; lastClock = newest.endsAt;
-        if (isNew) notify("🏓 You're up!", `Court ${newest.court}: ${["You", ...(newest.partners || [])].join(" & ")} vs ${newest.opponents.join(" & ")}`);
+        if (isNew && newest.bye) notify("🪑 Sitting out", `${newest.round}: you sit out this one.`);
+        else if (isNew) notify("🏓 You're up!", `Court ${newest.court}: ${["You", ...(newest.partners || [])].join(" & ")} vs ${newest.opponents.join(" & ")}`);
         else if (newest.endsAt != null) notify("⏱ Clock's running!", "Next point wins when time's up.");
         if (!document.querySelector(".board")) home();
       }
@@ -424,7 +472,7 @@ function recap(pickId) {
   $("tag").textContent = "Recap";
   const vid = pickId || viewerId();
   const p = findPlayer(vid);
-  loadJsPDF();
+  loadJsPDF().catch(() => {});
   const you = p ? `
     <div class="card wrapcard">
       <div class="row"><div class="who" style="font-size:24px">${esc(p.name)}</div><span class="chip cond">${esc(p.headline)}</span></div>
@@ -652,7 +700,7 @@ function buildPDF(r, p) {
   // A recap link (from the app's "Your recap is ready"), or the event is already over: show the recap.
   if (await loadReport() && (PARAMS.get("recap") || PARAMS.get("p") || me)) { recap(); return; }
   // iPhones with PB1: open the app (the page stays if it isn't installed).
-  if (ios && !me) setTimeout(() => { location.href = `pickled://checkin/${EVENT}`; }, 400);
+  if (ios && !me && !(await loadWebState())) setTimeout(() => { location.href = `pickled://checkin/${EVENT}`; }, 400);
   // The organizer's phone puts the list up when they open the check-in code; keep looking for a minute.
   for (let i = 0; i < 12 && !roster; i++) {
     roster = await loadRoster();
