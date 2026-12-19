@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>picklED · Play</title>
+<meta name="theme-color" content="#0b0b0e">
+<meta name="description" content="Check in to a pickleball event: your court, your partner, the clock, and keeping score, right in your browser.">
+<meta property="og:title" content="Check in · picklED">
+<meta property="og:description" content="Tap to check in: get your court and partner every round and keep score on your phone.">
+<meta property="og:image" content="https://flapjackwilly.github.io/pickled-live/preview.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="preview.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Condensed:ital,wght@0,700;0,800;1,800;1,900&display=swap" rel="stylesheet">
+<style>
+  :root { --lime:#d4f53d; --ink:#0b0b0e; --steel:#24242e; --panel:#16161c; --dim:#9a9aa6; --a:#2e6bff; --b:#ff5a1f; --red:#eb1f29; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--ink); color:#fff; font:16px/1.4 "Barlow", system-ui, sans-serif; min-height:100%; }
+  body { padding:env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom)); }
+  main { max-width:460px; margin:0 auto; }
+  .cond { font-family:"Barlow Condensed", "Barlow", sans-serif; font-weight:800; text-transform:uppercase; letter-spacing:.04em; }
+  .disp { font-family:"Barlow Condensed", sans-serif; font-weight:900; font-style:italic; text-transform:uppercase; line-height:.95; }
+  header { display:flex; align-items:baseline; gap:10px; padding:18px 0 10px; }
+  .logo { font-size:30px; } .logo b { color:var(--lime); }
+  .tag { background:var(--lime); color:#000; padding:2px 9px; font-size:13px; clip-path:polygon(6% 0,100% 0,94% 100%,0 100%); }
+  .card { background:linear-gradient(180deg,#1d1d25,var(--ink)); border-top:3px solid var(--lime); border-radius:4px; padding:16px; margin:12px 0; }
+  .muted { color:var(--dim); } .small { font-size:13px; }
+  h1 { margin:4px 0 2px; font-size:34px; }
+  button, .btn { font:inherit; border:0; cursor:pointer; }
+  .btn { display:block; width:100%; text-align:center; text-decoration:none; background:var(--lime); color:#000; padding:16px; font-size:20px;
+         border-radius:4px; margin-top:14px; font-family:"Barlow Condensed",sans-serif; font-weight:800; text-transform:uppercase; letter-spacing:.05em; }
+  .btn.ghost { background:var(--steel); color:#fff; }
+  .btn:disabled { opacity:.4; }
+  .list button { display:flex; width:100%; justify-content:space-between; align-items:center; background:var(--panel); color:#fff;
+                 padding:14px 16px; margin:6px 0; border-radius:4px; font-size:18px; font-weight:600; border-left:4px solid transparent; }
+  .list button.on { border-left-color:var(--lime); background:#20202a; }
+  .court { display:flex; gap:14px; align-items:center; }
+  .court .num { background:var(--lime); color:#000; width:92px; height:92px; display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius:6px; }
+  .court .num small { font-size:12px; font-family:"Barlow Condensed",sans-serif; font-weight:800; letter-spacing:.1em; }
+  .court .num span { font-size:58px; }
+  .who { font-size:20px; font-weight:700; } .who .vs { color:var(--dim); font-weight:600; font-size:15px; display:block; margin:2px 0; }
+  .clock { display:flex; align-items:center; gap:10px; margin-top:14px; padding:10px 14px; background:var(--steel); border-radius:4px; }
+  .clock .t { font-size:40px; font-variant-numeric:tabular-nums; }
+  .clock.up { background:rgba(235,31,41,.18); } .clock.up .t { color:#ff6b6b; animation:blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity:.5; } }
+  .board { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+  .side { border-radius:6px; padding:14px 10px 10px; text-align:center; user-select:none; }
+  .side.me { background:linear-gradient(180deg,rgba(46,107,255,.35),rgba(46,107,255,.12)); border-top:5px solid var(--a); }
+  .side.them { background:linear-gradient(180deg,rgba(255,90,31,.33),rgba(255,90,31,.10)); border-top:5px solid var(--b); }
+  .side .names { font-size:15px; font-weight:700; min-height:40px; }
+  .side .score { font-size:110px; line-height:1; margin:6px 0; font-variant-numeric:tabular-nums; }
+  .side .plus { width:100%; padding:18px 0; font-size:30px; font-weight:800; background:rgba(255,255,255,.14); color:#fff; border-radius:6px; }
+  .side .minus { margin-top:6px; width:100%; padding:8px 0; background:transparent; color:var(--dim); font-size:15px; }
+  .banner { margin-top:10px; padding:10px 12px; background:var(--red); border-radius:4px; font-weight:700; text-align:center; }
+  .ok { color:var(--lime); }
+  table { width:100%; border-collapse:collapse; margin-top:6px; }
+  td { padding:8px 4px; border-bottom:1px solid #22222b; } td.n { width:28px; font-weight:800; } td.r { text-align:right; font-variant-numeric:tabular-nums; }
+  .spin { width:22px; height:22px; border:3px solid #333; border-top-color:var(--lime); border-radius:50%; animation:sp 0.9s linear infinite; display:inline-block; vertical-align:middle; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  a { color:var(--lime); }
+</style>
+</head>
+<body>
+<main>
+  <header><div class="disp logo">pickl<b>ED</b></div><div class="cond tag" id="tag">Check in</div></header>
+  <div id="app"><div class="card"><span class="spin"></span> <span class="muted">Finding the event…</span></div></div>
+  <p class="small muted" style="text-align:center;margin-top:28px">picklED on the web · <a href="#" id="getapp">Get the iPhone app</a></p>
+</main>
+<script>
+(() => {
+// ── Settings ──────────────────────────────────────────────────────────────────
+const CONTAINER = "iCloud.com.ed.picklED";
+const CK_TOKEN = "068b2efb7f38c1ecd8f0068699d6b964844dbf5b700072c0e5a09ef9e9467e1a";
+const ENVIRONMENTS = ["production", "development"];
+// Supabase (free web database for check-ins and scores from the web). Filled in after setup.
+const SB_URL = "https://lhqyeqlmogpqvdndotvh.supabase.co";
+const SB_KEY = "sb_publishable_CqwOb4vFyk22eywrsTlcaw_pn98UJFZ";          // the project's publishable (sb_publishable_…) or legacy anon (eyJ…) key
+const APP_LINK = "https://testflight.apple.com/join/75KEvdhB";
+
+// ── Small helpers ─────────────────────────────────────────────────────────────
+const $ = s => document.getElementById(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ios = /iP(hone|ad|od)/.test(navigator.userAgent);
+const raw = (new URLSearchParams(location.search).get("e") || "").replace(/[^0-9a-fA-F-]/g, "").slice(0, 36);
+const EVENT = raw.toUpperCase();
+const appDate = v => typeof v === "number" ? new Date((v + 978307200) * 1000) : (v ? new Date(v) : null);  // Swift dates count from 2001
+const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+                set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+$("getapp").href = APP_LINK;
+
+let env = null;
+async function ck(path, body) {
+  for (const e of env ? [env] : ENVIRONMENTS) {
+    try {
+      const r = await fetch(`https://api.apple-cloudkit.com/database/1/${CONTAINER}/${e}/public/records/${path}?ckAPIToken=${encodeURIComponent(CK_TOKEN)}`,
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => ({}));
+      const ok = path === "lookup" ? (j.records && j.records[0] && !j.records[0].serverErrorCode) : Array.isArray(j.records);
+      if (ok) { env = e; return j; }
+    } catch {}
+  }
+  return null;
+}
+// HomieFeed payloads are bytes (JSON) → base64 here.
+function payload(rec) {
+  const p = rec?.fields?.payload?.value;
+  if (!p) return null;
+  try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(p), c => c.charCodeAt(0)))); } catch { return null; }
+}
+async function feed(topic) {
+  const j = await ck("query", { query: { recordType: "HomieFeed",
+    filterBy: [{ comparator: "EQUALS", fieldName: "topic", fieldValue: { value: topic } }] }, resultsLimit: 50 });
+  return (j?.records || []).map(payload).filter(Boolean);
+}
+// New-style publishable keys go in "apikey" only; legacy anon keys (JWTs) also go in Authorization.
+function sbHeaders(extra) {
+  const h = { apikey: SB_KEY, ...extra };
+  if (SB_KEY.startsWith("eyJ")) h.Authorization = `Bearer ${SB_KEY}`;
+  return h;
+}
+async function sb(row) {
+  if (!SB_URL || !SB_KEY) return false;
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/web_feed`, { method: "POST",
+      headers: sbHeaders({ "Content-Type": "application/json", Prefer: "return=minimal" }),
+      body: JSON.stringify(row) });
+    return r.ok;
+  } catch { return false; }
+}
+function buzz() { try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch {} }
+function notify(title, body) {
+  buzz();
+  try { if (document.hidden && "Notification" in window && Notification.permission === "granted") new Notification(title, { body }); } catch {}
+}
+let wake = null;
+async function keepAwake(on) {
+  try { if (on && "wakeLock" in navigator && !wake) wake = await navigator.wakeLock.request("screen");
+        if (!on && wake) { await wake.release(); wake = null; } } catch {}
+}
+
+// ── State ─────────────────────────────────────────────────────────────────────
+const ME_KEY = `pickled.checkin.${EVENT}`;
+let roster = null, me = store.get(ME_KEY), call = null, lastCallId = null, lastClock = null, timer = null;
+
+// ── Screens ───────────────────────────────────────────────────────────────────
+function pickName(selected) {
+  $("tag").textContent = "Check in";
+  const r = roster;
+  $("app").innerHTML = `
+    <div class="card">
+      <div class="small muted cond">${esc(new Date(appDate(r.date)).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}${r.host ? " · run by " + esc(r.host) : ""}</div>
+      <h1 class="disp">${esc(r.eventName)}</h1>
+      ${ios ? `<a class="btn ghost" href="pickled://checkin/${esc(EVENT)}">Have picklED? Open the app</a>` : ""}
+    </div>
+    <div class="cond small muted" style="margin:16px 2px 4px">Which one are you?</div>
+    <div class="list" id="names">${r.players.map(p => `<button data-id="${esc(p.id)}" class="${p.id === selected ? "on" : ""}"><span>${esc(p.name)}</span><span>${p.id === selected ? "✓" : ""}</span></button>`).join("")}</div>
+    <button class="btn" id="go" ${selected ? "" : "disabled"}>Check in</button>
+    <p class="small muted" id="note">Your court and partner show up here every round, and you can keep score right here.</p>`;
+  $("names").onclick = e => { const b = e.target.closest("button"); if (b) pickName(b.dataset.id); };
+  $("go").onclick = async () => {
+    const p = r.players.find(x => x.id === selected);
+    $("go").disabled = true; $("go").textContent = "Checking in…";
+    const entry = { eventID: EVENT, playerID: p.id, eventName: r.eventName, name: p.name, at: new Date().toISOString(), web: true };
+    const ok = await sb({ event: EVENT.toLowerCase(), kind: "checkin", player: p.id.toLowerCase(), payload: entry });
+    if (!ok && SB_URL) { $("go").disabled = false; $("go").textContent = "Check in"; $("note").textContent = "Couldn't check in. Check your connection and try again."; return; }
+    me = { id: p.id, name: p.name };
+    store.set(ME_KEY, me);
+    try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch {}
+    home();
+    poll();
+  };
+}
+
+function home() {
+  $("tag").textContent = "Live";
+  const c = call;
+  const ends = c?.endsAt != null ? appDate(c.endsAt) : null;
+  let body;
+  if (!c) {
+    body = `<div class="card"><div class="row"><div><div class="cond small muted">Checked in</div><div class="who">${esc(me.name)}</div></div><span class="spin"></span></div>
+            <p class="muted">Hang tight. Your court and partner show up here as soon as the organizer sends the round.</p></div>`;
+  } else {
+    const partners = c.partners?.length ? `You &amp; ${esc(c.partners.join(" & "))}` : "You";
+    body = `<div class="card">
+      <div class="cond small" style="color:var(--lime)">You're up · ${esc(c.round)}</div>
+      <div class="court" style="margin-top:8px">
+        <div class="num disp"><small>COURT</small><span>${esc(c.court)}</span></div>
+        <div class="who">${partners}<span class="vs">vs</span>${esc(c.opponents.join(" & "))}</div>
+      </div>
+      <div id="clock"></div>
+      ${store.get(`pickled.sent.${c.id}`) ? `<p class="ok cond">Score sent ✓</p>` : `<button class="btn" id="score">Keep score</button>`}
+    </div>`;
+  }
+  $("app").innerHTML = body + `
+    <div class="card" id="standings" style="display:none"></div>
+    <p class="small muted" style="text-align:center">Not ${esc(me.name)}? <a href="#" id="switch">Change</a></p>`;
+  $("switch").onclick = e => { e.preventDefault(); store.set(ME_KEY, null); me = null; pickName(null); };
+  if ($("score")) $("score").onclick = () => scoreboard();
+  if (ends) tick(ends);
+  standings();
+}
+
+function tick(ends) {
+  clearInterval(timer);
+  const draw = () => {
+    const el = $("clock"); if (!el) return clearInterval(timer);
+    const left = (ends - Date.now()) / 1000;
+    if (left > 0) {
+      const s = Math.ceil(left);
+      el.innerHTML = `<div class="clock"><span>⏱</span><span class="t disp">${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</span><span class="muted">left</span></div>`;
+    } else {
+      el.innerHTML = `<div class="clock up"><span class="t disp">TIME!</span><b>Next point wins</b></div>`;
+      if (!el.dataset.rang) { el.dataset.rang = "1"; notify("⏱ Time!", "Next point wins."); }
+    }
+  };
+  draw();
+  timer = setInterval(draw, 1000);
+}
+
+// Keeping score: your team on the left, theirs on the right. Kept on this phone until it's sent.
+function scoreboard() {
+  const c = call; if (!c) return home();
+  const key = `pickled.score.${c.id}`;
+  const s = store.get(key) || { mine: 0, theirs: 0 };
+  const ends = c.endsAt != null ? appDate(c.endsAt) : null;
+  keepAwake(true);
+  const draw = () => {
+    const up = ends && ends <= Date.now();
+    $("app").innerHTML = `
+      <div class="card">
+        <div class="row"><div class="cond small muted">${esc(c.round)} · Court ${esc(c.court)}</div><a href="#" id="back" class="small">Back</a></div>
+        <div id="clock"></div>
+        <div class="board">
+          <div class="side me"><div class="names">${esc(["You", ...(c.partners || [])].join(" & "))}</div>
+            <div class="score disp">${s.mine}</div><button class="plus" data-t="mine">+1</button><button class="minus" data-m="mine">−1</button></div>
+          <div class="side them"><div class="names">${esc(c.opponents.join(" & "))}</div>
+            <div class="score disp">${s.theirs}</div><button class="plus" data-t="theirs">+1</button><button class="minus" data-m="theirs">−1</button></div>
+        </div>
+        ${up ? `<div class="banner">TIME! Next point wins</div>` : ""}
+        <button class="btn" id="save" ${s.mine === s.theirs ? "disabled" : ""}>Save ${s.mine}–${s.theirs}</button>
+        <p class="small muted">The score goes straight to the event when you save.</p>
+      </div>`;
+    if (ends) tick(ends);
+    $("back").onclick = e => { e.preventDefault(); keepAwake(false); home(); };
+    document.querySelectorAll(".plus").forEach(b => b.onclick = () => {
+      s[b.dataset.t]++; store.set(key, s); buzz && navigator.vibrate && navigator.vibrate(30);
+      // Timed games: after time's up, the next point ends it.
+      if (ends && ends <= Date.now() && s.mine !== s.theirs) { draw(); return save(); }
+      draw();
+    });
+    document.querySelectorAll(".minus").forEach(b => b.onclick = () => { s[b.dataset.m] = Math.max(0, s[b.dataset.m] - 1); store.set(key, s); draw(); });
+    $("save").onclick = () => save();
+  };
+  const save = async () => {
+    if (!confirm(`Send ${s.mine}–${s.theirs} to the organizer?`)) return;
+    $("save").disabled = true; $("save").textContent = "Sending…";
+    const ok = await sb({ event: EVENT.toLowerCase(), kind: "score", player: me.id.toLowerCase(), match: c.id.toLowerCase(),
+                          payload: { mine: s.mine, theirs: s.theirs, by: me.name, at: new Date().toISOString() } });
+    if (ok) { store.set(`pickled.sent.${c.id}`, true); keepAwake(false); home(); buzz(); }
+    else { $("save").disabled = false; $("save").textContent = `Save ${s.mine}–${s.theirs}`; alert("Couldn't send. Check your connection and try again."); }
+  };
+  draw();
+}
+
+async function standings() {
+  const j = await ck("lookup", { records: [{ recordName: EVENT.toLowerCase() }] });
+  const rows = (j?.records?.[0]?.fields?.standings?.value || "").split("\n").filter(Boolean).map(l => l.split("|"));
+  const el = $("standings"); if (!el || !rows.length) return;
+  el.style.display = "";
+  el.innerHTML = `<div class="cond" style="color:var(--lime)">Standings</div><table>${rows.map((r, i) =>
+    `<tr><td class="n">${i + 1}</td><td>${esc(r[0])}</td><td class="r">${esc(r[1])}</td><td class="r" style="color:${+r[2] >= 0 ? "var(--lime)" : "#ff8a65"}">${+r[2] > 0 ? "+" : ""}${esc(+r[2] || 0)}</td></tr>`).join("")}</table>`;
+}
+
+// ── Checking for my court (every few seconds) ────────────────────────────────
+let polling = false;
+async function poll() {
+  if (polling || !me) return; polling = true;
+  while (me) {
+    const calls = [...await feed(`upnext:${me.id}`), ...await feed(`clock:${me.id}`)]
+      .filter(c => appDate(c.at) > Date.now() - 3 * 3600 * 1000)
+      .sort((a, b) => appDate(a.at) - appDate(b.at));
+    const newest = calls[calls.length - 1];
+    if (newest) {
+      const changed = newest.id !== lastCallId || String(newest.endsAt) !== String(lastClock) || newest.court !== call?.court;
+      const isNew = newest.id !== lastCallId;
+      call = newest;
+      if (changed) {
+        lastCallId = newest.id; lastClock = newest.endsAt;
+        if (isNew) notify("🏓 You're up!", `Court ${newest.court}: ${["You", ...(newest.partners || [])].join(" & ")} vs ${newest.opponents.join(" & ")}`);
+        else if (newest.endsAt != null) notify("⏱ Clock's running!", "Next point wins when time's up.");
+        if (!document.querySelector(".board")) home();
+      }
+    }
+    await new Promise(r => setTimeout(r, document.hidden ? 15000 : 6000));
+  }
+  polling = false;
+}
+
+// ── Start ─────────────────────────────────────────────────────────────────────
+(async () => {
+  if (!EVENT) { $("app").innerHTML = `<div class="card"><p>This check-in link is incomplete. Scan the organizer's code again.</p></div>`; return; }
+  // iPhones with picklED: open the app (the page stays if it isn't installed).
+  if (ios && !me) setTimeout(() => { location.href = `pickled://checkin/${EVENT}`; }, 400);
+  const j = await ck("lookup", { records: [{ recordName: `roster-${EVENT}` }] });
+  roster = payload(j?.records?.[0]);
+  if (!roster) { $("app").innerHTML = `<div class="card"><p>Couldn't find this event yet. Ask the organizer to open their check-in code, then scan again.</p></div>`; return; }
+  roster.players.forEach(p => p.id = String(p.id).toUpperCase());
+  if (me && roster.players.some(p => p.id === me.id)) { home(); poll(); } else { me = null; pickName(null); }
+})();
+})();
+</script>
+</body>
+</html>
