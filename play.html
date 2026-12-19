@@ -276,7 +276,7 @@ function pickName(selected) {
     <div class="card">
       <div class="small muted cond">${esc(new Date(appDate(r.date)).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}${r.host ? " · run by " + esc(r.host) : ""}</div>
       <h1 class="disp">${esc(r.eventName)}</h1>
-      ${ios && !webState ? `<a class="btn ghost" href="pickled://checkin/${esc(EVENT)}">Have PB1? Open the app</a>` : ""}
+      ${ios ? `<a class="btn ghost" href="pickled://${webState ? "webevent" : "checkin"}/${esc(EVENT)}">Have PB1? Open the app</a>` : ""}
     </div>
     <div class="cond small muted" style="margin:16px 2px 4px">Which one are you?</div>
     <div class="list" id="names">${r.players.map(p => `<button data-id="${esc(p.id)}" class="${p.id === selected ? "on" : ""}"><span>${esc(p.name)}</span><span>${p.id === selected ? "✓" : ""}</span></button>`).join("")}</div>
@@ -723,7 +723,8 @@ function buildPDF(r, p) {
   // A recap link (from the app's "Your recap is ready"), or the event is already over: show the recap.
   if (await loadReport() && (PARAMS.get("recap") || PARAMS.get("p") || me)) { recap(); return; }
   // iPhones with PB1: open the app (the page stays if it isn't installed).
-  if (ios && !me && !(await loadWebState())) setTimeout(() => { location.href = `pickled://checkin/${EVENT}`; }, 400);
+  // (web-run events open the app's web-event screen; iPhone-run events its check-in)
+  if (ios && !me) { const web = await loadWebState(); setTimeout(() => { location.href = `pickled://${web ? "webevent" : "checkin"}/${EVENT}`; }, 400); }
   // The organizer's phone puts the list up when they open the check-in code; keep looking for a minute.
   for (let i = 0; i < 12 && !roster; i++) {
     roster = await loadRoster();

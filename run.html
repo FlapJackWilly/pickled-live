@@ -730,7 +730,10 @@ function recapData() {
                streak: streak[p.id] || 0, topCourt: 0, bestWin: best[p.id]?.text || null, moment: null,
                partners: fixed ? [] : [...(partners[p.id] || [])], log: mine };
     }),
-    batch: uid().toLowerCase(), photos: 0, teams: fixed
+    batch: uid().toLowerCase(), photos: 0, teams: fixed,
+    // Every scored game with everyone's id, so app players can add their games to their Stats.
+    games: games.map(({ r, m }) => ({ id: m.id, round: r.title, court: m.court, a: m.a, b: m.b, sa: m.sa, sb: m.sb })),
+    people: ev.players.map(p => ({ id: p.id, name: p.name }))
   };
 }
 async function finish(btn) {
