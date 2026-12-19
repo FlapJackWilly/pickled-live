@@ -3,7 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>picklED Live</title>
+<title>PB1 Live</title>
+<meta name="description" content="Tap to watch the score live.">
+<meta property="og:title" content="🏓 PB1 Live">
+<meta property="og:description" content="Tap to watch the score live.">
+<meta property="og:image" content="https://flapjackwilly.github.io/pickled-live/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 /* VOICE: courtside scoreboard, glanceable from across the fence
    IDEA: the stadium scorebug: two big numbers, the call, who's serving
@@ -47,12 +55,12 @@ footer{color:var(--dim);font-size:13px;text-align:center;padding:0 16px 18px}
 footer a{color:var(--lime)}
 </style>
 <main id="main"><p class="msg">Loading the game…</p></main>
-<footer>Scored live on Apple Watch with picklED. Updates every few seconds.</footer>
+<footer>Scored live with PB1. Updates as each rally is scored.</footer>
 
 <script>
 {
 // ---- Set these once (see the setup notes) ----
-const CONTAINER = "iCloud.com.ed.picklED";
+const CONTAINER = "iCloud.com.ed.PB1";
 const API_TOKEN = "068b2efb7f38c1ecd8f0068699d6b964844dbf5b700072c0e5a09ef9e9467e1a";
 // TestFlight / App Store copies post to "production"; copies installed from Xcode post to "development".
 // The page looks in production first, then development, and remembers where it found the game.
@@ -104,7 +112,7 @@ function render(f) {
   $("dot").style.display = finished ? "none" : "";
   const upd = v("updated") ? new Date(v("updated")) : null;
   $("meta").textContent = [host && `Scored by ${host}`, finished ? null : `Game ${v("gameNumber") || 1}`, upd && `updated ${upd.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}`].filter(Boolean).join(" · ");
-  document.title = `${v("scoreA")}–${v("scoreB")} · picklED Live`;
+  document.title = `${v("scoreA")}–${v("scoreB")} · PB1 Live`;
   return finished;
 }
 
@@ -116,7 +124,7 @@ async function tick() {
     for (let tries = 0; tries < ENVIRONMENTS.length && !rec; tries++) {
       const env = ENVIRONMENTS[envIndex];
       const r = await fetch(`https://api.apple-cloudkit.com/database/1/${CONTAINER}/${env}/public/records/lookup?ckAPIToken=${encodeURIComponent(API_TOKEN)}`, {
-        method: "POST", headers: {"Content-Type": "application/json"},
+        method: "POST", cache: "no-store", headers: {"Content-Type": "application/json"},
         body: JSON.stringify({records: [{recordName: code}]})
       });
       const j = await r.json().catch(() => ({}));
@@ -135,9 +143,10 @@ async function tick() {
   } catch (e) {
     $("meta").textContent = "Reconnecting…";
   }
-  setTimeout(tick, finished ? 30000 : 3000);
+  setTimeout(tick, document.hidden ? 10000 : (finished ? 30000 : 1500));
 }
 tick();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 }
 </script>
 </body>

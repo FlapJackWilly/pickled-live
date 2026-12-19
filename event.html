@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>picklED event</title>
+<title>PB1 event</title>
 <meta name="description" content="Pickleball event: time, place, who's in, standings and photos.">
-<meta property="og:title" content="🏓 You're invited · picklED">
+<meta property="og:title" content="🏓 You're invited · PB1">
 <meta property="og:description" content="Tap for the time, place, who's in and photos.">
 <meta property="og:image" content="https://flapjackwilly.github.io/pickled-live/preview.png">
 <meta property="og:image:width" content="1200">
@@ -49,9 +49,9 @@ footer{color:var(--dim);font-size:13px;text-align:center;margin-top:30px}
 <div class="lb" id="lb" onclick="this.classList.remove('on')"><img id="lbimg" alt=""></div>
 <script>
 {
-const CONTAINER = "iCloud.com.ed.picklED";
+const CONTAINER = "iCloud.com.ed.PB1";
 const API_TOKEN = "068b2efb7f38c1ecd8f0068699d6b964844dbf5b700072c0e5a09ef9e9467e1a";
-// Paste picklED's public TestFlight link here once it's approved; the "Get picklED" button appears.
+// Paste PB1's public TestFlight link here once it's approved; the "Get PB1" button appears.
 const GET_APP_URL = "";
 const ENVIRONMENTS = ["production", "development"];
 
@@ -82,7 +82,7 @@ function render(f) {
   const start = v("start") ? new Date(v("start")) : null;
   const when = start ? start.toLocaleString([], {weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit"}) : "";
   const host = v("host") || "the organizer";
-  document.title = `${name} · picklED`;
+  document.title = `${name} · PB1`;
   const going = (v("going") || "").split(", ").filter(Boolean);
   const invited = (v("players") || "").split(", ").filter(Boolean);
   const spots = v("open") === 1 && v("spots") > 0 ? Math.max(0, v("spots") - going.length) : null;
@@ -94,7 +94,7 @@ function render(f) {
   const reply = t => sms(`${t} for ${name}${when ? " (" + when + ")" : ""}`);
 
   $("main").innerHTML = `
-    <div class="brand">pickl<b>ED</b></div>
+    <div class="brand">PB<b>1</b></div>
     <h1>${esc(name)}</h1>
     <span class="kind">${esc((v("kind") || "").toUpperCase())}</span>
     <div class="facts">
@@ -107,8 +107,8 @@ function render(f) {
     <p class="note">Opens a text to send ${esc(host)}.</p>`}
     ${rows ? `<h2>Standings</h2><table>${rows}</table>` : ""}
     <div id="album"></div>
-    ${GET_APP_URL ? `<a class="get" href="${GET_APP_URL}">Get picklED: score, stats and events in one app</a>` : ""}
-    <footer>Made with picklED</footer>`;
+    ${GET_APP_URL ? `<a class="get" href="${GET_APP_URL}">Get PB1: score, stats and events in one app</a>` : ""}
+    <footer>Made with PB1</footer>`;
   if (v("album")) loadAlbum(v("album"));
 }
 

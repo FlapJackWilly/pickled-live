@@ -1,9 +1,9 @@
 {
-  "name": "picklED",
-  "short_name": "picklED",
+  "name": "PB1",
+  "short_name": "PB1",
   "start_url": "./play.html",
   "display": "standalone",
   "background_color": "#0b0b0e",
   "theme_color": "#0b0b0e",
-  "icons": [{ "src": "preview.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
 }

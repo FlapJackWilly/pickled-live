@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>picklED · Play</title>
+<title>PB1 · Play</title>
 <meta name="theme-color" content="#0b0b0e">
 <meta name="description" content="Check in to a pickleball event: your court, your partner, the clock, and keeping score, right in your browser.">
-<meta property="og:title" content="Check in · picklED">
+<meta property="og:title" content="Check in · PB1">
 <meta property="og:description" content="Tap to check in: get your court and partner every round and keep score on your phone.">
 <meta property="og:image" content="https://flapjackwilly.github.io/pickled-live/preview.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="preview.png">
+<link rel="apple-touch-icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Condensed:ital,wght@0,700;0,800;1,800;1,900&display=swap" rel="stylesheet">
 <style>
@@ -84,14 +84,14 @@
 </head>
 <body>
 <main>
-  <header><div class="disp logo">pickl<b>ED</b></div><div class="cond tag" id="tag">Check in</div></header>
+  <header><div class="disp logo">PB<b>1</b></div><div class="cond tag" id="tag">Check in</div></header>
   <div id="app"><div class="card"><span class="spin"></span> <span class="muted">Finding the event…</span></div></div>
-  <p class="small muted" style="text-align:center;margin-top:28px">picklED on the web · <a href="#" id="getapp">Get the iPhone app</a></p>
+  <p class="small muted" style="text-align:center;margin-top:28px">PB1 on the web · <a href="#" id="getapp">Get the iPhone app</a></p>
 </main>
 <script>
 (() => {
 // ── Settings ──────────────────────────────────────────────────────────────────
-const CONTAINER = "iCloud.com.ed.picklED";
+const CONTAINER = "iCloud.com.ed.PB1";
 const CK_TOKEN = "068b2efb7f38c1ecd8f0068699d6b964844dbf5b700072c0e5a09ef9e9467e1a";
 const ENVIRONMENTS = ["production", "development"];
 // Supabase (free web database for check-ins and scores from the web). Filled in after setup.
@@ -210,7 +210,7 @@ function pickName(selected) {
     <div class="card">
       <div class="small muted cond">${esc(new Date(appDate(r.date)).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}${r.host ? " · run by " + esc(r.host) : ""}</div>
       <h1 class="disp">${esc(r.eventName)}</h1>
-      ${ios ? `<a class="btn ghost" href="pickled://checkin/${esc(EVENT)}">Have picklED? Open the app</a>` : ""}
+      ${ios ? `<a class="btn ghost" href="pickled://checkin/${esc(EVENT)}">Have PB1? Open the app</a>` : ""}
     </div>
     <div class="cond small muted" style="margin:16px 2px 4px">Which one are you?</div>
     <div class="list" id="names">${r.players.map(p => `<button data-id="${esc(p.id)}" class="${p.id === selected ? "on" : ""}"><span>${esc(p.name)}</span><span>${p.id === selected ? "✓" : ""}</span></button>`).join("")}</div>
@@ -499,8 +499,8 @@ function buildPDF(r, p) {
     const h = big ? 104 : 62;
     doc.setFillColor(...INK); doc.rect(0, 0, W, h, "F");
     doc.setFillColor(...LIME); doc.rect(0, h, W, 4, "F");
-    font(big ? 22 : 15, "bolditalic"); color([255, 255, 255]); doc.text("PICKL", M, big ? 38 : 30);
-    const w = doc.getTextWidth("PICKL"); color(LIME); doc.text("ED", M + w, big ? 38 : 30);
+    font(big ? 22 : 15, "bolditalic"); color([255, 255, 255]); doc.text("PB", M, big ? 38 : 30);
+    const w = doc.getTextWidth("PB"); color(LIME); doc.text("1", M + w, big ? 38 : 30);
     font(9, "bold"); doc.setFillColor(...LIME); doc.rect(W - M - 86, big ? 24 : 18, 86, 18, "F"); color(INK); doc.text("EVENT RECAP", W - M - 43, big ? 36 : 30, { align: "center" });
     if (big) {
       font(18, "bold"); color([255, 255, 255]); doc.text(clean(r.name), M, 66, { maxWidth: W - 2 * M });
@@ -618,7 +618,7 @@ function buildPDF(r, p) {
   const pages = doc.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i); font(8); color(GRAY);
-    doc.text("Scored with picklED", M, H - 24); doc.text(`Page ${i} of ${pages}`, W - M, H - 24, { align: "right" });
+    doc.text("Scored with PB1", M, H - 24); doc.text(`Page ${i} of ${pages}`, W - M, H - 24, { align: "right" });
   }
   return doc;
 }
@@ -628,7 +628,7 @@ function buildPDF(r, p) {
   if (!EVENT) { $("app").innerHTML = `<div class="card"><p>This check-in link is incomplete. Scan the organizer's code again.</p></div>`; return; }
   // A recap link (from the app's "Your recap is ready"), or the event is already over: show the recap.
   if (await loadReport() && (PARAMS.get("recap") || PARAMS.get("p") || me)) { recap(); return; }
-  // iPhones with picklED: open the app (the page stays if it isn't installed).
+  // iPhones with PB1: open the app (the page stays if it isn't installed).
   if (ios && !me) setTimeout(() => { location.href = `pickled://checkin/${EVENT}`; }, 400);
   // The organizer's phone puts the list up when they open the check-in code; keep looking for a minute.
   for (let i = 0; i < 12 && !roster; i++) {
@@ -638,7 +638,7 @@ function buildPDF(r, p) {
       await new Promise(r => setTimeout(r, 5000));
     }
   }
-  if (!roster) { $("app").innerHTML = `<div class="card"><p>Couldn't find this event yet. Ask the organizer to open their check-in code in picklED, then scan again.</p><p class="small muted">${esc(lastError || "event " + EVENT.slice(0, 8))}</p></div>`; return; }
+  if (!roster) { $("app").innerHTML = `<div class="card"><p>Couldn't find this event yet. Ask the organizer to open their check-in code in PB1, then scan again.</p><p class="small muted">${esc(lastError || "event " + EVENT.slice(0, 8))}</p></div>`; return; }
   roster.players.forEach(p => p.id = String(p.id).toUpperCase());
   if (me && roster.players.some(p => p.id === me.id)) { home(); poll(); } else { me = null; pickName(null); }
 })();
