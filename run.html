@@ -87,8 +87,9 @@
 const SB_URL = "https://lhqyeqlmogpqvdndotvh.supabase.co";
 const SB_KEY = "sb_publishable_CqwOb4vFyk22eywrsTlcaw_pn98UJFZ";
 const BASE = location.href.replace(/[^/]*([?#].*)?$/, "");
-const PLAY = id => `${BASE}play.html?e=${id.toLowerCase()}`;
-const RUN = (id, pin) => `${BASE}run.html?e=${id.toLowerCase()}${pin ? "&pin=" + encodeURIComponent(pin) : ""}`;
+// Short links: the first 8 characters of the event id are enough to find it.
+const PLAY = id => `${BASE}?${id.slice(0, 8).toLowerCase()}`;
+const RUN = (id, pin) => `${BASE}run.html?e=${id.slice(0, 8).toLowerCase()}${pin ? "&pin=" + encodeURIComponent(pin) : ""}`;
 
 const $ = s => document.getElementById(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -392,7 +393,7 @@ function createScreen() {
     ev.rounds = buildRounds({ format, ids: players.map(p => p.id), teams, courts, firstCourt, rounds });
     if (!(await save())) { $("go").disabled = false; $("go").textContent = "Create event"; return note(`Couldn't save it (${lastError || "try again"}).`); }
     remember();
-    history.replaceState(null, "", `run.html?e=${EV.toLowerCase()}`);
+    history.replaceState(null, "", `run.html?e=${EV.slice(0, 8).toLowerCase()}`);
     tab = "players"; viewRound = null;
     dashboard();
   };
@@ -420,7 +421,7 @@ function pinScreen(why) {
 
 async function openEvent(id, pin) {
   EV = id.toUpperCase(); ev = null;
-  history.replaceState(null, "", `run.html?e=${EV.toLowerCase()}`);
+  history.replaceState(null, "", `run.html?e=${EV.slice(0, 8).toLowerCase()}`);
   $("app").innerHTML = `<div class="card"><span class="spin"></span> <span class="muted">Opening the event…</span></div>`;
   await loadState();
   if (!ev) {
@@ -750,7 +751,16 @@ async function finish(btn) {
 
 // ── Start ─────────────────────────────────────────────────────────────────────
 const e = (params.get("e") || "").match(/[0-9a-fA-F-]{36}/);
+const short = (params.get("e") || "").match(/^[0-9a-fA-F]{8}$/);
 if (e) openEvent(e[0], params.get("pin") || (recent().find(x => x.id === e[0].toUpperCase())?.pin));
+else if (short) (async () => {
+  $("app").innerHTML = `<div class="card"><span class="spin"></span> <span class="muted">Finding the event…</span></div>`;
+  const lo = short[0].toLowerCase();
+  const rows = await sbGet(`event=gte.${lo}-0000-0000-0000-000000000000&event=lte.${lo}-ffff-ffff-ffff-ffffffffffff&kind=eq.event&select=event&order=created_at.desc&limit=1`);
+  const id = rows[0]?.event ? String(rows[0].event).toUpperCase() : null;
+  if (!id) { $("app").innerHTML = `<div class="card"><p>Couldn't find this event.</p><p class="small muted">If it's run from the PB1 iPhone app, ask the organizer to turn on Co-organizer. ${esc(lastError)}</p><a class="btn ghost" href="run.html">Back</a></div>`; return; }
+  openEvent(id, params.get("pin") || (recent().find(x => x.id === id)?.pin));
+})();
 else startScreen();
 })();
 </script>

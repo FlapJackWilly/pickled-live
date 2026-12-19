@@ -93,6 +93,29 @@
 </main>
 <script>
 (() => {
+  const params = new URLSearchParams(location.search);
+  const code = (params.get("e") || "").match(/^[0-9a-fA-F]{8}$/)?.[0];
+  if (!code) return;
+  window.PB1_SHORT = true;
+  const key = "sb_publishable_CqwOb4vFyk22eywrsTlcaw_pn98UJFZ", lo = code.toLowerCase();
+  const show = t => { const el = document.getElementById("app"); if (el) el.innerHTML = `<div class="card"><span class="spin"></span> <span class="muted">${t}</span></div>`; };
+  (async () => {
+    for (let i = 0; i < 15; i++) {
+      show(i ? "Waiting for the organizer's check-in code… Keep their code open on their phone." : "Finding the event…");
+      try {
+        const r = await fetch(`https://lhqyeqlmogpqvdndotvh.supabase.co/rest/v1/web_feed?event=gte.${lo}-0000-0000-0000-000000000000&event=lte.${lo}-ffff-ffff-ffff-ffffffffffff&select=event&order=created_at.desc&limit=1`, { headers: { apikey: key } });
+        const rows = r.ok ? await r.json() : [];
+        if (rows[0]?.event) { params.set("e", rows[0].event); location.replace(`play.html?${params}`); return; }
+      } catch {}
+      await new Promise(r => setTimeout(r, 4000));
+    }
+    show("Couldn't find this event. Ask the organizer to open their check-in code, then scan again.");
+  })();
+})();
+</script>
+<script>
+(() => {
+  if (window.PB1_SHORT) return;
 // ── Settings ──────────────────────────────────────────────────────────────────
 const CONTAINER = "iCloud.com.ed.picklED";
 const CK_TOKEN = "068b2efb7f38c1ecd8f0068699d6b964844dbf5b700072c0e5a09ef9e9467e1a";
