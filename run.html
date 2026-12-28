@@ -91,6 +91,7 @@
 </main>
 <nav class="tabs" id="tabs" style="display:none"></nav>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="show.js?v=1"></script>
 <script>
 (() => {
 // ── Setup ─────────────────────────────────────────────────────────────────────
@@ -102,6 +103,7 @@ const PLAY = id => `${BASE}?${id.slice(0, 8).toLowerCase()}`;
 const RUN = (id, pin) => `${BASE}run.html?e=${id.slice(0, 8).toLowerCase()}${pin ? "&pin=" + encodeURIComponent(pin) : ""}`;
 
 const $ = s => document.getElementById(s);
+const show = window.Show && new Proxy(window.Show, { get: (o, k) => o[k] || (() => {}) });      // the animations (show.js). Everything here works without it.
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c =>
   (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16))).toUpperCase();
@@ -191,8 +193,9 @@ async function save(note) {
 async function change(fn, note) {
   await loadState();
   fn(ev);
-  await save(note);
+  const ok = await save(note);
   render();
+  return ok;
 }
 // Co-organizer of an iPhone event: ask the organizer's phone to do it.
 async function ask(cmd, note) {
@@ -390,13 +393,13 @@ function standings(s = ev) {
 }
 
 // ── Screens ───────────────────────────────────────────────────────────────────
-function setTabs(show) {
+function setTabs(visible) {
   const t = $("tabs");
-  if (!show) { t.style.display = "none"; return; }
+  if (!visible) { t.style.display = "none"; return; }
   t.style.display = "flex";
   const items = [["courts", "Courts"], ["players", "Check-in"], ["standings", "Standings"], ["more", isWeb() ? "More" : "Help"]];
   t.innerHTML = items.map(([k, l]) => `<button data-k="${k}" class="${tab === k ? "on" : ""}">${l}</button>`).join("");
-  t.onclick = e => { const b = e.target.closest("button"); if (b) { tab = b.dataset.k; render(); window.scrollTo(0, 0); } };
+  t.onclick = e => { const b = e.target.closest("button"); if (b) { if (tab !== b.dataset.k) show?.wipe(); tab = b.dataset.k; render(); window.scrollTo(0, 0); } };
 }
 
 function startScreen() {
@@ -550,6 +553,7 @@ function createScreen() {
     history.replaceState(null, "", `run.html?e=${EV.slice(0, 8).toLowerCase()}`);
     tab = "players"; viewRound = null;
     dashboard();
+    show?.deal(playable(ev.rounds[0]).map(m => ({ court: m.court, a: m.a.map(first).join(" & "), b: m.b.map(first).join(" & ") })), ev.name);
   };
 }
 
@@ -602,11 +606,8 @@ async function loop() {
 }
 // Scores typed but not saved yet: don't wipe them with a refresh.
 function typing() {
-  return [...document.querySelectorAll("input[id^='a-'], input[id^='b-']")].some(inp => {
-    const m = ev?.rounds.flatMap(r => r.matches).find(x => x.id === inp.id.slice(2));
-    const v = inp.id[0] === "a" ? m?.sa : m?.sb;
-    return inp.value.trim() !== (v == null ? "" : String(v));
-  });
+  // Compared with what the box was drawn with, not the latest score: one that just came in has to be able to show.
+  return [...document.querySelectorAll("input[id^='a-'], input[id^='b-']")].some(inp => inp.value.trim() !== inp.defaultValue);
 }
 let seenScores = store.get("pb1.run.seen") || {};
 async function refresh() {
@@ -647,6 +648,7 @@ function render() {
   $("app").innerHTML = head + body;
   wire();
   if (keep && $(keep)) $(keep).focus();
+  if (tab === "standings") show?.race("r" + EV.slice(0, 8), document.querySelectorAll("#app tr"));
 }
 
 // Courts: the round in play, its clock and every game's score.
@@ -722,7 +724,7 @@ function standingsTab() {
   const rows = standings();
   return `<div class="card"><div class="cond" style="color:var(--lime)">Standings</div>
     <table><tr class="small muted"><td class="n">#</td><td>${teamStandings(ev) ? "Team" : "Player"}</td><td class="r">W–L</td><td class="r">PF</td><td class="r">+/−</td></tr>
-    ${rows.map((x, i) => { const d = x.pf - x.pa; return `<tr><td class="n">${i + 1}</td><td>${esc(team(x.ids))}</td><td class="r">${x.w}–${x.l}</td><td class="r muted">${x.pf}</td><td class="r ${d >= 0 ? "pos" : "neg"}">${sign(d)}</td></tr>`; }).join("")}
+    ${rows.map((x, i) => { const d = x.pf - x.pa; return `<tr data-k="${esc(x.ids.join("+"))}"><td class="n">${i + 1}</td><td>${esc(team(x.ids))}</td><td class="r">${x.w}–${x.l}</td><td class="r muted">${x.pf}</td><td class="r ${d >= 0 ? "pos" : "neg"}">${sign(d)}</td></tr>`; }).join("")}
     </table><p class="small muted" style="margin-bottom:0">Ranked by wins, then point differential.</p></div>`;
 }
 
@@ -744,7 +746,7 @@ function moreTab() {
       <button class="btn" id="finish">${ev.finished ? "Send the recap again" : "Mark finished and send the recap"}</button>
       ${ev.finished ? `<button class="btn ghost" id="reopen">Reopen the event</button>` : ""}
       <p class="small muted" id="finnote"></p></div>
-    <p class="small muted" style="text-align:center"><a href="run.html" id="leave">All events</a></p>`;
+    <p class="small muted" style="text-align:center"><a href="run.html" id="leave">All events</a>${show ? ` · <a href="#" id="showset">Turn ${show.on() ? "off" : "on"} animations</a>` : ""}</p>`;
 }
 
 function wire() {
@@ -752,13 +754,13 @@ function wire() {
   if ($("rounds")) $("rounds").onclick = e => { const b = e.target.closest("button"); if (b) { viewRound = +b.dataset.i; render(); } };
   const cur = currentRound(), r = ev.rounds[shownIndex()];
   if ($("send")) $("send").onclick = () => isWeb()
-    ? change(s => { s.rounds[cur].sent = true; s.rounds[cur].sentAt = new Date().toISOString(); }, "Pairings sent to players")
+    ? change(s => { s.rounds[cur].sent = true; s.rounds[cur].sentAt = new Date().toISOString(); }, "Pairings sent to players").then(ok => ok && show?.served())
     : ask({ type: "send", round: ev.rounds[cur].id });
   if ($("resend")) $("resend").onclick = () => isWeb()
     ? change(s => { s.rounds[cur].sentAt = new Date().toISOString(); }, "Pairings sent again")
     : ask({ type: "send", round: ev.rounds[cur].id });
   if ($("start")) $("start").onclick = () => isWeb()
-    ? change(s => { s.rounds[cur].startedAt = new Date().toISOString(); s.rounds[cur].extra = 0; }, "Clock started")
+    ? change(s => { s.rounds[cur].startedAt = new Date().toISOString(); s.rounds[cur].extra = 0; }, "Clock started").then(ok => ok && show?.slam("Play!", { small: `${ev.timed} minutes` }))
     : ask({ type: "clock", action: "start", round: ev.rounds[cur].id }, "Starting the clock…");
   if ($("restart")) $("restart").onclick = () => { if (!confirmTap("restart")) return; isWeb()
     ? change(s => { s.rounds[cur].startedAt = new Date().toISOString(); s.rounds[cur].extra = 0; }, "Clock restarted")
@@ -782,7 +784,7 @@ function wire() {
     if (!/^\d+$/.test(a) || !/^\d+$/.test(bb)) return toast("Type both scores");
     if (+a === +bb) return toast("Games can't end in a tie");
     b.disabled = true;
-    if (isWeb()) change(s => { const m = s.rounds.flatMap(x => x.matches).find(x => x.id === id); m.sa = +a; m.sb = +bb; m.by = store.get("pb1.run.name") || "Organizer"; }, `Saved ${a}–${bb}`);
+    if (isWeb()) change(s => { const m = s.rounds.flatMap(x => x.matches).find(x => x.id === id); m.sa = +a; m.sb = +bb; m.by = store.get("pb1.run.name") || "Organizer"; }, `Saved ${a}–${bb}`).then(ok => { const el = ok && $(`${+a > +bb ? "a" : "b"}-${id}`); if (el) show?.hit(el, el); });
     else ask({ type: "score", match: id, a: +a, b: +bb }, `Sent ${a}–${bb} to the organizer's iPhone`);
   });
   document.querySelectorAll("[data-court]").forEach(el => el.onchange = () => setCourt(el.dataset.court, +el.value));
@@ -815,6 +817,7 @@ function wire() {
   };
   if ($("finish") || $("finish2")) [$("finish"), $("finish2")].filter(Boolean).forEach(b => b.onclick = () => finish(b));
   if ($("reopen")) $("reopen").onclick = () => change(s => { s.finished = false; }, "Event reopened");
+  if ($("showset")) $("showset").onclick = e => { e.preventDefault(); show.set(!show.on()); render(); };
   if ($("leave")) $("leave").onclick = e => { e.preventDefault(); EV = null; PIN = null; ev = null; history.replaceState(null, "", "run.html"); startScreen(); };
 }
 // League: who's here this week, then a fresh set of rounds for them.
@@ -854,8 +857,8 @@ function setCourt(id, n) {
   const more = ev.rounds.slice(at + 1).some(r => playable(r).some(x => !isDone(x)));
   const before = JSON.stringify({ c: ev.courtNums ?? null, f: ev.firstCourt, m: ev.rounds.flatMap(r => r.matches.map(x => [x.id, x.court])) });
   const undo = s => { const b = JSON.parse(before); if (b.c) s.courtNums = b.c; else delete s.courtNums; s.firstCourt = b.f; b.m.forEach(([k, c]) => { const x = matchIn(s, k); if (x) x.court = c; }); };
-  change(s => renumber(s, [[old, n]], at)).then(() => offer(more ? `Court ${old} is now ${n} in every round` : `Court ${old} is now ${n}`, more ? "Just this round" : "Undo",
-    () => change(s => { undo(s); if (more) trade(s.rounds[at], old, n); }, more ? `Court ${n} for this round only` : "Changed back")));
+  change(s => renumber(s, [[old, n]], at)).then(() => { show?.flip($(`c-${id}`)); offer(more ? `Court ${old} is now ${n} in every round` : `Court ${old} is now ${n}`, more ? "Just this round" : "Undo",
+    () => change(s => { undo(s); if (more) trade(s.rounds[at], old, n); }, more ? `Court ${n} for this round only` : "Changed back")); });
 }
 // Only this round: trade with whoever had that court.
 function trade(r, old, n) { r.matches.forEach(m => { if (m.bye || isDone(m)) return; if (m.court === old) m.court = n; else if (m.court === n) m.court = old; }); }
@@ -954,6 +957,7 @@ async function finish(btn) {
   if (!(await post("recap", r))) { btn.disabled = false; say(`Couldn't send the recap (${lastError || "try again"}).`); return; }
   await change(s => { s.finished = true; }, "Recap sent to every player 🏆");
   tab = "standings"; render();
+  show?.podium(standings().slice(0, 3).map(x => team(x.ids)), ev.name);
 }
 
 // ── Start ─────────────────────────────────────────────────────────────────────

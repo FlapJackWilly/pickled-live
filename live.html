@@ -54,6 +54,7 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr) min
 footer{color:var(--dim);font-size:13px;text-align:center;padding:0 16px 18px}
 footer a{color:var(--lime)}
 </style>
+<script src="show.js?v=1"></script>
 <main id="main"><p class="msg">Loading the game…</p></main>
 <footer>Scored live with PB1. Updates as each rally is scored.</footer>
 
@@ -70,7 +71,7 @@ const ENVIRONMENTS = ["production", "development"];
 const code = (new URLSearchParams(location.search).get("g") || location.hash.slice(1) || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let last = "", envIndex = 0;
+let last = "", envIndex = 0, before = null, run = { side: null, n: 0 };
 
 function courtSVG(servingA, finished) {
   // 44 x 20 ft court, 2.5 ft run-off, kitchen 7 ft each side of the net.
@@ -96,13 +97,14 @@ function render(f) {
   const gamesToWin = (() => { try { return JSON.parse(v("state")).config.gamesToWin || 1 } catch { return 1 } })();
   const dots = n => Array.from({length: gamesToWin}, (_, i) => `<i style="background:${i < n ? "var(--lime)" : ""}"></i>`).join("");
   const team = (name, score, games, serve, color) => `
-    <div class="team${serve ? " serve" : ""}">
+    <div class="team${serve ? " serve" : ""}" id="team-${color.includes("--a") ? "a" : "b"}">
       <div class="n" style="color:${color}">${esc(name)}</div>
       <div class="s">${esc(score)}</div>
       <div class="g">${dots(games)}</div>
       <div class="tag">${serve ? "SERVING" : ""}</div>
     </div>`;
   const hist = (v("games") || "").split(",").filter(Boolean).map((g, i) => `<span>G${i + 1} ${esc(g)}</span>`).join("");
+  $("main").dataset.board = "1";
   $("main").innerHTML =
     team(v("teamA"), v("scoreA"), v("gamesA") || 0, !finished && servingA, "var(--a)") +
     `<div class="mid"><div class="call">${finished ? "Final" : esc(v("call"))}</div>${courtSVG(servingA, finished)}<div class="hist">${hist}</div></div>` +
@@ -112,6 +114,17 @@ function render(f) {
   $("dot").style.display = finished ? "none" : "";
   const upd = v("updated") ? new Date(v("updated")) : null;
   $("meta").textContent = [host && `Scored by ${host}`, finished ? null : `Game ${v("gameNumber") || 1}`, upd && `updated ${upd.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}`].filter(Boolean).join(" · ");
+  // The show (show.js): the ball smacks a new point, a run of three catches fire, and the last point gets the finish.
+  const now = { a: +v("scoreA") || 0, b: +v("scoreB") || 0, done: finished }, S = window.Show;
+  if (S) {
+    const up = before && !finished ? (now.a === before.a + 1 && now.b === before.b ? "a" : now.b === before.b + 1 && now.a === before.a ? "b" : null) : null;
+    if (up) { run = { side: up, n: run.side === up ? run.n + 1 : 1 }; const el = document.querySelector(`#team-${up} .s`); S.hit(el, el); } else if (before && (now.a !== before.a || now.b !== before.b)) run = { side: null, n: 0 };
+    let c = {}; try { c = JSON.parse(v("state")).config || {}; } catch {}
+    const t = c.pointsToWin || c.target || 11, by = c.winBy || 2, lead = now.a === now.b ? null : now.a > now.b ? "a" : "b", hi = Math.max(now.a, now.b);
+    S.board(finished ? null : { fire: run.side ? `#team-${run.side}` : null, heat: run.n, point: lead && hi + 1 >= t && hi + 1 - Math.min(now.a, now.b) >= by ? `#team-${lead} .s` : null, word: "Game point" });
+    if (finished && before && !before.done) { const ga = +v("gamesA") || 0, gb = +v("gamesB") || 0, aWon = ga === gb ? now.a > now.b : ga > gb; S.podium([v(aWon ? "teamA" : "teamB")], "Final", ga + gb > 1 ? `${Math.max(ga, gb)} games to ${Math.min(ga, gb)}` : `${Math.max(now.a, now.b)}–${Math.min(now.a, now.b)}`); };
+  }
+  before = now;
   document.title = `${v("scoreA")}–${v("scoreB")} · PB1 Live`;
   return finished;
 }
