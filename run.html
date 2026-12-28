@@ -60,6 +60,8 @@
   .ct input:disabled { opacity:1; background:transparent; -webkit-text-fill-color:#000; }
   .cts { display:flex; flex-wrap:wrap; gap:8px; }
   .cts .ct { width:68px; padding-bottom:7px; }
+  .pick { display:flex; flex-wrap:wrap; gap:8px; } .pick button { background:var(--panel); border:1px solid #33333f; color:#fff; padding:9px 13px; border-radius:18px; font-weight:600; font-size:16px; min-height:42px; }
+  .pick button.on { background:var(--lime); border-color:var(--lime); color:#000; } .pick button.alt { background:transparent; color:var(--lime); }
   .toast button { background:#000; color:#fff; border-radius:12px; padding:5px 12px; margin-left:10px; font-weight:800; }
   .teams { display:grid; grid-template-columns:1fr 64px; gap:6px 10px; align-items:center; }
   .teams .t { font-weight:700; font-size:16px; } .teams .t.win { color:var(--lime); }
@@ -110,6 +112,7 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="try.js?v=1"></script>
 <script src="show.js?v=2"></script>
+<script src="book.js?v=1"></script>
 <script>
 (() => {
 // ── Setup ─────────────────────────────────────────────────────────────────────
@@ -211,6 +214,7 @@ async function save(note) {
   const ok = await post("event", ev);
   if (!ok) toast("Couldn't save. Check your connection.");
   else if (note) toast(note);
+  try { book?.file(ev); } catch (e) { console.warn("book:", e); }
   return ok;
 }
 // Web events: change the event (fresh copy first, so two organizers don't undo each other).
@@ -438,6 +442,9 @@ function startScreen() {
       <a class="btn ghost" id="try" href="run.html?try=1">Try it first</a>
       <p class="small muted" style="margin:8px 0 0;text-align:center">Run a pretend event and see what players see on their phones. Nothing is saved or sent.</p>
     </div>
+    ${book ? `<div class="card plain"><div class="cond">Players and results</div>
+      <p class="muted small" style="margin:4px 0 0">${book.size() ? "Everyone's stats and every event you've run. Kept here, and ready to move to the PB1 app." : "Run an event and everyone's stats are kept here. You can move them to the PB1 app later."}</p>
+      <button class="btn ghost" id="book">Open</button></div>` : ""}
     <div class="card plain">
       <div class="cond">Help run an event</div>
       <p class="muted small" style="margin:4px 0 8px">Got a link or a code from the organizer? Paste the link, then enter their PIN.</p>
@@ -448,6 +455,7 @@ function startScreen() {
       <div class="list" id="mine">${list.map(x => `<button data-id="${esc(x.id)}"><span>${esc(x.name)}</span><span class="small muted">${new Date(x.at).toLocaleDateString()}</span></button>`).join("")}</div>` : ""}
     <p class="small muted" style="text-align:center;margin-top:24px">Players: scan the organizer's check-in code instead.</p>`;
   $("new").onclick = () => createScreen();
+  if ($("book")) $("book").onclick = () => book.screen();
   $("open").onclick = () => {
     const v = $("link").value.trim();
     const m = v.match(/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/);
@@ -477,6 +485,7 @@ function createScreen() {
       <label>Format</label>
       <div class="seg" id="fmt" style="flex-wrap:wrap">${Object.entries(FORMATS).map(([k, f]) => `<button data-f="${k}" class="${k === "rotating" ? "on" : ""}" style="flex:1 1 30%">${f.label}</button>`).join("")}</div>
       <p class="small muted" id="fabout" style="margin:6px 0 0">${FORMATS.rotating.about}</p>
+      <div id="pickbox"></div>
       <label id="plabel">Players (one per line)</label>
       <textarea id="players" placeholder="Ed Martinez\nRyan Torres\nAmy Chen\nJohn Smith"></textarea>
       <div class="small muted" id="pcount">0 players</div>
@@ -528,6 +537,7 @@ function createScreen() {
     }
   };
   $("players").oninput = count;
+  let redraw; try { redraw = book?.picker($("pickbox"), $("players"), () => FORMATS[format].teams); } catch (e) { console.warn("book:", e); }
   $("fmt").onclick = e => {
     const b = e.target.closest("button"); if (!b) return;
     format = b.dataset.f;
@@ -539,7 +549,7 @@ function createScreen() {
     $("players").placeholder = f.teams ? "Ed Martinez & Ryan Torres\nAmy Chen & Sue Park" : "Ed Martinez\nRyan Torres\nAmy Chen\nJohn Smith";
     $("roundsbox").style.visibility = f.ladder ? "hidden" : "visible";
     $("rlabel").textContent = format === "league" ? "Rounds a week" : "Rounds";
-    count();
+    count(); redraw?.();
   };
   $("cancel").onclick = e => { e.preventDefault(); startScreen(); };
   $("go").onclick = async () => {
@@ -550,16 +560,18 @@ function createScreen() {
     const note = t => { $("note").innerHTML = `<span class="warn">${esc(t)}</span>`; };
     if (!/^\d{4,8}$/.test(pin)) return note("Pick a PIN of 4 to 8 digits.");
     let players = [], teams = [];
+    // The same person keeps the same id from event to event (never twice in one).
+    const used = new Set(), pid = n => { let id = book?.idFor(n); if (!id || used.has(id)) id = uid(); used.add(id); return id; };
     if (FORMATS[format].teams) {
       for (const l of lines) {
         const two = l.split(/\s*(?:&|\/|,|\band\b)\s*/i).filter(Boolean);
         if (two.length !== 2) return note(`"${l}" needs two names, like "Ed & Ryan".`);
-        const ids = two.map(n => { const p = { id: uid(), name: n }; players.push(p); return p.id; });
+        const ids = two.map(n => { const p = { id: pid(n), name: n }; players.push(p); return p.id; });
         teams.push(ids);
       }
       if (teams.length < 2) return note("Add at least 2 teams.");
     } else {
-      players = [...new Set(lines)].map(n => ({ id: uid(), name: n }));
+      players = [...new Set(lines)].map(n => ({ id: pid(n), name: n }));
       if (players.length < 4) return note("Add at least 4 players.");
     }
     $("go").disabled = true; $("go").textContent = "Creating…";
@@ -575,7 +587,7 @@ function createScreen() {
       : format === "league" ? leagueWeek(ev, players.map(p => p.id), rounds)
       : buildRounds({ format, ids: players.map(p => p.id), teams, courts, firstCourt, courtNums, rounds });
     if (!(await save())) { $("go").disabled = false; $("go").textContent = "Create event"; return note(`Couldn't save it (${lastError || "try again"}).`); }
-    remember();
+    remember(); book?.sync();
     history.replaceState(null, "", here());
     tab = "players"; viewRound = null;
     dashboard();
@@ -983,11 +995,16 @@ async function finish(btn) {
   r.photos = sent;
   if (!(await post("recap", r))) { btn.disabled = false; say(`Couldn't send the recap (${lastError || "try again"}).`); return; }
   await change(s => { s.finished = true; }, "Recap sent to every player 🏆");
+  book?.sync();
   tab = "standings"; render();
   show?.podium(standings().slice(0, 3).map(x => team(x.ids)), ev.name);
 }
 
 // ── Start ─────────────────────────────────────────────────────────────────────
+// Everyone's results from every event (book.js). Not in a practice event.
+let book = null;
+try { if (!practice && window.PB1Book) book = window.PB1Book({ $, esc, uid, store, sbGet, rpc, toast, first, openEvent, startScreen, setTabs, standings, recent, sign, show }); } catch (err) { console.warn("book:", err); }
+const myBook = (params.get("book") || "").match(/^[0-9a-fA-F-]{36}$/);
 const e = (params.get("e") || "").match(/[0-9a-fA-F-]{36}/);
 const short = (params.get("e") || "").match(/^[0-9a-fA-F]{8}$/);
 if (e) openEvent(e[0], params.get("pin") || (recent().find(x => x.id === e[0].toUpperCase())?.pin));
@@ -1000,6 +1017,7 @@ else if (short) (async () => {
   openEvent(id, params.get("pin") || (recent().find(x => x.id === id)?.pin));
 })();
 else if (practice) tryIt();
+else if (myBook && book) { const key = params.get("key") || ""; history.replaceState(null, "", "run.html"); book.open(myBook[0], key); }
 else if (params.get("new")) { history.replaceState(null, "", "run.html"); createScreen(); }
 else startScreen();
 
