@@ -129,6 +129,8 @@ const APP_LINK = "https://testflight.apple.com/join/75KEvdhB";
 const $ = s => document.getElementById(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ios = /iP(hone|ad|od)/.test(navigator.userAgent);
+// iPads say they're Macs, but Macs don't have touch screens.
+const apple = ios || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const raw = (new URLSearchParams(location.search).get("e") || "").replace(/[^0-9a-fA-F-]/g, "").slice(0, 36);
 const EVENT = raw.toUpperCase();
 const appDate = v => typeof v === "number" ? new Date((v + 978307200) * 1000) : (v ? new Date(v) : null);  // Swift dates count from 2001
@@ -529,6 +531,10 @@ function recap(pickId) {
       <p class="small muted" id="pdfnote" style="margin-bottom:0">Your stats, the standings and the photos, to keep.</p>
     </div>
     ${you}
+    ${apple ? `<div class="card" id="tryapp"><h2 class="disp" style="margin:0;font-size:26px">Try PB1 on your iPhone</h2>
+      <p class="muted" style="margin:6px 0 0">Keep score, track your stats, and get your own trading card to swap. It's free while we're testing.</p>
+      <a class="btn" href="${APP_LINK}" target="_blank" rel="noopener">Get the app</a>
+      <p class="small muted" style="margin-bottom:0">Opens TestFlight, Apple's app for trying new apps. If you don't have it, Apple's page helps you get it first.</p></div>` : ""}
     <div class="card"><div class="cond" style="color:var(--lime)">Final standings</div>
       <table><tr class="small muted"><td class="n">#</td><td>${r.teams ? "Team" : "Player"}</td><td class="r">W–L</td><td class="r">+/−</td></tr>
       ${r.standings.map((s, i) => { const mine = s.ids.some(id => String(id).toUpperCase() === vid); const d = s.pointsFor - s.pointsAgainst;

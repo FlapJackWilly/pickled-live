@@ -51,6 +51,16 @@
   .ct { background:var(--lime); color:#000; border-radius:6px; text-align:center; padding:6px 0; cursor:pointer; }
   .ct small { display:block; font-size:10px; font-family:"Barlow Condensed",sans-serif; font-weight:800; letter-spacing:.1em; }
   .ct span { font-size:34px; }
+  /* The court number is a box you type in: tap it and the old number is already selected. */
+  .ct { cursor:text; margin:0; }
+  .ct small { color:#000; }
+  .ct input { background:rgba(255,255,255,.35); border:0; border-radius:4px; color:#000; width:50px; margin:2px auto 0; display:block; padding:0; height:42px;
+              text-align:center; font-family:"Barlow Condensed",sans-serif; font-weight:900; font-style:italic; font-size:34px; }
+  .ct input:focus { background:#fff; box-shadow:0 0 0 3px #000; }
+  .ct input:disabled { opacity:1; background:transparent; -webkit-text-fill-color:#000; }
+  .cts { display:flex; flex-wrap:wrap; gap:8px; }
+  .cts .ct { width:68px; padding-bottom:7px; }
+  .toast button { background:#000; color:#fff; border-radius:12px; padding:5px 12px; margin-left:10px; font-weight:800; }
   .teams { display:grid; grid-template-columns:1fr 64px; gap:6px 10px; align-items:center; }
   .teams .t { font-weight:700; font-size:16px; } .teams .t.win { color:var(--lime); }
   .teams input { text-align:center; font-size:22px; font-weight:800; padding:8px 4px; }
@@ -101,6 +111,21 @@ const toDate = v => typeof v === "number" ? new Date((v + 978307200) * 1000) : (
 const sign = n => (n > 0 ? "+" : "") + n;
 const ord = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? "th" : (["th","st","nd","rd"][n % 10] || "th"));
 function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+// A message with something to tap.
+function offer(t, label, fn) {
+  document.querySelectorAll(".toast").forEach(x => x.remove());
+  const d = document.createElement("div"); d.className = "toast"; d.style.cssText = "display:flex;align-items:center;width:max-content;max-width:94vw;border-radius:16px";
+  d.innerHTML = `<span>${esc(t)}</span><button>${esc(label)}</button>`;
+  d.querySelector("button").onclick = () => { d.remove(); fn(); };
+  document.body.appendChild(d); setTimeout(() => d.remove(), 8000);
+}
+// Tap a number box and the old number is selected, so typing replaces it.
+document.addEventListener("focusin", e => { const i = e.target; if (i.matches?.("input[inputmode=numeric]:not([type=password])")) setTimeout(() => { try { i.select(); } catch {} }, 0); });
+// A second tap in the box would drop the cursor at the end: keep it selected.
+document.addEventListener("click", e => { const i = e.target; if (i.matches?.(".ct input")) i.select(); });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches?.(".ct input")) e.target.blur(); });
+document.addEventListener("input", e => { if (e.target.matches?.(".ct input")) e.target.value = e.target.value.replace(/\D/g, "").slice(0, 2); });
+
 function sbHeaders(extra) {
   const h = { apikey: SB_KEY, ...extra };
   if (SB_KEY.startsWith("eyJ")) h.Authorization = `Bearer ${SB_KEY}`;
@@ -238,8 +263,25 @@ function fixedRounds(teams, courts, count) {
   }
   return out;
 }
+// The event's courts, top court first. They can be any numbers, like 3, 4 and 9.
+function courtList(s) {
+  const have = (s.courtNums || []).slice(0, s.courts);
+  for (let n = have.length ? Math.max(...have) + 1 : s.firstCourt || 1; have.length < s.courts; n++) have.push(n);
+  return have;
+}
+// Court `from` is now `to`, for every game that hasn't been played, from round `start` on.
+// If `to` was already one of the courts, the two trade places, so nobody ends up sharing.
+function renumber(s, pairs, start = 0) {
+  const map = new Map(pairs);
+  for (const [from, to] of pairs) if (!map.has(to) && from !== to) map.set(to, from);
+  const swap = n => map.has(n) ? map.get(n) : n;
+  const nums = courtList(s);
+  s.rounds.slice(start).forEach(r => r.matches.forEach(m => { if (!m.bye && !isDone(m)) m.court = swap(m.court); }));
+  s.courtNums = nums.map(swap);
+  s.firstCourt = Math.min(...s.courtNums);
+}
 function buildRounds(cfg, startAt = 1) {
-  const courtNums = Array.from({ length: cfg.courts }, (_, i) => cfg.firstCourt + i);
+  const courtNums = courtList(cfg);
   const plan = cfg.format === "fixed" ? fixedRounds(cfg.teams, cfg.courts, cfg.rounds) : rotatingRounds(cfg.ids, cfg.courts, cfg.rounds);
   return plan.map((r, i) => ({
     id: uid(), title: `Round ${startAt + i}`, sent: false, startedAt: null, extra: 0,
@@ -261,7 +303,7 @@ const teamStandings = s => (FORMATS[s.format] || FORMATS.rotating).teams;
 
 // Ladders, round 1: the strongest (listed first) start on the top court.
 function ladderFirst(s) {
-  const courtNums = Array.from({ length: s.courts }, (_, i) => s.firstCourt + i);
+  const courtNums = courtList(s);
   let pairs = [];
   if (s.format === "drop") pairs = s.teams.map(t => [...t]);
   else {
@@ -324,7 +366,7 @@ function ladderNext(s) {
 // Leagues: a new week of rotating partners for whoever's there.
 function leagueWeek(s, ids, count) {
   const week = (Math.max(0, ...s.rounds.map(r => r.session || 1))) + (s.rounds.length ? 1 : 0) || 1;
-  return buildRounds({ format: "rotating", ids, teams: [], courts: Math.max(1, Math.min(s.courts, Math.floor(ids.length / 4))), firstCourt: s.firstCourt, rounds: count })
+  return buildRounds({ format: "rotating", ids, teams: [], courts: Math.max(1, Math.min(s.courts, Math.floor(ids.length / 4))), firstCourt: s.firstCourt, courtNums: s.courtNums, rounds: count })
     .map((r, i) => ({ ...r, session: week, title: `Week ${week} · Round ${i + 1}` }));
 }
 
@@ -380,6 +422,8 @@ function startScreen() {
   $("open").onclick = () => {
     const v = $("link").value.trim();
     const m = v.match(/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/);
+    const s8 = !m && (v.match(/(?:[?&=]|^)([0-9a-fA-F]{8})(?:&|$)/) || [])[1];      // the short links PB1 gives out
+    if (s8) { location.href = `run.html?e=${s8}${v.match(/pin=([^&\s]+)/) ? "&pin=" + v.match(/pin=([^&\s]+)/)[1] : ""}`; return; }
     if (!m) { toast("That link doesn't have an event in it"); return; }
     const pin = (v.match(/pin=([^&\s]+)/) || [])[1];
     openEvent(m[0].toUpperCase(), pin ? decodeURIComponent(pin) : null);
@@ -407,11 +451,13 @@ function createScreen() {
       <label id="plabel">Players (one per line)</label>
       <textarea id="players" placeholder="Ed Martinez\nRyan Torres\nAmy Chen\nJohn Smith"></textarea>
       <div class="small muted" id="pcount">0 players</div>
-      <div class="grid3">
-        <div><label>Courts</label><input id="courts" type="number" inputmode="numeric" min="1" max="20" value="2"></div>
-        <div><label>First court #</label><input id="first" type="number" inputmode="numeric" min="1" max="99" value="1"></div>
-        <div id="roundsbox"><label id="rlabel">Rounds</label><input id="rounds" type="number" inputmode="numeric" min="1" max="20" value="7"></div>
+      <div class="grid2">
+        <div><label>How many courts</label><input id="courts" type="text" inputmode="numeric" maxlength="2" value="2"></div>
+        <div id="roundsbox"><label id="rlabel">Rounds</label><input id="rounds" type="text" inputmode="numeric" maxlength="2" value="7"></div>
       </div>
+      <label>Court numbers</label>
+      <div class="cts" id="cts"></div>
+      <p class="small muted" id="ctnote" style="margin:6px 0 0">Tap a number and type the real one.</p>
       <div class="grid3">
         <div><label>Games to</label><select id="target"><option>11</option><option>15</option><option>21</option><option>9</option><option>7</option></select></div>
         <div><label>Win by</label><select id="winby"><option value="2">2</option><option value="1">1</option></select></div>
@@ -424,13 +470,32 @@ function createScreen() {
       <p class="small muted" id="note"></p>
       <p class="small" style="text-align:center"><a href="#" id="cancel">Cancel</a></p>
     </div>`;
+  // The courts: change the first and the rest follow it, until you've typed your own.
+  let nums = [1, 2], own = false, wanted = 2;
+  const drawCourts = () => {
+    const n = Math.max(1, Math.min(20, +$("courts").value || 1));
+    while (nums.length < n) nums.push(Math.max(...nums) + 1);
+    $("cts").innerHTML = nums.slice(0, n).map((c, i) => `<label class="ct"><small>COURT</small><input data-i="${i}" inputmode="numeric" maxlength="2" value="${c}" aria-label="Court number" enterkeyhint="done"></label>`).join("");
+  };
+  $("cts").onchange = e => {
+    const i = +e.target.dataset.i, v = +e.target.value;
+    if (v < 1) { drawCourts(); return; }
+    if (i === 0 && !own) nums = nums.map((_, k) => v + k);
+    else { const at = nums.indexOf(v); if (at >= 0 && at !== i) nums[at] = nums[i]; nums[i] = v; own = true; }
+    drawCourts();
+  };
+  $("courts").oninput = () => { wanted = Math.max(1, Math.min(20, +$("courts").value || 1)); if ($("courts").value) drawCourts(); };
+  $("courts").onblur = () => { count(); $("courts").value = $("courts").value || wanted; drawCourts(); };
+  drawCourts();
   const count = () => {
     const lines = $("players").value.split("\n").map(s => s.trim()).filter(Boolean);
     const teamsFmt = FORMATS[format].teams;
     $("pcount").textContent = teamsFmt ? `${lines.length} teams` : `${lines.length} players`;
     if (lines.length >= 4 || (teamsFmt && lines.length >= 2)) {
       const fit = Math.max(1, teamsFmt ? Math.floor(lines.length / 2) : Math.floor(lines.length / 4));
-      if (+$("courts").value > fit && lines.length >= 4) $("courts").value = fit;
+      // Never more courts than there are games for, but back up to what you asked for as names go in.
+      const n = Math.min(wanted, fit);
+      if (+$("courts").value !== n) { $("courts").value = n; drawCourts(); }
     }
   };
   $("players").oninput = count;
@@ -452,7 +517,7 @@ function createScreen() {
     const name = $("name").value.trim() || FORMATS[format].label;
     const lines = $("players").value.split("\n").map(s => s.trim()).filter(Boolean);
     const pin = $("pin").value.trim();
-    const courts = Math.max(1, +$("courts").value || 1), firstCourt = Math.max(1, +$("first").value || 1), rounds = Math.max(1, Math.min(20, +$("rounds").value || 7));
+    const courts = Math.max(1, Math.min(20, +$("courts").value || 1)), courtNums = nums.slice(0, courts), firstCourt = Math.min(...courtNums), rounds = Math.max(1, Math.min(20, +$("rounds").value || 7));
     const note = t => { $("note").innerHTML = `<span class="warn">${esc(t)}</span>`; };
     if (!/^\d{4,8}$/.test(pin)) return note("Pick a PIN of 4 to 8 digits.");
     let players = [], teams = [];
@@ -475,11 +540,11 @@ function createScreen() {
     }
     const host = $("host").value.trim(); store.set("pb1.run.name", host);
     ev = { v: 1, source: "web", rev: 0, id: EV, name, date: new Date($("date").value || Date.now()).toISOString(), location: $("loc").value.trim(), host,
-           format, target: +$("target").value, winBy: +$("winby").value, timed: +$("timed").value || null, courts, firstCourt,
+           format, target: +$("target").value, winBy: +$("winby").value, timed: +$("timed").value || null, courts, firstCourt, courtNums,
            players, teams, rounds: [], finished: false };
     ev.rounds = FORMATS[format].ladder ? [ladderFirst(ev)]
       : format === "league" ? leagueWeek(ev, players.map(p => p.id), rounds)
-      : buildRounds({ format, ids: players.map(p => p.id), teams, courts, firstCourt, rounds });
+      : buildRounds({ format, ids: players.map(p => p.id), teams, courts, firstCourt, courtNums, rounds });
     if (!(await save())) { $("go").disabled = false; $("go").textContent = "Create event"; return note(`Couldn't save it (${lastError || "try again"}).`); }
     remember();
     history.replaceState(null, "", `run.html?e=${EV.slice(0, 8).toLowerCase()}`);
@@ -608,7 +673,7 @@ function courtsTab() {
     const fin = isDone(m), rep = reported(m.id);
     const aw = fin && m.sa > m.sb, bw = fin && m.sb > m.sa;
     return `<div class="match ${fin ? "done" : ""}">
-      <div class="ct" data-court="${esc(m.id)}"><small>COURT</small><span class="disp">${esc(m.court)}</span></div>
+      <label class="ct"><small>COURT</small><input data-court="${esc(m.id)}" id="c-${m.id}" inputmode="numeric" maxlength="2" value="${esc(m.court)}" aria-label="Court number" enterkeyhint="done"></label>
       <div class="teams">
         <div class="t ${aw ? "win" : ""}">${esc(team(m.a))}</div><input id="a-${m.id}" inputmode="numeric" maxlength="2" value="${m.sa ?? ""}" placeholder="–">
         <div class="t ${bw ? "win" : ""}">${esc(team(m.b))}</div><input id="b-${m.id}" inputmode="numeric" maxlength="2" value="${m.sb ?? ""}" placeholder="–">
@@ -621,6 +686,7 @@ function courtsTab() {
       ${done ? `<span class="pill lime">Done</span>` : i === cur ? `<span class="pill">Now</span>` : `<span class="pill">${i < cur ? "Earlier" : "Up next"}</span>`}</div>
       ${control}</div>
     ${games}
+    <p class="small muted" style="margin:4px 2px 10px">Wrong court? Tap its number and type the right one.</p>
     ${byes.length ? `<p class="small muted">Sitting out: ${esc(byes.map(nm).join(", "))}</p>` : ""}
     <div class="row" style="margin-top:12px"><button class="btn ghost sm" id="shift">Change court numbers</button>
       ${isWeb() && !ev.finished && !fmt().ladder && ev.format !== "league" ? `<button class="btn ghost sm" id="more">Add a round</button>` : ""}</div>
@@ -719,8 +785,8 @@ function wire() {
     if (isWeb()) change(s => { const m = s.rounds.flatMap(x => x.matches).find(x => x.id === id); m.sa = +a; m.sb = +bb; m.by = store.get("pb1.run.name") || "Organizer"; }, `Saved ${a}–${bb}`);
     else ask({ type: "score", match: id, a: +a, b: +bb }, `Sent ${a}–${bb} to the organizer's iPhone`);
   });
-  document.querySelectorAll("[data-court]").forEach(el => el.onclick = () => courtSheet(el.dataset.court));
-  if ($("shift")) $("shift").onclick = () => courtSheet(null);
+  document.querySelectorAll("[data-court]").forEach(el => el.onchange = () => setCourt(el.dataset.court, +el.value));
+  if ($("shift")) $("shift").onclick = () => courtSheet();
   if ($("nextladder")) $("nextladder").onclick = () => change(s => {
     const next = ladderNext(s);
     if (next) { s.rounds.push(next); viewRound = null; }
@@ -728,7 +794,7 @@ function wire() {
   if ($("nextweek")) $("nextweek").onclick = () => weekSheet();
   if ($("more")) $("more").onclick = () => change(s => {
     const n = s.rounds.length;
-    const extra = buildRounds({ format: s.format, ids: s.players.map(p => p.id), teams: s.teams, courts: s.courts, firstCourt: s.firstCourt, rounds: 1 }, n + 1);
+    const extra = buildRounds({ format: s.format, ids: s.players.map(p => p.id), teams: s.teams, courts: s.courts, firstCourt: s.firstCourt, courtNums: s.courtNums, rounds: 1 }, n + 1);
     s.rounds.push(...extra);
   }, "Added a round");
   const share = async (url, title) => { try { if (navigator.share) { await navigator.share({ url, title }); return; } } catch { return; } copy(url); };
@@ -776,36 +842,46 @@ function weekSheet() {
 let armed = {};
 function confirmTap(k) { if (armed[k] && Date.now() - armed[k] < 4000) { armed[k] = 0; return true; } armed[k] = Date.now(); toast("Tap again to confirm"); return false; }
 
-// Court numbers: tap one court to renumber it, or shift every court up or down.
-function courtSheet(matchId) {
-  const r = ev.rounds[shownIndex()];
-  const m = matchId ? r.matches.find(x => x.id === matchId) : null;
-  const sheet = document.createElement("div");
-  sheet.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center;z-index:10;padding:12px";
+// Tap a court number and type the new one. That court gets its new number in every round that's left.
+const matchIn = (s, id) => s.rounds.flatMap(x => x.matches).find(x => x.id === id);
+function setCourt(id, n) {
+  const m = matchIn(ev, id), old = m.court;
+  if (!(n >= 1) || n === old) return render();
+  if (!isWeb()) { ask({ type: "court", match: id, court: n }, `Moving to court ${n}…`); return; }
+  // A finished game: just fix what it says.
+  if (isDone(m)) return change(s => { matchIn(s, id).court = n; }, `Changed to court ${n}`);
+  const at = ev.rounds.findIndex(r => r.matches.some(x => x.id === id));
+  const more = ev.rounds.slice(at + 1).some(r => playable(r).some(x => !isDone(x)));
+  const before = JSON.stringify({ c: ev.courtNums ?? null, f: ev.firstCourt, m: ev.rounds.flatMap(r => r.matches.map(x => [x.id, x.court])) });
+  const undo = s => { const b = JSON.parse(before); if (b.c) s.courtNums = b.c; else delete s.courtNums; s.firstCourt = b.f; b.m.forEach(([k, c]) => { const x = matchIn(s, k); if (x) x.court = c; }); };
+  change(s => renumber(s, [[old, n]], at)).then(() => offer(more ? `Court ${old} is now ${n} in every round` : `Court ${old} is now ${n}`, more ? "Just this round" : "Undo",
+    () => change(s => { undo(s); if (more) trade(s.rounds[at], old, n); }, more ? `Court ${n} for this round only` : "Changed back")));
+}
+// Only this round: trade with whoever had that court.
+function trade(r, old, n) { r.matches.forEach(m => { if (m.bye || isDone(m)) return; if (m.court === old) m.court = n; else if (m.court === n) m.court = old; }); }
+
+// Every court at once.
+function courtSheet() {
+  const nums = [...new Set(ev.rounds.flatMap(x => playable(x).filter(y => !isDone(y)).map(y => y.court)))].sort((a, b) => a - b);
+  if (!nums.length) return toast("Every game is finished");
+  const web = isWeb(), sheet = document.createElement("div");
+  sheet.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:flex-start;justify-content:center;z-index:10;padding:60px 12px 12px;overflow:auto";
   sheet.innerHTML = `<div class="card" style="width:100%;max-width:460px;margin:0">
-      <div class="cond">${m ? `Court for ${esc(team(m.a))} vs ${esc(team(m.b))}` : "Change court numbers"}</div>
-      ${m ? `<label>New court number</label><input id="cnum" type="number" inputmode="numeric" min="1" max="99" value="${m.court}">`
-          : `<p class="small muted">Moves every game that hasn't finished.</p><label>Shift every court by</label>
-             <div class="grid3"><button class="btn ghost" data-by="-1">−1</button><input id="cby" type="number" inputmode="numeric" value="0" style="text-align:center"><button class="btn ghost" data-by="1">+1</button></div>`}
+      <div class="cond" style="font-size:20px">Court numbers</div>
+      <p class="small muted">${web ? "Tap a number and type the new one. Changes every game that isn't finished." : "Type the first court. The others move with it."}</p>
+      <div class="cts">${(web ? nums : nums.slice(0, 1)).map(n => `<label class="ct"><small>COURT</small><input data-old="${n}" inputmode="numeric" maxlength="2" value="${n}" aria-label="Court number" enterkeyhint="done"></label>`).join("")}</div>
       <button class="btn" id="cok">Save</button><button class="btn ghost" id="cno">Cancel</button></div>`;
   document.body.appendChild(sheet);
-  sheet.querySelectorAll("[data-by]").forEach(b => b.onclick = () => { $("cby").value = (+$("cby").value || 0) + +b.dataset.by; });
   $("cno").onclick = () => sheet.remove();
   sheet.onclick = e => { if (e.target === sheet) sheet.remove(); };
   $("cok").onclick = () => {
-    if (m) {
-      const n = +$("cnum").value; if (!(n >= 1)) return toast("Pick a court number");
-      sheet.remove();
-      if (isWeb()) change(s => { s.rounds.flatMap(x => x.matches).find(x => x.id === m.id).court = n; }, `Moved to court ${n}`);
-      else ask({ type: "court", match: m.id, court: n }, `Moving to court ${n}…`);
-    } else {
-      const by = +$("cby").value || 0; if (!by) return sheet.remove();
-      const courts = [...new Set(ev.rounds.flatMap(x => playable(x).filter(y => !isDone(y)).map(y => y.court)))];
-      if (Math.min(...courts) + by < 1) return toast("Court numbers start at 1");
-      sheet.remove();
-      if (isWeb()) change(s => { s.rounds.forEach(x => x.matches.forEach(y => { if (!y.bye && !isDone(y)) y.court += by; })); s.firstCourt += by; }, "Court numbers changed");
-      else ask({ type: "shift", amount: by }, "Changing court numbers…");
-    }
+    const pairs = [...sheet.querySelectorAll("[data-old]")].map(x => [+x.dataset.old, +x.value]);
+    if (pairs.some(([, n]) => !(n >= 1))) return toast("Every court needs a number");
+    if (new Set(pairs.map(x => x[1])).size < pairs.length) return toast("Two courts have the same number");
+    sheet.remove();
+    if (pairs.every(([a, b]) => a === b)) return;
+    if (web) change(s => renumber(s, pairs), "Court numbers changed");
+    else ask({ type: "shift", amount: pairs[0][1] - pairs[0][0] }, "Changing court numbers…");
   };
 }
 
