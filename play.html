@@ -91,7 +91,8 @@
   <div id="app"><div class="card"><span class="spin"></span> <span class="muted">Finding the event…</span></div></div>
   <p class="small muted" style="text-align:center;margin-top:28px">PB1 on the web · <a href="#" id="getapp">Get the iPhone app</a> · <a href="run.html">Run an event</a><br><a href="#" id="showset"></a></p>
 </main>
-<script src="show.js?v=1"></script>
+<script src="try.js?v=1"></script>
+<script src="show.js?v=2"></script>
 <script>
 (() => {
   const params = new URLSearchParams(location.search);
@@ -135,9 +136,13 @@ const apple = ios || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouc
 const raw = (new URLSearchParams(location.search).get("e") || "").replace(/[^0-9a-fA-F-]/g, "").slice(0, 36);
 const EVENT = raw.toUpperCase();
 const appDate = v => typeof v === "number" ? new Date((v + 978307200) * 1000) : (v ? new Date(v) : null);  // Swift dates count from 2001
-const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+// "Try it first" (try.js): this page is the player's phone inside a practice event. It never touches the network.
+const TRY = new URLSearchParams(location.search).get("try") === "1", practice = TRY ? window.PB1Try : null;
+if (TRY && !practice) { document.getElementById("app").innerHTML = `<div class="card"><p>The practice event didn't load. Refresh the page to try again.</p></div>`; return; }
+const store = practice ? practice.store : { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
                 set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
-$("getapp").href = APP_LINK;
+if (practice) document.querySelector("main > p")?.remove();      // the links under the page lead out of the practice event
+if ($("getapp")) $("getapp").href = APP_LINK;
 // Animations live in show.js. Everything here works without it.
 const show = window.Show && new Proxy(window.Show, { get: (o, k) => o[k] || (() => {}) });
 if (show && $("showset")) {
@@ -147,6 +152,7 @@ if (show && $("showset")) {
 
 let env = null;
 async function ck(path, body) {
+  if (practice) return null;
   for (const e of env ? [env] : ENVIRONMENTS) {
     try {
       const r = await fetch(`https://api.apple-cloudkit.com/database/1/${CONTAINER}/${e}/public/records/${path}?ckAPIToken=${encodeURIComponent(CK_TOKEN)}`,
@@ -177,6 +183,7 @@ function sbHeaders(extra) {
 }
 // Read from the web database: newest first.
 async function sbGet(query) {
+  if (practice) return practice.get(query);
   if (!SB_URL || !SB_KEY) return [];
   try {
     const r = await fetch(`${SB_URL}/rest/v1/web_feed?${query}`, { headers: sbHeaders({}) });
@@ -254,6 +261,7 @@ async function loadReport() {
 const PARAMS = new URLSearchParams(location.search);
 const viewerId = () => String(PARAMS.get("p") || me?.id || "").toUpperCase();
 async function sb(row) {
+  if (practice) return practice.add(row);
   if (!SB_URL || !SB_KEY) return false;
   try {
     const r = await fetch(`${SB_URL}/rest/v1/web_feed`, { method: "POST",
@@ -285,7 +293,7 @@ function pickName(selected) {
     <div class="card">
       <div class="small muted cond">${esc(new Date(appDate(r.date)).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}${r.host ? " · run by " + esc(r.host) : ""}</div>
       <h1 class="disp">${esc(r.eventName)}</h1>
-      ${ios ? `<a class="btn ghost" href="pickled://${webState ? "webevent" : "checkin"}/${esc(EVENT)}">Have PB1? Open the app</a>` : ""}
+      ${ios && !practice ? `<a class="btn ghost" href="pickled://${webState ? "webevent" : "checkin"}/${esc(EVENT)}">Have PB1? Open the app</a>` : ""}
     </div>
     <div class="cond small muted" style="margin:16px 2px 4px">Which one are you?</div>
     <div class="list" id="names">${r.players.map(p => `<button data-id="${esc(p.id)}" class="${p.id === selected ? "on" : ""}"><span>${esc(p.name)}</span><span>${p.id === selected ? "✓" : ""}</span></button>`).join("")}</div>
@@ -301,7 +309,7 @@ function pickName(selected) {
     me = { id: p.id, name: p.name };
     store.set(ME_KEY, me);
     show?.checkedIn(p.name.split(" ")[0]);
-    try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch {}
+    try { if (!practice && "Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch {}
     home();
     poll();
   };
@@ -505,14 +513,15 @@ async function poll() {
         }
       }
     }
-    if (Date.now() - reportChecked > 30000) {
+    if (Date.now() - reportChecked > (practice ? 900 : 30000)) {
       const had = report?.batch;
       if (await loadReport() && report.batch !== had) {
         notify("🏆 That's a wrap!", "Your recap is ready: standings, your stats and photos.");
         if (!document.querySelector(".board")) recap();
       }
     }
-    await new Promise(r => setTimeout(r, document.hidden ? 15000 : 6000));
+    await new Promise(r => setTimeout(r, practice ? 700 : document.hidden ? 15000 : 6000));
+    while (practice && !practice.seen()) await new Promise(r => setTimeout(r, 200));
   }
   polling = false;
 }
@@ -764,7 +773,7 @@ function buildPDF(r, p) {
   if (await loadReport() && (PARAMS.get("recap") || PARAMS.get("p") || me)) { recap(); return; }
   // iPhones with PB1: open the app (the page stays if it isn't installed).
   // (web-run events open the app's web-event screen; iPhone-run events its check-in)
-  if (ios && !me) { const web = await loadWebState(); setTimeout(() => { location.href = `pickled://${web ? "webevent" : "checkin"}/${EVENT}`; }, 400); }
+  if (ios && !me && !practice) { const web = await loadWebState(); setTimeout(() => { location.href = `pickled://${web ? "webevent" : "checkin"}/${EVENT}`; }, 400); }
   // The organizer's phone puts the list up when they open the check-in code; keep looking for a minute.
   for (let i = 0; i < 12 && !roster; i++) {
     roster = await loadRoster();

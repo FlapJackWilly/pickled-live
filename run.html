@@ -81,17 +81,35 @@
   .spin { display:inline-block; width:16px; height:16px; border:2px solid var(--steel); border-top-color:var(--lime); border-radius:50%; animation:sp 1s linear infinite; vertical-align:middle; }
   @keyframes sp { to { transform:rotate(360deg); } }
   a { color:var(--lime); }
+  /* Try it first: the guide at the top and the player's phone. */
+  #coach { position:sticky; top:0; z-index:4; margin:0 -16px 8px; padding:10px 16px 12px; background:#1b2340; border-bottom:3px solid var(--lime); }
+  #coach .say { font-size:17px; font-weight:600; line-height:1.35; margin:8px 0 0; }
+  #coach .acts { display:flex; gap:8px; flex-wrap:wrap; } #coach .acts:empty { display:none; } #coach .acts .btn { margin-top:10px; }
+  #coach .seg { background:#0d1226; } #coach .seg button { padding:9px 6px; } #coach .seg .nudge { box-shadow:inset 0 0 0 2px var(--lime); color:#fff; }
+  #phone { display:none; position:fixed; left:0; right:0; bottom:0; z-index:3; background:var(--ink); } #phone iframe { width:100%; height:100%; border:0; display:block; }
+  .cap { display:none; }
+  @media (max-width:999px) { body.asplayer .toast { display:none; } }
+  body.asplayer #phone { display:block; } body.asplayer .tabs { display:none !important; }
+  @media (min-width:1000px) {
+    body.trying { padding-right:460px; } body.trying .tabs { right:430px; } #coach .seg { display:none; } #coach { border-radius:0 0 8px 8px; margin:0 0 8px; }
+    body.trying.hasevent #phone { display:block; left:auto; right:24px; top:44px !important; bottom:24px; width:390px; max-height:820px; border:10px solid #2a2a35; border-radius:44px; overflow:hidden; }
+    body.asplayer .tabs { display:flex !important; }
+    body.trying.hasevent .cap { display:block; position:fixed; top:14px; right:24px; width:390px; text-align:center; z-index:3; }
+    #phone.nudge { border-color:var(--lime) !important; }
+  }
   .list button { display:flex; width:100%; justify-content:space-between; align-items:center; background:var(--panel); color:#fff; padding:14px 16px; margin:6px 0; border-radius:4px; font-size:17px; font-weight:600; text-align:left; }
 </style>
 </head>
 <body>
 <main>
+  <div id="coach" style="display:none"></div>
   <header><div class="disp logo">PB<b>1</b></div><div class="cond tag" id="tag">Run an event</div></header>
   <div id="app"><div class="card"><span class="spin"></span> <span class="muted">Loading…</span></div></div>
 </main>
 <nav class="tabs" id="tabs" style="display:none"></nav>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-<script src="show.js?v=1"></script>
+<script src="try.js?v=1"></script>
+<script src="show.js?v=2"></script>
 <script>
 (() => {
 // ── Setup ─────────────────────────────────────────────────────────────────────
@@ -107,8 +125,12 @@ const show = window.Show && new Proxy(window.Show, { get: (o, k) => o[k] || (() 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c =>
   (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16))).toUpperCase();
-const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+// "Try it first" (try.js): the same pages, but everything stays in this browser tab.
+const TRY = new URLSearchParams(location.search).get("try") === "1", practice = TRY ? window.PB1Try : null;
+if (TRY && !practice) { $("app").innerHTML = `<div class="card"><p>The practice event didn't load.</p><a class="btn" href="run.html?try=1">Try again</a><a class="btn ghost" href="run.html">Back</a></div>`; return; }
+const store = practice ? practice.store : { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
                 set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const here = () => practice ? "run.html?try=1" : `run.html?e=${EV.slice(0, 8).toLowerCase()}`;
 const toDate = v => typeof v === "number" ? new Date((v + 978307200) * 1000) : (v ? new Date(v) : null);
 const sign = n => (n > 0 ? "+" : "") + n;
 const ord = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? "th" : (["th","st","nd","rd"][n % 10] || "th"));
@@ -135,6 +157,7 @@ function sbHeaders(extra) {
 }
 let lastError = "";
 async function sbGet(query) {
+  if (practice) return practice.get(query);
   try {
     const r = await fetch(`${SB_URL}/rest/v1/web_feed?${query}`, { headers: sbHeaders({}) });
     if (!r.ok) { lastError = `web database ${r.status}`; return []; }
@@ -142,6 +165,7 @@ async function sbGet(query) {
   } catch { lastError = "no connection"; return []; }
 }
 async function rpc(fn, args) {
+  if (practice) return practice.rpc(fn, args);
   try {
     const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: "POST", headers: sbHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(args) });
     if (!r.ok) { lastError = `web database ${r.status}${r.status === 404 ? " (run update 3 in Supabase)" : ""}`; return false; }
@@ -411,6 +435,8 @@ function startScreen() {
       <h1 class="disp">Run an event</h1>
       <p class="muted" style="margin:6px 0 0">Run a round robin, league or ladder from any phone or laptop: pairings, courts, the game clock, scores, standings and the recap. Players check in with a QR code, on the PB1 app or in their browser.</p>
       <button class="btn" id="new">New event</button>
+      <a class="btn ghost" id="try" href="run.html?try=1">Try it first</a>
+      <p class="small muted" style="margin:8px 0 0;text-align:center">Run a pretend event and see what players see on their phones. Nothing is saved or sent.</p>
     </div>
     <div class="card plain">
       <div class="cond">Help run an event</div>
@@ -550,9 +576,10 @@ function createScreen() {
       : buildRounds({ format, ids: players.map(p => p.id), teams, courts, firstCourt, courtNums, rounds });
     if (!(await save())) { $("go").disabled = false; $("go").textContent = "Create event"; return note(`Couldn't save it (${lastError || "try again"}).`); }
     remember();
-    history.replaceState(null, "", `run.html?e=${EV.slice(0, 8).toLowerCase()}`);
+    history.replaceState(null, "", here());
     tab = "players"; viewRound = null;
     dashboard();
+    window.scrollTo(0, 0);
     show?.deal(playable(ev.rounds[0]).map(m => ({ court: m.court, a: m.a.map(first).join(" & "), b: m.b.map(first).join(" & ") })), ev.name);
   };
 }
@@ -579,7 +606,7 @@ function pinScreen(why) {
 
 async function openEvent(id, pin) {
   EV = id.toUpperCase(); ev = null;
-  history.replaceState(null, "", `run.html?e=${EV.slice(0, 8).toLowerCase()}`);
+  history.replaceState(null, "", here());
   $("app").innerHTML = `<div class="card"><span class="spin"></span> <span class="muted">Opening the event…</span></div>`;
   await loadState();
   if (!ev) {
@@ -600,7 +627,7 @@ async function loop() {
   while (EV && PIN) {
     await refresh();
     if (!document.querySelector("input:focus, textarea:focus, select:focus") && !typing()) render();
-    await new Promise(r => setTimeout(r, document.hidden ? 15000 : 5000));
+    await new Promise(r => setTimeout(r, practice ? 900 : document.hidden ? 15000 : 5000));
   }
   looping = false;
 }
@@ -707,8 +734,8 @@ function playersTab() {
   try { const q = qrcode(0, "M"); q.addData(link); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch { qr = ""; }
   return `<div class="card" style="text-align:center">
       <div class="cond">Players: scan to check in</div>
-      <div class="qr">${qr || `<p class="small" style="color:#000">QR code didn't load. Share the link below.</p>`}</div>
-      <p class="small muted" style="word-break:break-all;margin:4px 0">${esc(link)}</p>
+      <div class="qr" ${practice ? 'style="position:relative"' : ""}>${practice ? `<div class="cond" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.86);color:#000;font-size:20px;padding:24px;border-radius:6px">Your real code shows here</div>` : ""}${qr || `<p class="small" style="color:#000">QR code didn't load. Share the link below.</p>`}</div>
+      <p class="small muted" style="word-break:break-all;margin:4px 0">${practice ? "Players scan it, or open a link you share." : esc(link)}</p>
       <div class="grid2"><button class="btn ghost sm" id="copy">Copy link</button><button class="btn ghost sm" id="share">Share</button></div>
       <p class="small muted" style="margin-bottom:0">Players with the PB1 app can use it too. Everyone else plays in their browser.</p>
     </div>
@@ -735,7 +762,7 @@ function moreTab() {
       <a class="btn ghost" href="${esc(PLAY(EV))}" target="_blank">Open the player page</a></div>`;
   return `<div class="card plain"><div class="cond">Co-organizer</div>
       <p class="muted small">Send this link to a helper and tell them the PIN. They can run courts, the clock and scores from any phone or laptop.</p>
-      <p class="small" style="word-break:break-all">${esc(help)}</p>
+      <p class="small" style="word-break:break-all">${practice ? "Your helper link shows here." : esc(help)}</p>
       <div class="grid2"><button class="btn ghost sm" id="copyhelp">Copy link</button><button class="btn ghost sm" id="sharehelp">Share</button></div></div>
     <div class="card plain"><div class="cond">Photos for the recap</div>
       <p class="muted small">Add event photos. They go out with everyone's recap and PDF.</p>
@@ -799,8 +826,8 @@ function wire() {
     const extra = buildRounds({ format: s.format, ids: s.players.map(p => p.id), teams: s.teams, courts: s.courts, firstCourt: s.firstCourt, courtNums: s.courtNums, rounds: 1 }, n + 1);
     s.rounds.push(...extra);
   }, "Added a round");
-  const share = async (url, title) => { try { if (navigator.share) { await navigator.share({ url, title }); return; } } catch { return; } copy(url); };
-  const copy = async url => { try { await navigator.clipboard.writeText(url); toast("Link copied"); } catch { prompt("Copy this link:", url); } };
+  const share = async (url, title) => { if (practice) return toast("This works in a real event"); try { if (navigator.share) { await navigator.share({ url, title }); return; } } catch { return; } copy(url); };
+  const copy = async url => { if (practice) return toast("This works in a real event"); try { await navigator.clipboard.writeText(url); toast("Link copied"); } catch { prompt("Copy this link:", url); } };
   if ($("addp")) $("addp").onclick = () => {
     const n = $("newp").value.trim(); if (!n) return;
     if (ev.players.some(p => p.name.toLowerCase() === n.toLowerCase())) return toast("Already on the list");
@@ -818,7 +845,7 @@ function wire() {
   if ($("finish") || $("finish2")) [$("finish"), $("finish2")].filter(Boolean).forEach(b => b.onclick = () => finish(b));
   if ($("reopen")) $("reopen").onclick = () => change(s => { s.finished = false; }, "Event reopened");
   if ($("showset")) $("showset").onclick = e => { e.preventDefault(); show.set(!show.on()); render(); };
-  if ($("leave")) $("leave").onclick = e => { e.preventDefault(); EV = null; PIN = null; ev = null; history.replaceState(null, "", "run.html"); startScreen(); };
+  if ($("leave")) $("leave").onclick = e => { if (practice) return; e.preventDefault(); EV = null; PIN = null; ev = null; history.replaceState(null, "", "run.html"); startScreen(); };
 }
 // League: who's here this week, then a fresh set of rounds for them.
 function weekSheet() {
@@ -972,7 +999,72 @@ else if (short) (async () => {
   if (!id) { $("app").innerHTML = `<div class="card"><p>Couldn't find this event.</p><p class="small muted">If it's run from the PB1 iPhone app, ask the organizer to turn on Co-organizer. ${esc(lastError)}</p><a class="btn ghost" href="run.html">Back</a></div>`; return; }
   openEvent(id, params.get("pin") || (recent().find(x => x.id === id)?.pin));
 })();
+else if (practice) tryIt();
+else if (params.get("new")) { history.replaceState(null, "", "run.html"); createScreen(); }
 else startScreen();
+
+// ── Try it first ──────────────────────────────────────────────────────────────
+// One step at a time: what to look at, and what to tap. Nothing's locked, so people can wander.
+function tryIt() {
+  const NAMES = ["Ed", "Ryan", "Amy", "John", "Sue", "Lou", "Kim", "Max"].map((n, i) => `${n} ${["Lopez", "Torres", "Chen", "Smith", "Park", "Diaz", "Vo", "Reed"][i]}`);
+  createScreen();
+  $("name").value = "Practice round robin"; $("loc").value = "Your courts"; $("host").value = "You"; $("rounds").value = "3"; $("pin").value = "1234";
+  $("players").value = NAMES.join("\n"); $("players").oninput();
+  $("cancel").onclick = e => { e.preventDefault(); location.href = "run.html"; };
+  document.body.classList.add("trying");
+  const coach = $("coach"); coach.style.display = "";
+  const phone = document.createElement("div"); phone.id = "phone"; document.body.appendChild(phone);
+  const cap = document.createElement("div"); cap.className = "cap cond muted"; cap.textContent = "A player's phone"; document.body.appendChild(cap);
+  let side = "org", looked = false, drawn = "", firstCourts = null, helping = false;
+  const wide = () => matchMedia("(min-width:1000px)").matches;
+  const fit = () => { phone.style.top = coach.getBoundingClientRect().height + "px"; };
+  const go = to => { side = to; document.body.classList.toggle("asplayer", to === "phone"); if (to === "org") { render(); window.scrollTo(0, 0); } step(); fit(); };
+  const checked = () => practice.rows.filter(r => r.kind === "checkin" && !r.bot).map(r => String(r.player).toUpperCase());
+  const sentIn = () => practice.rows.some(r => r.kind === "score");
+  const courtsNow = () => ev.rounds.map(r => r.matches.map(m => m.court).join()).join("|");
+
+  // Everyone else shows up on their own, a few at a time.
+  const crowd = async () => {
+    for (const p of ev.players.slice(1).sort(() => Math.random() - .5).slice(0, 5)) {
+      await new Promise(r => setTimeout(r, 1600));
+      if (!checked().includes(p.id)) { practice.add({ event: EV.toLowerCase(), kind: "checkin", player: p.id.toLowerCase(), payload: { name: p.name } }); practice.rows[practice.rows.length - 1].bot = true; }
+    }
+  };
+  const fill = async () => {
+    if (helping) return; helping = true; step();
+    await change(s => s.rounds.forEach(r => { r.sent = true; r.sentAt = r.sentAt || new Date().toISOString(); r.matches.forEach(m => { if (m.bye || isDone(m)) return; const lose = Math.floor(Math.random() * 9), a = Math.random() < .5; m.sa = a ? 11 : lose; m.sb = a ? lose : 11; m.by = "a player"; }); }), "All the scores are in");
+    helping = false; step();
+  };
+  // Whose turn it is, what to say, and a button when there's one that helps.
+  const plan = () => {
+    if (!ev) return { n: 1, on: "org", say: "This is where you set up an event. It's filled in for you. Change anything you like, then tap Create event at the bottom." };
+    if (!checked().length) return { n: 2, on: "phone", say: "Now you're a player. You scanned the organizer's code and this page opened. Pick a name, then tap Check in.", wait: "Players scan this code to check in. See how that looks to them." };
+    if (!ev.rounds[0].sent) return { n: 3, on: "org", say: "People are checking in. Open Courts at the bottom, then tap Send Round 1 pairings.", wait: "Players wait here until you send the round. Go back and send it." };
+    if (!sentIn()) return { n: 4, on: "phone", say: "Here's your court and who you're with. Tap Keep score, add points with +1, then save and send the score.", wait: "The round is on everyone's phone. See what they got." };
+    if (!looked) return { n: 5, on: "org", tab: "courts", say: "There's the score, straight from the player's phone. Wrong court? Tap a court number and type a new one.", wait: "Your score went to the organizer. See it come in.", acts: [["Next", () => { looked = true; }]] };
+    if (!ev.rounds.every(r => playable(r).every(isDone))) return { n: 6, on: "org", say: "You can type scores in too, then send each round. Look around as long as you like, or skip to the end.", wait: "Go back to the organizer to finish the event.", acts: [["Fill in the rest", fill]] };
+    if (!ev.finished) return { n: 7, on: "org", tab: "courts", say: "Every game has a score. Scroll down and tap Mark finished and send the recap.", wait: "Go back to the organizer to finish the event." };
+    return { n: 8, on: "phone", say: "Every player gets this recap with their games, the standings and a PDF. That's the whole event!", wait: "That's it! The recap went to every player. See what they got.", acts: [["Start a real event", () => { location.href = "run.html?new=1"; }]] };
+  };
+  const step = () => {
+    if (ev && !document.body.classList.contains("hasevent")) {
+      document.body.classList.add("hasevent"); firstCourts = courtsNow(); crowd();
+      phone.innerHTML = `<iframe title="A player's phone" src="play.html?try=1&e=${EV}"></iframe>`;
+    }
+    if (ev && sentIn() && !looked && courtsNow() !== firstCourts) looked = true;
+    const p = plan(), mine = wide() || p.on === side, say = mine ? p.say : p.wait || p.say;
+    const acts = [...(mine || p.n === 8 ? p.acts || [] : [])]; if (!mine) acts.unshift([p.on === "phone" ? "See a player's phone" : "Back to the organizer", () => go(p.on)]);
+    phone.classList.toggle("nudge", p.on === "phone" && p.n < 8);
+    const key = JSON.stringify([p.n, side, mine, wide(), helping, !!ev]); if (key === drawn) return; drawn = key;
+    coach.innerHTML = `<div class="row"><b class="cond" style="color:var(--lime)">Practice event · ${p.n} of 8</b><a href="run.html" class="small">Exit</a></div>
+      ${ev ? `<div class="seg" style="margin-top:8px"><button data-s="org" class="${side === "org" ? "on" : p.on === "org" ? "nudge" : ""}">Organizer</button><button data-s="phone" class="${side === "phone" ? "on" : p.on === "phone" ? "nudge" : ""}">Player's phone</button></div>` : ""}
+      <p class="say">${esc(say)}</p><div class="acts">${acts.map((a, i) => `<button class="btn sm ${a[0] === "Start a real event" && !mine ? "ghost" : ""}" data-i="${i}" ${helping ? "disabled" : ""}>${esc(a[0])}</button>`).join("")}</div>`;
+    coach.querySelectorAll("[data-s]").forEach(b => b.onclick = () => go(b.dataset.s));
+    coach.querySelectorAll("[data-i]").forEach(b => b.onclick = async () => { await acts[+b.dataset.i][1](); step(); });
+    fit();
+  };
+  step(); setInterval(step, 300); addEventListener("resize", () => { drawn = ""; step(); });
+}
 })();
 </script>
 </body>

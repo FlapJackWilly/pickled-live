@@ -6,7 +6,8 @@
 "use strict";
 const KEY = "pb1.show", LIME = "#d4f53d", BLUE = "#2e6bff", ORANGE = "#ff5a1f", INK = "#0b0b0e";
 const mm = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
-const mem = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const saved = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const mem = window.PB1Try ? { get: k => (k === KEY ? saved : PB1Try.store).get(k), set: (k, v) => (k === KEY ? saved : PB1Try.store).set(k, v) } : saved;      // practice events leave nothing behind
 const chosen = () => mem.get(KEY);                             // true, false, or null when nobody's picked
 const on = () => { const c = chosen(); return c == null ? !mm.matches : c; };
 const safe = fn => (...a) => { try { return fn(...a); } catch (e) { console.warn("show:", e); } };
