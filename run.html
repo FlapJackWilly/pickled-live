@@ -121,6 +121,7 @@ const SB_KEY = "sb_publishable_CqwOb4vFyk22eywrsTlcaw_pn98UJFZ";
 const BASE = location.href.replace(/[^/]*([?#].*)?$/, "");
 // Short links: the first 8 characters of the event id are enough to find it.
 const PLAY = id => `${BASE}?${id.slice(0, 8).toLowerCase()}`;
+const WATCH = id => `${BASE}watch.html?e=${id.slice(0, 8).toLowerCase()}`;
 const RUN = (id, pin) => `${BASE}run.html?e=${id.slice(0, 8).toLowerCase()}${pin ? "&pin=" + encodeURIComponent(pin) : ""}`;
 
 const $ = s => document.getElementById(s);
@@ -729,6 +730,7 @@ function courtsTab() {
     ${games}
     <p class="small muted" style="margin:4px 2px 10px">Wrong court? Tap its number and type the right one.</p>
     ${byes.length ? `<p class="small muted">Sitting out: ${esc(byes.map(nm).join(", "))}</p>` : ""}
+    <button class="btn ghost" id="sharewatch">Share a link to watch live</button>
     <div class="row" style="margin-top:12px"><button class="btn ghost sm" id="shift">Change court numbers</button>
       ${isWeb() && !ev.finished && !fmt().ladder && ev.format !== "league" ? `<button class="btn ghost sm" id="more">Add a round</button>` : ""}</div>
     ${allDone && isWeb() && !ev.finished ? `<div class="card">
@@ -776,6 +778,11 @@ function moreTab() {
       <p class="muted small">Send this link to a helper and tell them the PIN. They can run courts, the clock and scores from any phone or laptop.</p>
       <p class="small" style="word-break:break-all">${practice ? "Your helper link shows here." : esc(help)}</p>
       <div class="grid2"><button class="btn ghost sm" id="copyhelp">Copy link</button><button class="btn ghost sm" id="sharehelp">Share</button></div></div>
+    <div class="card plain"><div class="cond">Watch live</div>
+      <p class="muted small">Anyone with this link can follow every court, the scores and the standings. They can't change anything. It shows first names only.</p>
+      <p class="small" style="word-break:break-all">${practice ? "Your live link shows here." : esc(WATCH(EV))}</p>
+      <div class="grid2"><button class="btn ghost sm" id="copywatch">Copy link</button><button class="btn ghost sm" id="sharewatch">Share</button></div>
+      ${practice ? "" : `<a class="btn ghost" href="${esc(WATCH(EV))}" target="_blank">See it</a>`}</div>
     <div class="card plain"><div class="cond">Photos for the recap</div>
       <p class="muted small">Add event photos. They go out with everyone's recap and PDF.</p>
       <input type="file" id="pics" accept="image/*" multiple>
@@ -847,6 +854,8 @@ function wire() {
   };
   if ($("copy")) $("copy").onclick = () => copy(PLAY(EV));
   if ($("share")) $("share").onclick = () => share(PLAY(EV), `Check in: ${ev.name}`);
+  if ($("copywatch")) $("copywatch").onclick = () => copy(WATCH(EV));
+  if ($("sharewatch")) $("sharewatch").onclick = () => share(WATCH(EV), `Watch ${ev.name} live`);
   if ($("copyhelp")) $("copyhelp").onclick = () => copy(RUN(EV, null));
   if ($("sharehelp")) $("sharehelp").onclick = () => share(RUN(EV, null), `Help run ${ev.name}`);
   if ($("pics")) $("pics").onchange = async e => {

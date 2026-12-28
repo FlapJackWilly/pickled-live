@@ -343,8 +343,13 @@ function home() {
       <button class="btn" id="openrecap">See your recap</button></div>` : "";
   $("app").innerHTML = wrap + body + `
     <div class="card" id="standings" style="display:none"></div>
+    ${practice ? "" : `<button class="btn ghost" id="sharelive">Let friends watch live</button>`}
     <p class="small muted" style="text-align:center">Not ${esc(me.name)}? <a href="#" id="switch">Change</a></p>`;
   $("switch").onclick = e => { e.preventDefault(); store.set(ME_KEY, null); me = null; pickName(null); };
+  if ($("sharelive")) $("sharelive").onclick = async () => {
+    const u = location.href.replace(/[^/]*([?#].*)?$/, "") + `watch.html?e=${EVENT.slice(0, 8).toLowerCase()}&p=${me.id.slice(0, 8).toLowerCase()}`;
+    try { if (navigator.share) return await navigator.share({ url: u, title: "Watch me play live" }); await navigator.clipboard.writeText(u); $("sharelive").textContent = "Link copied"; } catch (e) { if (e?.name !== "AbortError") prompt("Copy this link:", u); }
+  };
   if ($("score")) $("score").onclick = () => scoreboard();
   if ($("openrecap")) $("openrecap").onclick = () => recap();
   if (ends) tick(ends);
@@ -388,6 +393,14 @@ function scoreboard() {
     show.board({ fire: run.side ? `.side.${run.side === "mine" ? "me" : "them"}` : null, heat: over() ? 0 : run.n || 0, point: near && !up ? `#in-${lead}` : null, word: "Match point" });
     $("save").classList.toggle("show-ready", over());
   };
+  // Each point goes to people watching the event live, at most every few seconds. Nothing waits for it.
+  let told = null, tellTimer = null, toldAt = 0;
+  const tell = () => {
+    if (tellTimer) return;
+    tellTimer = setTimeout(() => { tellTimer = null; const v = `${s.mine}-${s.theirs}`; if (v === told || !me) return; told = v; toldAt = Date.now();
+      sb({ event: EVENT.toLowerCase(), kind: "live", player: me.id.toLowerCase(), match: c.id.toLowerCase(), payload: { mine: s.mine, theirs: s.theirs } }).catch(() => {}); }, Math.max(250, 3000 - (Date.now() - toldAt)));
+  };
+  tell();
   const draw = () => {
     const up = ends && ends <= Date.now();
     $("app").innerHTML = `
@@ -406,7 +419,7 @@ function scoreboard() {
         <p class="small muted" id="savenote">The score goes straight to the event when you save.</p>
       </div>`;
     if (ends) tick(ends);
-    mood();
+    mood(); tell();
     $("back").onclick = e => { e.preventDefault(); keepAwake(false); show?.board(null); home(); };
     document.querySelectorAll(".plus").forEach(b => b.onclick = () => {
       s[b.dataset.t]++; s.run = { side: b.dataset.t, n: (s.run?.side === b.dataset.t ? s.run.n : 0) + 1 };
@@ -434,7 +447,7 @@ function scoreboard() {
         s[inp.dataset.t] = Math.min(99, parseInt(digits, 10)); s.run = null;
         store.set(key, s); fixSave();
       };
-      inp.onblur = () => { inp.value = s[inp.dataset.t]; mood(); };
+      inp.onblur = () => { inp.value = s[inp.dataset.t]; mood(); tell(); };
       inp.onkeydown = e => {
         if (e.key !== "Enter") return;
         e.preventDefault();
