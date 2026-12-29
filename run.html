@@ -126,6 +126,7 @@
 <script src="names.js?v=1"></script>
 <script src="signup.js?v=1"></script>
 <script src="dupr.js?v=1"></script>
+<script src="restart.js?v=1"></script>
 <script>
 (() => {
 // ── Setup ─────────────────────────────────────────────────────────────────────
@@ -613,7 +614,7 @@ function createScreen(pre) {
   const fill = v => { $("players").value = v; const n = v.split("\n").filter(Boolean).length, c = Math.max(1, Math.min(20, Math.floor(n / (FORMATS[format].teams ? 2 : 4)))); $("courts").value = c; $("courts").oninput(); $("players").dispatchEvent(new Event("input", { bubbles: true })); };
   if (pre) {
     setFormat([...$("fmt").children].find(x => x.dataset.f === format)); $("name").value = pre.name; $("date").value = pre.date; $("loc").value = pre.loc || ""; if (pre.host) $("host").value = pre.host;
-    $("pin").value = pre.pin; $("pin").readOnly = true; $("pin").nextElementSibling.textContent = "Same PIN as your sign-up page."; fill(pre.players);
+    if (pre.pin) { $("pin").value = pre.pin; $("pin").readOnly = true; $("pin").nextElementSibling.textContent = "Same PIN as your sign-up page."; } fill(pre.players);
   } else if (store.get("pb1.paste")) { const v = store.get("pb1.paste"); if (/ & /.test(v)) setFormat([...$("fmt").children].find(x => x.dataset.f === "fixed")); fill(v); }
   $("cancel").onclick = e => { e.preventDefault(); if (!pre) store.set("pb1.paste", null); pre ? pre.back() : startScreen(); };
   $("go").onclick = async () => {
@@ -717,11 +718,13 @@ function typing() {
   // Compared with what the box was drawn with, not the latest score: one that just came in has to be able to show.
   return [...document.querySelectorAll("input[id^='a-'], input[id^='b-']")].some(inp => inp.value.trim() !== inp.defaultValue);
 }
+// Restarted? Then only what came in after that counts.
+const current = row => !ev?.restarted || row.created_at > ev.restarted;
 let seenScores = store.get("pb1.run.seen") || {};
 async function refresh() {
   await loadState();
-  checkins = (await sbGet(`event=eq.${EV.toLowerCase()}&kind=eq.checkin&select=player,payload,created_at&order=created_at.asc`));
-  scoreRows = (await sbGet(`event=eq.${EV.toLowerCase()}&kind=eq.score&select=player,match,payload,created_at&order=created_at.asc`));
+  checkins = (await sbGet(`event=eq.${EV.toLowerCase()}&kind=eq.checkin&select=player,payload,created_at&order=created_at.asc`)).filter(current);
+  scoreRows = (await sbGet(`event=eq.${EV.toLowerCase()}&kind=eq.score&select=player,match,payload,created_at&order=created_at.asc`)).filter(current);
   // Web events: players' scores go straight into games that don't have one yet.
   if (isWeb() && !ev.finished) {
     const pending = [];
@@ -873,6 +876,7 @@ function moreTab() {
       <button class="btn" id="finish">${ev.finished ? "Send the recap again" : "Mark finished and send the recap"}</button>
       ${ev.finished ? `<button class="btn ghost" id="reopen">Reopen the event</button>` : ""}
       <p class="small muted" id="finnote"></p></div>
+    ${window.PB1Restart && !practice ? `<div class="card plain"><div class="cond">Start over</div><p class="muted small">Used this event to test or show someone around? Clear the scores and check-ins, and keep everything you set up.</p><button class="btn ghost sm" id="restart">Restart this event</button></div>` : ""}
     <p class="small muted" style="text-align:center"><a href="run.html" id="leave">All events</a>${show ? ` · <a href="#" id="showset">Turn ${show.on() ? "off" : "on"} animations</a>` : ""}</p>`;
 }
 
@@ -954,6 +958,7 @@ function wire() {
     $("picnote").textContent = `${photos.length} photo${photos.length === 1 ? "" : "s"} ready`;
   };
   if ($("finish") || $("finish2")) [$("finish"), $("finish2")].filter(Boolean).forEach(b => b.onclick = () => finish(b));
+  if ($("restart")) $("restart").onclick = restart;
   if ($("dupr")) $("dupr").onclick = () => dupr.open(ev);
   if ($("reopen")) $("reopen").onclick = () => change(s => { s.finished = false; }, "Event reopened");
   if ($("showset")) $("showset").onclick = e => { e.preventDefault(); show.set(!show.on()); render(); };
@@ -1027,6 +1032,22 @@ function courtSheet() {
   };
 }
 
+// Start over. The mark is the database's own time, so nobody's phone clock matters.
+const drawing = { uid, ladder: s => !!FORMATS[s.format]?.ladder, ladderFirst, week: leagueWeek, build: buildRounds };
+function restart() {
+  PB1Restart.ask({ ev, esc, checked: new Set(checkins.map(c => String(c.player).toUpperCase())).size,
+    onCopy: () => { const s = ev; EV = null; PIN = null; ev = null; history.replaceState(null, "", "run.html"); createScreen({ again: true, name: s.name, date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16), loc: s.location, host: s.host, format: s.format, pin: "", players: (FORMATS[s.format]?.teams ? s.teams.map(t => t.map(i => s.players.find(p => p.id === i)?.name || "?").join(" & ")) : s.players.map(p => p.name)).join("\n"), back: startScreen }); window.scrollTo(0, 0); },
+    onYes: async () => {
+      const mark = (await sbGet(`event=eq.${EV.toLowerCase()}&select=created_at&order=created_at.desc&limit=1`))[0]?.created_at; if (!mark) { toast("Couldn't restart. Check your connection."); return false; }
+      const old = await loadState(); if (!old) { toast("Couldn't restart. Check your connection."); return false; }
+      const was = JSON.parse(JSON.stringify(ev)); PB1Restart.apply(ev, mark, drawing);
+      if (!(await save())) { ev = was; render(); return false; }
+      checkins = []; scoreRows = []; photos = []; viewRound = null; crowned = null; tab = "players"; render(); window.scrollTo(0, 0);
+      // Changed your mind? Put back the way it was, as long as nothing new has happened.
+      const rev = ev.rev; offer("Restarted. Everyone checks in again.", "Undo", async () => { await loadState(); if (ev.rev !== rev) return toast("Too late to undo: the event has moved on"); const { rev: _, ...back } = was; Object.keys(ev).forEach(k => { if (k !== "rev") delete ev[k]; }); Object.assign(ev, back); await save("Put back the way it was"); await refresh(); render(); });
+      return true;
+    } });
+}
 async function shrink(file, longest = 1280) {
   try {
     const url = URL.createObjectURL(file);

@@ -206,7 +206,7 @@ async function loadWebState() {
   const up = x => String(x).toUpperCase();
   st.players.forEach(p => p.id = up(p.id));
   st.rounds.forEach(r => r.matches.forEach(m => { m.id = up(m.id); m.a = m.a.map(up); m.b = m.b.map(up); }));
-  if (window.Next?.on(st)) { Next.fill(st, await sbGet(`event=eq.${EVENT.toLowerCase()}&kind=eq.score&select=player,match,payload,created_at&order=created_at.asc`)); Next.grow(st); Next.send(st); }
+  if (window.Next?.on(st)) { Next.fill(st, (await sbGet(`event=eq.${EVENT.toLowerCase()}&kind=eq.score&select=player,match,payload,created_at&order=created_at.asc`)).filter(r => !st.restarted || r.created_at > st.restarted)); Next.grow(st); Next.send(st); }
   return webState = st;
 }
 function webCalls(pid) {
@@ -252,12 +252,25 @@ async function loadCalls(pid) {
   if (web.length) return web;
   return [...await feed(`upnext:${pid}`), ...await feed(`clock:${pid}`)];           // backup: iCloud
 }
+// The organizer started the event over: this is when. Anything from before it doesn't count, and everyone checks in again.
+let mark = "";
+async function loadMark() {
+  if (!await loadWebState()) { const rows = await sbGet(`event=eq.${EVENT.toLowerCase()}&kind=eq.roster&select=payload&order=created_at.desc&limit=1`); if (!rows[0]) return false; mark = rows[0].payload?.restarted || ""; }
+  else mark = webState.restarted || "";
+  return true;
+}
+async function startedOver() {
+  if (webState) mark = webState.restarted || ""; if (!me || (me.since || "") === mark) return false;
+  me = null; store.set(ME_KEY, null); report = null; reportPhotos = []; call = null; lastCallId = null; lastClock = null; keepAwake(false);
+  roster = await loadRoster() || roster; roster.players.forEach(p => p.id = String(p.id).toUpperCase()); again = true; pickName(null); buzz(); return true;
+}
+let again = false;
 // The organizer's recap, posted when they mark the event finished (with its photos).
 let report = null, reportPhotos = [], reportChecked = 0;
 async function loadReport() {
   reportChecked = Date.now();
-  const rows = await sbGet(`event=eq.${EVENT.toLowerCase()}&kind=eq.recap&select=payload&order=created_at.desc&limit=1`);
-  const rep = rows[0]?.payload;
+  const rows = await sbGet(`event=eq.${EVENT.toLowerCase()}&kind=eq.recap&select=payload,created_at&order=created_at.desc&limit=1`);
+  const rep = rows[0] && !(mark && rows[0].created_at <= mark) ? rows[0].payload : null;
   if (!rep) return null;
   if (!report || report.batch !== rep.batch) {
     const ph = rep.photos ? await sbGet(`event=eq.${EVENT.toLowerCase()}&kind=eq.photo&payload->>batch=eq.${encodeURIComponent(rep.batch)}&select=payload&order=created_at.asc`) : [];
@@ -303,6 +316,7 @@ function pickName(selected) {
       <h1 class="disp">${esc(r.eventName)}</h1>
       ${ios && !practice ? `<a class="btn ghost" href="pickled://${webState ? "webevent" : "checkin"}/${esc(EVENT)}">Have PB1? Open the app</a>` : ""}
     </div>
+    ${again ? `<div class="card"><b>The organizer restarted this event.</b><br><span class="muted">Check in again and you're set.</span></div>` : ""}
     <div class="cond small muted" style="margin:16px 2px 4px">Which one are you?</div>
     <div class="list" id="names">${r.players.map(p => `<button data-id="${esc(p.id)}" class="${p.id === selected ? "on" : ""}"><span>${esc(p.name)}</span><span>${p.id === selected ? "✓" : ""}</span></button>`).join("")}</div>
     <button class="btn" id="go" ${selected ? "" : "disabled"}>Check in</button>
@@ -314,7 +328,7 @@ function pickName(selected) {
     const entry = { eventID: EVENT, playerID: p.id, eventName: r.eventName, name: p.name, at: new Date().toISOString(), web: true };
     const ok = await sb({ event: EVENT.toLowerCase(), kind: "checkin", player: p.id.toLowerCase(), payload: entry });
     if (!ok && SB_URL) { $("go").disabled = false; $("go").textContent = "Check in"; $("note").textContent = "Couldn't check in. Check your connection and try again."; return; }
-    me = { id: p.id, name: p.name };
+    me = { id: p.id, name: p.name, since: mark }; again = false;
     store.set(ME_KEY, me);
     show?.checkedIn(p.name.split(" ")[0]);
     try { if (!practice && "Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch {}
@@ -525,6 +539,8 @@ async function poll() {
     const calls = (await loadCalls(me.id))
       .filter(c => appDate(c.at) > Date.now() - 3 * 3600 * 1000)
       .sort((a, b) => appDate(a.at) - appDate(b.at));
+    if (!webState && Date.now() - reportChecked > 30000) await loadMark();
+    if (await startedOver()) break;
     const newest = calls[calls.length - 1];
     if (newest) {
       const changed = newest.id !== lastCallId || String(newest.endsAt) !== String(lastClock) || newest.court !== call?.court || newest.final !== call?.final || String([newest.partners, newest.opponents]) !== String([call?.partners, call?.opponents]) || playoffKey() !== lastCup;
@@ -800,6 +816,7 @@ function buildPDF(r, p) {
 // ── Start ─────────────────────────────────────────────────────────────────────
 (async () => {
   if (!EVENT) { $("app").innerHTML = `<div class="card"><p>This check-in link is incomplete. Scan the organizer's code again.</p></div>`; return; }
+  if (!practice) { const known = await loadMark(); if (known && me && (me.since || "") !== mark) { me = null; store.set(ME_KEY, null); again = true; } }
   // A recap link (from the app's "Your recap is ready"), or the event is already over: show the recap.
   if (await loadReport() && (PARAMS.get("recap") || PARAMS.get("p") || me)) { recap(); return; }
   // iPhones with PB1: open the app (the page stays if it isn't installed).
