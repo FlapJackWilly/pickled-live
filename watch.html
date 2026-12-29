@@ -64,8 +64,8 @@
 </head>
 <body>
 <main id="app"><p class="msg">Finding the event…</p></main>
-<script src="bracket.js?v=1"></script>
-<script src="next.js?v=6"></script>
+<script src="bracket.js?v=2"></script>
+<script src="next.js?v=7"></script>
 <script src="show.js?v=3"></script>
 <script>
 // Follow an event live: every court, every score, the standings. Anyone with the link can watch; nobody can change anything.
@@ -100,7 +100,7 @@ function standings() {
   if (brk()) (ev.teams || []).forEach(t => touch(t.map(up)));
   return Object.values(rows).map(t => ({ ...t, d: t.pf - t.pa, name: team(t.ids) })).sort((x, y) => y.w - x.w || y.d - x.d || y.pf - x.pf);
 }
-const brk = () => !!window.Bracket && Bracket.is(ev), picture = from => Bracket.tree(ev, { name: team, esc, me: follow, live: points, from });
+const brk = () => !!window.Bracket && Bracket.is(ev), art = { name: team, esc, live: points }, picture = () => Bracket.tree(ev, { ...art, me: follow });
 const nowRound = () => { const s = ev.rounds.map((r, i) => i).filter(i => started(ev.rounds[i])); return s.find(i => playable(ev.rounds[i]).some(m => !isDone(m))) ?? (s.length ? s[s.length - 1] : -1); };
 // Points as they're scored, from whoever is keeping score on that court.
 function points(m) { if (isDone(m)) return null; const l = live[m.id]; if (!l) return null; const onA = m.a.includes(l.player); return onA || m.b.includes(l.player) ? { a: onA ? l.mine : l.theirs, b: onA ? l.theirs : l.mine, at: l.at } : null; }
@@ -139,7 +139,7 @@ function render() {
   $("app").innerHTML = `<div class="top"><div class="disp logo">PB<b>1</b></div><div class="cond live ${fin || !begun ? "off" : ""}" id="badge"><i></i>${fin ? "Final" : begun ? "Live" : "Starting soon"}</div><button class="btn" id="share">Share</button></div>
     <h1 class="disp">${esc(ev.name)}</h1><div class="muted">${esc([ev.location, ev.host && `Run by ${ev.host}`].filter(Boolean).join(" · "))} <span id="stale"></span></div>
     ${you ? `<div class="you">${you}</div>` : ""}
-    ${champs ? `<div class="champ"><span class="cond">Champions</span><b class="disp">${esc(team(champs))}</b>${rk.series.best > 1 ? `<span>Won the final ${Math.max(rk.series.wa, rk.series.wb)}–${Math.min(rk.series.wa, rk.series.wb)}</span>` : ""}</div>` : ""}
+    ${champs ? `<div class="champ"><span class="cond">Champions</span><b class="disp">${esc(team(champs))}</b>${rk.series.reset ? `<span>Won the deciding game ${esc(String(rk.series.reset).split("–").sort((a, b) => b - a).join("–"))}</span>` : rk.series.best > 1 ? `<span>Won the final ${Math.max(rk.series.wa, rk.series.wb)}–${Math.min(rk.series.wa, rk.series.wb)}</span>` : ""}</div>` : ""}
     <div class="grid"><section>
       ${begun ? `<div class="bar"><h2 class="disp">${esc(r.title)}${ev.rounds.length > 1 && !/week/i.test(r.title) && !r.playoff && !brk() ? ` <span class="muted" style="font-size:18px">of ${ev.rounds.filter(x => !x.playoff).length}</span>` : ""}</h2><div class="disp clock" id="clock"></div></div>
         ${ev.rounds.length > 1 ? `<div class="chips" id="rounds">${ev.rounds.map((x, j) => started(x) || j <= cur ? `<button data-i="${j}" class="${j === i ? "on" : ""}">${esc((brk() ? Bracket.short(x.title) : x.title).replace(" · Game ", " G").replace(/Round /, "R").replace(/Week /, "W").replace(" · ", " "))}</button>` : "").join("")}</div>` : ""}
@@ -177,10 +177,10 @@ function tvPaint(x) {
   const per = innerWidth < innerHeight ? 8 : 12, cp = Math.max(1, Math.ceil(all.length / per)), on = all.slice(page % cp * per, (page % cp + 1) * per), rows = innerWidth < innerHeight ? 7 : 10, tp = Math.max(1, Math.ceil(table.length / rows)), t0 = page % tp * rows;
   const left = begun && !fin, wide = on.length <= 1 ? 1 : on.length <= 6 ? 2 : 3;
   // A bracket takes turns with the courts, and stays up between rounds and at the end.
-  const art = brk() && begun && !champs && (page % 2 === 1), lv = brk() ? Bracket.levels(ev) : 0, from = Math.max(1, Math.min(lv - 1, Math.max(lv - 3, 1), Bracket?.lastLevel?.(ev) || 1)), tall = 2 ** (lv - from);
+  const pics = brk() && begun && !champs && page % 2 === 1 ? Bracket.tv(ev, art) : [], art1 = pics[(page - 1) / 2 % (pics.length || 1)];
   $("app").innerHTML = `<div class="tvtop"><div class="disp logo">PB<b>1</b></div><h1 class="disp">${esc(ev.name)}</h1><div class="cond live ${left ? "" : "off"}"><i></i>${fin ? "Final" : begun ? "Live" : "Starting soon"}</div></div>
     <div class="tvgrid"><section>${champs || fin && played ? `<div class="tvwin"><span class="disp">${champs ? "Champions" : "Winner"}</span><b class="disp">${esc(champs ? team(champs) : table[0].name)}</b></div>` : ""}
-      ${art && left ? `<div class="bar"><h2 class="disp">Bracket</h2><div class="disp clock" id="clock"></div></div><div style="flex:1;min-height:0;display:flex;--bf:${Math.min(2.7, 22 / tall).toFixed(2)}vmin">${picture(from)}</div>` : left ? `<div class="bar"><h2 class="disp">${esc(r.title)}</h2><div class="disp clock" id="clock"></div></div><div class="courts" style="--n:${wide};--r:${Math.ceil(on.length / wide)}">${on.map(card).join("")}</div>${byes.length ? `<p class="tvbye">${brk() ? "Byes" : "Sitting out"}: ${esc(byes.map(nm).join(", "))}</p>` : ""}`
+      ${art1 && left ? `<div class="bar"><h2 class="disp">${art1.t}</h2><div class="disp clock" id="clock"></div></div><div style="flex:1;min-height:0;display:flex;--bf:${Math.min(2.7, 22 / art1.rows).toFixed(2)}vmin">${art1.html}</div>` : left ? `<div class="bar"><h2 class="disp">${esc(r.title)}</h2><div class="disp clock" id="clock"></div></div><div class="courts" style="--n:${wide};--r:${Math.ceil(on.length / wide)}">${on.map(card).join("")}</div>${byes.length ? `<p class="tvbye">${brk() ? "Byes" : "Sitting out"}: ${esc(byes.map(nm).join(", "))}</p>` : ""}`
         : !fin ? `<div class="tvsoon"><b class="disp">Games start soon</b><span>${ev.players.length} players. Courts show up here when Round 1 goes out.</span></div>` : ""}</section>
       <aside>${played ? `<h2 class="disp">${fin ? "Final standings" : brk() ? "Where teams stand" : "Standings"}</h2><table id="table">${table.slice(t0, t0 + rows).map((t, j) => `<tr data-k="${esc(t.ids.join("+"))}"><td class="n disp">${rk ? rk.places[t0 + j] : t0 + j + 1}</td><td>${esc(t.name)}</td><td class="r">${t.w}–${t.l}</td></tr>`).join("")}</table>` : ""}
       <div class="tvqr">${qr}<div><b>Follow along</b><span>Scan to see scores on your phone</span><span id="stale"></span></div></div></aside></div>`;

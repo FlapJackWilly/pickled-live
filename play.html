@@ -95,8 +95,8 @@
   <p class="small muted" style="text-align:center;margin-top:28px">PB1 on the web · <a href="#" id="getapp">Get the iPhone app</a> · <a href="run.html">Run an event</a><br><a href="#" id="showset"></a></p>
 </main>
 <script src="try.js?v=2"></script>
-<script src="bracket.js?v=1"></script>
-<script src="next.js?v=6"></script>
+<script src="bracket.js?v=2"></script>
+<script src="next.js?v=7"></script>
 <script src="show.js?v=3"></script>
 <script>
 (() => {
@@ -222,7 +222,7 @@ function webCalls(pid) {
   const onA = m.a.includes(pid), us = onA ? m.a : m.b, them = onA ? m.b : m.a;
   const ends = st.timed && r.startedAt ? new Date(new Date(r.startedAt).getTime() + (st.timed + (r.extra || 0)) * 60000).toISOString() : null;
   const final = m.walkover ? "Walkover" : m.sa != null && m.sb != null ? (onA ? `${m.sa}–${m.sb}` : `${m.sb}–${m.sa}`) : null;
-  return [{ id: m.id, eventID: st.id, eventName: st.name, round: m.bronze ? "3rd place" : r.title, court: m.court,
+  return [{ id: m.id, eventID: st.id, eventName: st.name, round: m.bronze ? "3rd place" : m.n && !r.playoff ? m.game : r.title, court: m.court,
             partners: us.filter(x => x !== pid).map(name), opponents: them.map(name), at, endsAt: ends, final, second: !!m.extra, playoff: !!r.playoff && !m.extra, target: r.playoff?.target, winBy: r.playoff?.winBy }];
 }
 function webStandings(st) {
@@ -307,6 +307,15 @@ async function keepAwake(on) {
 const ME_KEY = `pickled.checkin.${EVENT}`;
 let roster = null, me = store.get(ME_KEY), call = null, lastCallId = null, lastClock = null, timer = null;
 
+// ── The PB1 app ──
+// A web page can't see which apps a phone has. It can only try the link, and notice if the page went to the background.
+const appLink = () => `pickled://${webState ? "webevent" : "checkin"}/${EVENT}${me ? `?p=${me.id.toLowerCase()}` : ""}`;
+function tapped() {
+  const gone = () => { if (document.hidden) { store.set("pb1.hasapp", true); done(); } }, done = () => { clearTimeout(t); document.removeEventListener("visibilitychange", gone); };
+  const t = setTimeout(() => { done(); if (!document.hidden) { store.set("pb1.hasapp", null); const n = $("noapp"); if (n) n.innerHTML = `Didn't open? You may not have the app yet. <a href="${APP_LINK}" target="_blank" rel="noopener">Get it free</a>, or stay on this page.`; } }, 6000);
+  document.addEventListener("visibilitychange", gone);
+}
+
 // ── Screens ───────────────────────────────────────────────────────────────────
 function pickName(selected) {
   $("tag").textContent = "Check in";
@@ -315,13 +324,16 @@ function pickName(selected) {
     <div class="card">
       <div class="small muted cond">${esc(new Date(appDate(r.date)).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}${r.host ? " · run by " + esc(r.host) : ""}</div>
       <h1 class="disp">${esc(r.eventName)}</h1>
-      ${ios && !practice ? `<a class="btn ghost" href="pickled://${webState ? "webevent" : "checkin"}/${esc(EVENT)}">Have PB1? Open the app</a>` : ""}
     </div>
+    ${ios && !practice ? `<div class="card" id="inapp"><div class="who" style="font-size:24px">Have the PB1 app?</div>
+      <p style="margin:6px 0 0">Check in there instead. <b>Apple Watch only works if you check in with the app:</b> your court shows on your wrist, and you can keep score from it.</p>
+      <a class="btn" id="openapp" href="${appLink()}">Check in with the app</a><p class="small muted" id="noapp" style="margin-bottom:0">Don't have it? <a href="${APP_LINK}" target="_blank" rel="noopener">Get it free</a>, or check in right here.</p></div>` : ""}
     ${again ? `<div class="card"><b>The organizer restarted this event.</b><br><span class="muted">Check in again and you're set.</span></div>` : ""}
-    <div class="cond small muted" style="margin:16px 2px 4px">Which one are you?</div>
+    <div class="cond small muted" style="margin:16px 2px 4px">${ios && !practice ? "Or check in here. " : ""}Which one are you?</div>
     <div class="list" id="names">${r.players.map(p => `<button data-id="${esc(p.id)}" class="${p.id === selected ? "on" : ""}"><span>${esc(p.name)}</span><span>${p.id === selected ? "✓" : ""}</span></button>`).join("")}</div>
     <button class="btn" id="go" ${selected ? "" : "disabled"}>Check in</button>
     <p class="small muted" id="note">Your court and partner show up here every round, and you can keep score right here.</p>`;
+  if ($("openapp")) $("openapp").onclick = tapped;
   $("names").onclick = e => { const b = e.target.closest("button"); if (b) pickName(b.dataset.id); };
   $("go").onclick = async () => {
     const p = r.players.find(x => x.id === selected);
@@ -374,9 +386,13 @@ function home() {
   $("app").innerHTML = wrap + (ser?.winner ? cup + body : body + cup) + `
     ${brk ? `<div class="card" id="bracket"><div class="cond" style="color:var(--lime);margin-bottom:8px">Bracket</div>${Bracket.tree(webState, { name: full, esc, me: me.id })}</div>` : ""}
     <div class="card" id="standings" style="display:none"></div>
+    ${ios && !practice && !report && !store.get("pb1.nowatch") ? `<div class="card" id="onwrist"><div class="row"><div class="who" style="font-size:22px">Wearing an Apple Watch?</div><button id="hidewatch" style="background:transparent;color:inherit;border:0;font:inherit;font-size:16px;text-decoration:underline;min-height:44px;padding:0 4px">Hide</button></div>
+      <p class="muted" style="margin:2px 0 0">This page can't reach it, but the PB1 app can. Check in there and your courts go to your wrist.</p>
+      <a class="btn ghost" id="openapp" href="${appLink()}">Check in with the app too</a><p class="small muted" id="noapp" style="margin-bottom:0">Don't have it? <a href="${APP_LINK}" target="_blank" rel="noopener">Get it free</a>.</p></div>` : ""}
     ${practice ? "" : `<button class="btn ghost" id="sharelive">Let friends watch live</button>`}
     <p class="small muted" style="text-align:center">Not ${esc(me.name)}? <a href="#" id="switch">Change</a></p>`;
   if (brk) Bracket.settle($("bracket"), webState);
+  if ($("openapp")) $("openapp").onclick = tapped; if ($("hidewatch")) $("hidewatch").onclick = () => { store.set("pb1.nowatch", true); $("onwrist").remove(); };
   $("switch").onclick = e => { e.preventDefault(); store.set(ME_KEY, null); me = null; pickName(null); };
   if ($("sharelive")) $("sharelive").onclick = async () => {
     const u = location.href.replace(/[^/]*([?#].*)?$/, "") + `watch.html?e=${EVENT.slice(0, 8).toLowerCase()}&p=${me.id.slice(0, 8).toLowerCase()}`;
@@ -825,9 +841,9 @@ function buildPDF(r, p) {
   if (!practice) { const known = await loadMark(); if (known && me && (me.since || "") !== mark) { me = null; store.set(ME_KEY, null); again = true; } }
   // A recap link (from the app's "Your recap is ready"), or the event is already over: show the recap.
   if (await loadReport() && (PARAMS.get("recap") || PARAMS.get("p") || me)) { recap(); return; }
-  // iPhones with PB1: open the app (the page stays if it isn't installed).
+  // Phones where the app opened from here before go straight to it. (Trying it on a phone without the app shows an error.)
   // (web-run events open the app's web-event screen; iPhone-run events its check-in)
-  if (ios && !me && !practice) { const web = await loadWebState(); setTimeout(() => { location.href = `pickled://${web ? "webevent" : "checkin"}/${EVENT}`; }, 400); }
+  if (ios && !me && !practice) { await loadWebState(); if (store.get("pb1.hasapp")) setTimeout(() => { tapped(); location.href = appLink(); }, 400); }
   // The organizer's phone puts the list up when they open the check-in code; keep looking for a minute.
   for (let i = 0; i < 12 && !roster; i++) {
     roster = await loadRoster();

@@ -39,7 +39,10 @@ window.Next = {
       const [x, y] = games(last).filter(m => !m.bronze); if (!y) return null; const other = [x.court, y.court].find(c => c !== p.court) ?? p.court;
       return make(p.best > 1 ? "Final · Game 1" : "Final", { ...p, stage:"final", game:1 }, [[p.court, win(x), win(y)], ...(p.bronze ? [[other, lose(x), lose(y), { bronze:true, game:"3rd place" }]] : [])]);
     }
-    const s = Next.series(st); if (s.winner || p.best < 2) return null;
+    const s = Next.series(st); if (s.winner) return null;
+    // Double elimination: the undefeated team lost the final, so each has one loss. One more game settles it.
+    if (p.double && s.reset) { if (p.reset) return null; const m = games(last).find(m => !m.bronze); return make("Final · Deciding game", { ...p, game:p.game + 1, reset:true }, [[m.court, m.a, m.b, { n:"F2" }]]); }
+    if (p.best < 2) return null;
     const m = games(last).find(m => !m.bronze); return make(`Final · Game ${p.game + 1}`, { ...p, game:p.game + 1, bronze:false }, [[m.court, m.a, m.b]]);
   },
   // A score was fixed and someone else won: the playoff games after it are set up again.
@@ -50,24 +53,25 @@ window.Next = {
   },
   // Where the final stands: games won by each side, and who took it.
   series(st) {
-    const l = st.rounds.filter(r => r.playoff?.stage === "final"), out = { best:l[0]?.playoff.best || 1, a:null, b:null, wa:0, wb:0, winner:null, loser:null, third:null, fourth:null, scores:[] };
-    l.forEach(r => games(r).forEach(m => { if (m.extra) return; if (m.bronze) { if (done(m)) { const w = +m.sa > +m.sb; out.third = w ? m.a : m.b; out.fourth = w ? m.b : m.a; } return; } out.a = out.a || m.a; out.b = out.b || m.b; if (!done(m)) return; out.scores.push(`${m.sa}–${m.sb}`); +m.sa > +m.sb ? out.wa++ : out.wb++; }));
+    const l = st.rounds.filter(r => r.playoff?.stage === "final"), dbl = !!l[0]?.playoff.double, out = { best:l[0]?.playoff.best || 1, a:null, b:null, wa:0, wb:0, winner:null, loser:null, third:null, fourth:null, scores:[] };
+    l.forEach(r => games(r).forEach(m => { if (m.extra) return; if (r.playoff.reset) { out.decider = m; return; } if (m.bronze) { if (done(m)) { const w = +m.sa > +m.sb; out.third = w ? m.a : m.b; out.fourth = w ? m.b : m.a; } return; } out.a = out.a || m.a; out.b = out.b || m.b; if (!done(m)) return; out.scores.push(`${m.sa}–${m.sb}`); +m.sa > +m.sb ? out.wa++ : out.wb++; }));
     const need = Math.ceil(out.best / 2); if (out.wa >= need) [out.winner, out.loser] = [out.a, out.b]; else if (out.wb >= need) [out.winner, out.loser] = [out.b, out.a];
+    if (dbl && out.winner === out.b && out.b) { const m = out.decider; out.winner = out.loser = null; out.reset = true; if (m && done(m)) { [out.winner, out.loser] = +m.sa > +m.sb ? [m.a, m.b] : [m.b, m.a]; out.reset = `${m.sa}–${m.sb}`; out.scores.push(out.reset); } }
     return out;
   },
   // Dots for games won in a best of 3 or 5, for the team `ids`.
   pips(st, r, ids) {
-    if (!r?.playoff || r.playoff.stage !== "final" || r.playoff.best < 2) return ""; const s = Next.series(st), key = l => [...(l || [])].map(up).sort().join(), n = key(ids) === key(s.a) ? s.wa : key(ids) === key(s.b) ? s.wb : -1;
+    if (!r?.playoff || r.playoff.reset || r.playoff.stage !== "final" || r.playoff.best < 2) return ""; const s = Next.series(st), key = l => [...(l || [])].map(up).sort().join(), n = key(ids) === key(s.a) ? s.wa : key(ids) === key(s.b) ? s.wb : -1;
     return n < 0 ? "" : `<span class="pips" aria-label="${n} won">${Array.from({ length:Math.ceil(s.best / 2) }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span>`;
   },
   // Words for the walkout. `name` turns ids into a name.
   walkout(st, r, m, name) {
     const s = Next.series(st), p = r.playoff, team = l => l.map(name).join(" & "), need = Math.ceil(p.best / 2), last = p.stage === "final" && !m.bronze && p.best > 1 && s.wa === need - 1 && s.wb === need - 1;
-    return { title:m.bronze ? "For third" : p.stage === "semi" ? "Semifinal" : p.best > 1 && p.game > 1 ? `Game ${p.game}` : "The final", us:team(m.a), them:team(m.b), court:m.court, small:`To ${p.target}, win by ${p.winBy}`,
-      sub:m.bronze ? "One game for the podium" : p.stage === "semi" ? "Win and you're in the final" : last ? "Winner takes it all" : p.best > 1 ? (p.game > 1 ? `Series ${Math.max(s.wa, s.wb)}–${Math.min(s.wa, s.wb)}` : `Best of ${p.best}`) : "Winner takes it all" };
+    return { title:p.reset ? "One more game" : m.bronze ? "For third" : p.stage === "semi" ? "Semifinal" : p.best > 1 && p.game > 1 ? `Game ${p.game}` : "The final", us:team(m.a), them:team(m.b), court:m.court, small:`To ${p.target}, win by ${p.winBy}`,
+      sub:p.reset ? "One loss each. Winner takes it all" : p.double && (p.best < 2 || p.game === 1) ? `${team(m.a)} haven't lost yet` : p.double && last ? "The big one" : m.bronze ? "One game for the podium" : p.stage === "semi" ? "Win and you're in the final" : last ? "Winner takes it all" : p.best > 1 ? (p.game > 1 ? `Series ${Math.max(s.wa, s.wb)}–${Math.min(s.wa, s.wb)}` : `Best of ${p.best}`) : "Winner takes it all" };
   },
   // Does the next point win the whole thing for the side holding `ids`?
-  clinch(st, r, m, ids) { if (r?.playoff?.stage !== "final" || m.bronze) return false; const s = Next.series(st), need = Math.ceil(r.playoff.best / 2), onA = m.a.map(up).includes(up(ids)); return (onA ? s.wa : s.wb) === need - 1; },
+  clinch(st, r, m, ids) { if (r?.playoff?.stage !== "final" || m.bronze) return false; if (r.playoff.reset) return true; const s = Next.series(st), need = Math.ceil(r.playoff.best / 2), onA = m.a.map(up).includes(up(ids)); return (onA || !r.playoff.double) && (onA ? s.wa : s.wb) === need - 1; },
   // Standings with the playoff teams on top, in the order they finished. `rows` have ids.
   rank(st, rows) {
     if (st.format === "bracket" && window.Bracket) return Bracket.rank(st, rows);

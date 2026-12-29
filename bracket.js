@@ -26,7 +26,7 @@ function draw(s, lv, pairs, third, again) {
   const c = conf(s), left = pairs.length * 2, nums = courts(s), t = [c.key, c.redo || 0, lv], G = (kind, i, a, b, x) => ({ id:id(...t, kind, i), court:0, a:[...a], b:[...b], sa:null, sb:null, ...x });
   const list = pairs.map(([a, b], i) => b ? G("m", i, a, b, { slot:i }) : null).filter(Boolean), byes = pairs.map(([a, b], i) => b ? null : { id:id(...t, "b", i), court:0, a:[...a], b:[], bye:true, slot:i }).filter(Boolean);
   const extra = again.map(([a, b], i) => G("x", i, a, b, { extra:true, game:"Second game" })), po = left <= 4 ? { stage:left === 4 ? "semi" : "final", best:c.best || 1, game:1, target:s.target || 11, winBy:s.winBy || 2, court:nums[0], bronze:!!c.bronze } : null;
-  const push = (what, title, l, plan) => { l.forEach((m, i) => { m.court = nums[i % nums.length]; }); s.rounds.push({ id:id(...t, "r", what), title, sent:false, startedAt:null, extra:0, bracket:{ lv, left }, ...(plan ? { playoff:plan } : {}), matches:l }); };
+  const push = (what, title, l, plan) => { l.forEach((m, i) => { m.court = nums[i % nums.length]; }); back(s, l); s.rounds.push({ id:id(...t, "r", what), title, sent:false, startedAt:null, extra:0, bracket:{ lv, left }, ...(plan ? { playoff:plan } : {}), matches:l }); };
   if (!po) { const parts = chunk([...list, ...extra], nums.length); parts.forEach((l, i) => push(i, parts.length > 1 ? `${nameOf(left)} · Part ${i + 1}` : nameOf(left), i ? l : [...l, ...byes], null)); return; }
   // Semifinals and the final: the big games go last. The others fill the free courts next to them, or play just before.
   const b3 = third ? G("t", 0, third[0], third[1], { bronze:true, game:"3rd place" }) : null, big = left === 4 ? list.map((m, i) => ({ ...m, game:`Semifinal ${i + 1}` })) : list, side = b3 && nums.length > 1 ? [b3] : [];
@@ -36,15 +36,21 @@ function draw(s, lv, pairs, third, again) {
   sets.forEach((l, i) => push(`p${i}`, left === 2 ? (po.best > 1 ? "Final · Game 1" : "Final") : sets.length > 1 ? `Semifinal ${i + 1}` : "Semifinals", i === sets.length - 1 ? [...l, ...near] : l, po));
 }
 
+// Scores put away by a fix (see redo), given back to the same game.
+const tagOf = (y, g = 0) => [y.bronze ? "t" : y.extra ? "x" : "m", y.n || "", g, ...[key(y.a), key(y.b)].sort()].join("|");
+function back(s, l) { const w = s.bracket?.was; if (w) l.forEach(y => { const o = !y.bye && w[tagOf(y)]; if (!o) return; const same = key(o.a) === key(y.a); Object.assign(y, o, { a:y.a, b:y.b, sa:same ? o.sa : o.sb, sb:same ? o.sb : o.sa }); }); }
+
 function first(s, newID) {
   const n = s.teams.length; let size = 4; while (size < n) size *= 2;
-  s.bracket = { best:1, bronze:false, again:false, ...(s.bracket || {}), key:newID(), redo:0 }; if (s.bracket.again) s.bracket.bronze = true; s.rounds = [];
+  s.bracket = { best:1, bronze:false, again:false, ...(s.bracket || {}), key:newID(), redo:0 }; delete s.bracket.was; if (s.bracket.double) s.bracket.bronze = s.bracket.again = false; if (s.bracket.again) s.bracket.bronze = true; s.rounds = [];
+  if (s.bracket.double) { grow2(s); return s.rounds; }
   const o = order(size).map(i => s.teams[i - 1] || null), pairs = []; for (let i = 0; i < size; i += 2) pairs.push(o[i] ? [o[i], o[i + 1]] : [o[i + 1], null]);
   draw(s, 1, pairs, null, []); return s.rounds;
 }
 
 function grow(s) {
   const last = s.rounds[s.rounds.length - 1]; if (!last?.bracket || !s.rounds.every(r => games(r).every(done))) return null;
+  if (conf(s).double) return grow2(s);
   const lv = last.bracket.lv, now = slots(s, lv); if (now.length < 2) return null;
   const w = now.map(won), pairs = []; for (let i = 0; i < w.length; i += 2) pairs.push([w[i], w[i + 1]]);
   const c = conf(s), end = pairs.length === 1, third = end && c.bronze ? now.map(lost) : null, at = s.rounds.length;
@@ -63,9 +69,9 @@ function second(s, still, third, end) {
 
 // A score was fixed and the other team won. The games after it are drawn again; any with the same two teams keep their score.
 function redo(s, mid, before) {
-  const r = s.rounds.find(x => x.matches.some(m => m.id === mid)), m = r?.matches.find(x => x.id === mid); if (!r?.bracket || !m || !main(m) || before == null || before === (+m.sa > +m.sb)) return;
+  const r = s.rounds.find(x => x.matches.some(m => m.id === mid)), m = r?.matches.find(x => x.id === mid); if (!r?.bracket || !m || !(main(m) || m.n) || before == null || before === (+m.sa > +m.sb)) return;
   const cut = s.rounds.reduce((k, x, i) => x.bracket?.lv === r.bracket.lv ? i : k, -1), old = s.rounds.slice(cut + 1); if (!old.length) return;
-  const was = {}, tag = (x, y) => [y.bronze ? "t" : y.extra ? "x" : "m", x.playoff?.stage === "final" && !y.bronze && !y.extra ? x.playoff.game : 0, ...[key(y.a), key(y.b)].sort()].join("|"); old.forEach(x => games(x).forEach(y => { was[tag(x, y)] = [x, y]; }));
+  const was = {}, tag = (x, y) => tagOf(y, x.playoff?.stage === "final" && !y.bronze && !y.extra ? x.playoff.game : 0), c = conf(s); old.forEach(x => games(x).forEach(y => { was[tag(x, y)] = [x, y]; if (done(y)) { const { id:i, court, a, sa, sb, by, scored, walkover } = y; (c.was = c.was || {})[tagOf(y, x.playoff?.stage === "final" && !y.bronze ? x.playoff.game : 0)] = JSON.parse(JSON.stringify({ id:i, court, a, sa, sb, by, scored, walkover })); } }));
   const fin = s.finished; s.finished = false; s.rounds = s.rounds.slice(0, cut + 1); conf(s).redo = (conf(s).redo || 0) + 1;
   for (let k = 0; k < 20; k++) {
     const at = s.rounds.length; if (!window.Next.grow(s)) break;
@@ -80,6 +86,7 @@ function redo(s, mid, before) {
 
 // Who finished where. Teams still in come first, then the ones who got furthest.
 function rank(s, rows) {
+  if (conf(s).double) return rank2(s, rows);
   const have = new Set(rows.map(r => key(r.ids))), all = [...rows, ...(s.teams || []).filter(t => !have.has(key(t))).map(t => ({ ids:[...t], w:0, l:0, pf:0, pa:0, gp:0, d:0 }))];
   const top = Math.max(0, ...s.rounds.map(r => r.bracket?.lv || 0)), se = window.Next.series(s), at = {}, out = {};
   for (let l = 1; l <= top; l++) slots(s, l).forEach(m => { [m.a, m.b].forEach(t => { if (t?.length) at[key(t)] = l; }); if (!m.bye && done(m) && level(s, l)[0].bracket.left > 2) out[key(lost(m))] = l; });
@@ -94,7 +101,8 @@ function rank(s, rows) {
 function where(s, pid, name) {
   pid = up(pid); const has = t => (t || []).map(up).includes(pid), se = window.Next.series(s), mine = s.rounds.flatMap(r => games(r).filter(m => has(m.a) || has(m.b)).map(m => ({ r, m }))), next = mine.find(x => !done(x.m)), them = m => name(has(m.a) ? m.b : m.a);
   if (se.winner && has(se.winner)) return { t:"You won the whole thing", d:"" };
-  if (next) return next.r.sent ? null : { t:"You're up soon", d:`${next.m.extra ? "Your second game" : next.r.title.replace(/ · Part \d+/, "")} against ${them(next.m)}, on court ${next.m.court}. It starts when the games on now are done.` };
+  if (next) return next.r.sent ? null : { t:"You're up soon", d:`${next.m.extra ? "Your second game" : next.m.n && !next.r.playoff ? next.m.game : next.r.title.replace(/ · Part \d+/, "")} against ${them(next.m)}, on court ${next.m.court}. It starts when the games on now are done.` };
+  if (conf(s).double) return where2(s, pid, name, mine);
   const top = Math.max(0, ...s.rounds.map(r => r.bracket?.lv || 0)), now = slots(s, top), i = now.findIndex(m => has(m.a) || has(m.b)), m = now[i], left = level(s, top)[0]?.bracket.left || 2;
   if (m && has(won(m)) && (m.bye || done(m)) && left > 2) { const o = now[i ^ 1], go = nameOf(left / 2) === "Final" ? "the final" : `the ${nameOf(left / 2).toLowerCase().replace("round of", "round of")}`; return { t:m.bye ? "You have a bye" : "You're moving on", d:`${m.bye ? `You go straight to ${go}` : `You're in ${go}`}${!o ? "." : o.bye || done(o) ? ` against ${name(won(o))}.` : ` against the winner of ${name(o.a)} and ${name(o.b)}.`}` }; }
   if (se.winner || !mine.length) return null;
@@ -105,34 +113,108 @@ function where(s, pid, name) {
   const k = rank(s, []), p = k.places[k.rows.findIndex(r => has(r.ids))]; return { t:"You're out this time", d:p > 1 && p !== 2 ? `You finished ${p}${p % 10 === 3 && p !== 13 ? "rd" : "th"} of ${s.teams.length}. Thanks for playing.` : "Thanks for playing." };
 }
 
-// ── The picture ──
-// Opts: { name(ids), esc, me, live(match) → {a,b}, from } `from` skips the early rounds, for a TV.
-function tree(s, { name, esc, me, live, from = 1 }) {
-  css(); const all = slots(s, 1); if (!all.length) return ""; const lvs = Math.log2(all.length) + 1, se = window.Next.series(s), mine = t => me && (t || []).map(up).includes(up(me)), seed = t => { const i = (s.teams || []).findIndex(x => key(x) === key(t)); return i < 0 ? "" : i + 1; };
-  const have = Array.from({ length:lvs }, (_, i) => { const l = slots(s, i + 1), o = {}; l.forEach(m => { o[m.slot] = m; }); return o; });
-  const winner = (l, i) => { const m = have[l]?.[i]; return m && (m.bye || done(m)) ? won(m) : null; };
-  const side = (t, v, w, l) => `<div class="bs ${w ? "w" : l ? "l" : ""} ${mine(t) ? "me" : ""}">${t ? `<i>${seed(t)}</i><span>${esc(name(t))}</span>` : `<i></i><span class="q">To be decided</span>`}<b>${v ?? ""}</b></div>`;
-  const cell = (l, i) => {
-    const m = have[l][i], fin = l === lvs - 1; if (!m) return `<div class="bc"><div class="bm wait">${side(l ? winner(l - 1, i * 2) : null)}${side(l ? winner(l - 1, i * 2 + 1) : null)}</div></div>`;
-    if (m.bye) return `<div class="bc"><div class="bm bye">${side(m.a)}<div class="bs l"><i></i><span class="q">Bye</span><b></b></div></div></div>`;
-    const d = done(m), p = d ? null : live?.(m), ser = fin && se.best > 1, a = ser ? se.wa : d ? m.sa : p?.a, b = ser ? se.wb : d ? m.sb : p?.b, w = ser ? (se.winner ? key(se.winner) === key(m.a) ? 1 : 2 : 0) : d ? +m.sa > +m.sb ? 1 : 2 : 0;
-    return `<div class="bc"><div class="bm ${fin ? "cup" : ""} ${w ? "" : p ? "on" : ""}">${side(m.a, m.walkover ? (w === 1 ? "W/O" : "") : a, w === 1, w === 2)}${side(m.b, m.walkover ? (w === 2 ? "W/O" : "") : b, w === 2, w === 1)}</div></div>`;
-  };
-  const rest = s.rounds.flatMap(r => games(r).filter(m => m.bronze || m.extra)), small = m => { const d = done(m), p = d ? null : live?.(m); return `<div class="bm">${side(m.a, d ? m.sa : p?.a, d && +m.sa > +m.sb, d && +m.sa < +m.sb)}${side(m.b, d ? m.sb : p?.b, d && +m.sb > +m.sa, d && +m.sb < +m.sa)}</div>`; };
-  const cols = Array.from({ length:lvs }, (_, l) => l).slice(from - 1).map(l => `<div class="bl"><h4 class="cond">${nameOf(2 ** (lvs - l))}</h4><div class="bg">${Array.from({ length:2 ** (lvs - 1 - l) }, (_, i) => cell(l, i)).join("")}</div></div>`).join("");
-  return `<div class="brk" tabindex="0" role="region" aria-label="Bracket"><div class="bw">${cols}</div></div>${rest.some(m => m.bronze) ? `<h4 class="cond bh">3rd place</h4><div class="bx">${rest.filter(m => m.bronze).map(small).join("")}</div>` : ""}${rest.some(m => m.extra) ? `<h4 class="cond bh">Second games</h4><div class="bx">${rest.filter(m => m.extra).map(small).join("")}</div>` : ""}`;
+// ── Double elimination ──
+// Lose once and you drop into the losers bracket. Lose twice and you're out. The last team in each one plays the final,
+// and if the undefeated team loses that, there's one deciding game.
+// Every spot has a name: W2-0 is the winners bracket, round 2, first game. L is the losers bracket. F is the final.
+function plan(s) {
+  const n = (s.teams || []).length; let size = 4; while (size < n) size *= 2; const k = Math.log2(size), from = {}, W = [], L = [];
+  const row = (c, r, count, f) => Array.from({ length:count }, (_, i) => { const x = `${c}${r}-${i}`; from[x] = f(i); return x; });
+  for (let l = 1; l <= k; l++) W.push(row("W", l, size / 2 ** l, i => l === 1 ? [["s", i * 2], ["s", i * 2 + 1]] : [["w", `W${l - 1}-${i * 2}`], ["w", `W${l - 1}-${i * 2 + 1}`]]));
+  L.push(row("L", 1, size / 4, i => [["l", `W1-${i * 2}`], ["l", `W1-${i * 2 + 1}`]]));
+  for (let d = 2; d <= k; d++) {
+    const c = size / 2 ** d, r = 2 * (d - 1), at = i => d % 2 ? (i + c / 2) % Math.max(1, c) | 0 : c - 1 - i;      // dropped in from the far side, so teams don't meet again right away
+    L.push(row("L", r, c, i => [["w", `L${r - 1}-${i}`], ["l", `W${d}-${at(i)}`]]));
+    if (d < k) L.push(row("L", r + 1, c / 2, i => [["w", `L${r}-${i * 2}`], ["w", `L${r}-${i * 2 + 1}`]]));
+  }
+  from.F = [["w", W[k - 1][0]], ["w", L[L.length - 1][0]]]; return { size, k, from, W, L, order:[...W.flat(), ...L.flat()] };
 }
-// Slides the picture to the round being played, and keeps it where someone left it.
-let kept = null;
-function settle(root, s) { const el = root?.querySelector(".brk"); if (!el) return; const lv = Math.max(1, ...s.rounds.filter(r => r.sent).map(r => r.bracket?.lv || 0)), col = el.querySelectorAll(".bl")[lv - 1], k = s.id + lv; el.scrollLeft = kept?.k === k ? kept.x : Math.max(0, (col?.offsetLeft || 0) - 16); el.onscroll = () => { kept = { k, x:el.scrollLeft }; }; }
+// Who's in every spot so far: a team, null (nobody) or undefined (not known yet). w and l are who won and who dropped.
+function solve(s) {
+  const p = plan(s), seeds = order(p.size).map(i => s.teams[i - 1] || null), at = {}, g = { W:p.W, L:p.L, from:p.from, list:p.order }; s.rounds.forEach(r => r.matches.forEach(m => { if (m.n) at[m.n] = m; }));
+  const get = k => g[k] || (g[k] = (() => {
+    const m = at[k], [a, b] = m ? [m.a, m.bye ? null : m.b] : p.from[k].map(([t, x]) => t === "s" ? seeds[x] : get(x)[t]), o = { a, b, m };
+    if (a === undefined || b === undefined) return o; if (!a || !b) return { ...o, w:a || b || null, l:null }; if (!m || !done(m)) return o;
+    return { ...o, w:won(m), l:m.walkover ? null : lost(m), gone:m.walkover ? lost(m) : null };      // a no-show doesn't get a second chance
+  })()); p.order.forEach(get); get("F"); return g;
+}
+function nodeName(s, k) { const p = plan(s), c = k[0], r = +k.slice(1).split("-")[0], n = c === "W" ? p.k : p.L.length; return c === "F" ? "Final" : r === n ? `${c === "W" ? "Winners" : "Losers"} final` : c === "W" && r === n - 1 && n > 2 ? "Winners semifinal" : `${c === "W" ? "Winners" : "Losers"} round ${r}`; }
+const head = (s, k) => { const n = nodeName(s, k); return n.endsWith(" final") ? n : n.replace(/^(Winners|Losers) /, ""); };
+function grow2(s) {
+  const c = conf(s), g = solve(s), lv = Math.max(0, ...s.rounds.map(r => r.bracket?.lv || 0)) + 1, nums = courts(s), t = [c.key, c.redo || 0, lv], go = g.list.filter(k => { const o = g[k]; return !o.m && o.a && o.b; });
+  const push = (what, title, l, x) => { l.forEach((m, i) => { m.court = m.bye ? 0 : nums[i % nums.length]; }); back(s, l); const r = { id:id(...t, "r", what), title, sent:false, startedAt:null, extra:0, bracket:{ lv, left:0 }, ...x, matches:l }; s.rounds.push(r); return r; };
+  if (go.length) {
+    const l = go.map(k => ({ id:id(...t, "n", k), court:0, a:[...g[k].a], b:[...g[k].b], sa:null, sb:null, n:k, game:nodeName(s, k) })), byes = lv > 1 ? [] : g.W[0].filter(k => !g[k].b || !g[k].a).map(k => ({ id:id(...t, "b", k), court:0, a:[...(g[k].a || g[k].b)], b:[], bye:true, n:k }));
+    const parts = chunk(l, nums.length); let r; parts.forEach((x, i) => { r = push(i, parts.length > 1 ? `Round ${lv} · Part ${i + 1}` : `Round ${lv}`, i ? x : [...x, ...byes]); }); return r;
+  }
+  const f = g.F; if (f.m || f.a === undefined || f.b === undefined || !(f.a || f.b)) return null;
+  const a = f.a || f.b, spare = !f.a || !f.b ? s.teams.find(x => key(x) !== key(a)) : null, best = spare ? 1 : c.best || 1;      // everyone else went home: the last team standing wins
+  return push("f", best > 1 ? "Final · Game 1" : "Final", [{ id:id(...t, "f"), court:0, a:[...a], b:[...(spare || f.b)], sa:spare ? 1 : null, sb:spare ? 0 : null, ...(spare ? { walkover:true } : {}), n:"F" }], { playoff:{ stage:"final", best, game:1, target:s.target || 11, winBy:s.winBy || 2, court:nums[0], bronze:false, double:!spare } });
+}
+function rank2(s, rows) {
+  const have = new Set(rows.map(r => key(r.ids))), all = [...rows, ...(s.teams || []).filter(t => !have.has(key(t))).map(t => ({ ids:[...t], w:0, l:0, pf:0, pa:0, gp:0, d:0 }))], g = solve(s), se = window.Next.series(s), at = {}, live = new Set();
+  g.list.forEach(k => { const o = g[k], r = +k.slice(1).split("-")[0], v = k[0] === "L" ? r : Math.max(.5, 2 * (r - 1) - .5); if (o.w === undefined) [o.a, o.b].forEach(t => t && live.add(key(t))); if (k[0] === "L" && o.l) at[key(o.l)] = v; if (o.gone) at[key(o.gone)] = v; else [o.a, o.b].forEach(t => { if (t && at[key(t)] == null) at[key(t)] = 0; }); });
+  if (!se.winner) [g.F.a, g.F.b].forEach(t => t && live.add(key(t)));
+  const val = t => { const k = key(t); return se.winner && k === key(se.winner) ? 1e4 : se.winner && k === key(se.loser) ? 1e3 : !se.winner && live.has(k) ? 1e4 : at[k] || 0; }, vals = all.map(r => val(r.ids)), list = all.map((r, i) => ({ r, i, v:vals[i], p:vals.filter(x => x > vals[i]).length + 1 })).sort((x, y) => x.p - y.p || y.r.w - x.r.w || (y.r.pf - y.r.pa) - (x.r.pf - x.r.pa) || x.i - y.i);
+  return { rows:list.map(x => x.r), places:list.map(x => x.p), podium:list.slice(0, 3).map(x => x.r.ids), champs:se.winner, series:se, alive:r => !se.winner && live.has(key(r.ids)) };
+}
+function where2(s, pid, name, mine) {
+  const g = solve(s), has = t => (t || []).map(up).includes(pid), se = window.Next.series(s), k = [...g.list, "F"].filter(x => has(g[x].a) || has(g[x].b)).pop(), o = k && g[k], l = mine.filter(x => done(x.m) && !has(won(x.m))).length;
+  if (se.winner || !k) return null;
+  if (o.w === undefined && !o.m) {
+    const [t, x] = g.from[k][has(o.a) ? 1 : 0], q = t === "s" ? null : g[x], who = q?.a && q?.b ? `the ${t === "w" ? "winner" : "loser"} of ${name(q.a)} and ${name(q.b)}` : t === "l" ? "a team coming over from the winners bracket" : k === "F" ? "the team that wins the losers bracket" : "the winner of an earlier game", first = !mine.length;
+    return { t:first ? "You have a bye" : l ? "You're still in it" : "You're moving on", d:`${k === "F" ? "You're in the final" : `Next is ${nodeName(s, k).toLowerCase()}`}, against ${who}.${l ? " You have one loss, so the next one ends your day." : first ? "" : " You haven't lost yet."}` };
+  }
+  const r = rank2(s, []), p = r.places[r.rows.findIndex(x => has(x.ids))]; return { t:"You're out this time", d:p > 2 ? `You finished ${p}${p === 3 || p > 20 && p % 10 === 3 ? "rd" : p > 20 && p % 10 === 1 ? "st" : p > 20 && p % 10 === 2 ? "nd" : "th"} of ${s.teams.length}. Thanks for playing.` : "Thanks for playing." };
+}
+
+// ── The picture ──
+// Opts: { name(ids), esc, me, live(match) → {a,b}, tv, part } `tv` keeps to what fits a TV; `part` is "w" or "l" of a double.
+function picture(s, { name, esc, me, live, tv, part }) {
+  const all = s.rounds.flatMap(r => r.matches), se = window.Next.series(s), mine = t => me && (t || []).map(up).includes(up(me)), seed = t => { const i = (s.teams || []).findIndex(x => key(x) === key(t)); return i < 0 ? "" : i + 1; };
+  const side = (t, v, w, l, q = "To be decided") => `<div class="bs ${w ? "w" : l ? "l" : ""} ${mine(t) ? "me" : ""}">${t ? `<i>${seed(t)}</i><span>${esc(name(t))}</span>` : `<i></i><span class="q">${q}</span>`}<b>${v ?? ""}</b></div>`;
+  // One box. a, b: a team, null (nobody: a bye) or undefined (not known yet).
+  const box = ({ a, b, m, fin }) => {
+    if (a === null && b === null) return "";
+    if (a === null || b === null) return `<div class="bm bye">${side(a || b || null)}<div class="bs l"><i></i><span class="q">Bye</span><b></b></div></div>`;
+    if (!m) return `<div class="bm wait">${side(a)}${side(b)}</div>`;
+    const d = done(m), p = d ? null : live?.(m), ser = fin && se.best > 1, x = ser ? se.wa : d ? m.sa : p?.a, y = ser ? se.wb : d ? m.sb : p?.b, w = fin ? (se.winner ? key(se.winner) === key(m.a) ? 1 : 2 : 0) : d ? +m.sa > +m.sb ? 1 : 2 : 0;
+    return `<div class="bm ${fin ? "cup" : ""} ${w ? "" : p ? "on" : ""}">${side(m.a, m.walkover ? (w === 1 ? "W/O" : "") : x, w === 1, w === 2)}${side(m.b, m.walkover ? (w === 2 ? "W/O" : "") : y, w === 2, w === 1)}${fin && se.reset ? `<div class="bs"><i></i><span class="q">Deciding game</span><b>${se.reset === true ? "" : esc(se.reset)}</b></div>` : ""}</div>`;
+  };
+  const show = cols => {
+    let c = cols.map((x, i) => ({ ...x, i, live:x.cells.some(o => o.m && !o.m.bye && !done(o.m)), over:x.cells.every(o => (o.a === null || o.b === null) || o.m && done(o.m)) })); if (tv) while (c.length > 2 && (c[0].cells.length > 8 || c.length > 4 && c[0].over)) c.shift();
+    const now = Math.max(0, c.findIndex(x => x.live) >= 0 ? c.findIndex(x => x.live) : c.findIndex(x => !x.over) >= 0 ? c.findIndex(x => !x.over) : c.length - 1);
+    return { rows:c[0].cells.length, html:`<div class="brk" tabindex="0" role="region" aria-label="Bracket" data-now="${now}"><div class="bw">${c.map((x, k) => `<div class="bl ${c[k + 1] && c[k + 1].cells.length === x.cells.length ? "st" : ""}"><h4 class="cond">${x.t}</h4><div class="bg">${x.cells.map(o => { const h = box(o); return `<div class="bc ${h ? "" : "no"}">${h}</div>`; }).join("")}</div></div>`).join("")}</div></div>` };
+  };
+  const last = all.find(m => s.rounds.some(r => r.playoff?.stage === "final" && r.playoff.game === 1 && r.matches.includes(m)) && !m.bronze && !m.extra);
+  if (conf(s).double) {
+    const g = solve(s), col = (t, ks) => ({ t, cells:ks.map(k => g[k]) }), end = { t:"Final", cells:[{ a:last?.a ?? (g.F.a || undefined), b:last?.b ?? (g.F.b || undefined), m:last, fin:true }] };
+    return { w:show([...g.W.map((ks, l) => col(head(s, ks[0]).replace(/^./, x => x.toUpperCase()), ks)), end]), l:show(g.L.map(ks => col(head(s, ks[0]).replace(/^./, x => x.toUpperCase()), ks))), rest:[] };
+  }
+  const one = slots(s, 1), lvs = Math.log2(one.length) + 1, have = Array.from({ length:lvs }, (_, i) => { const o = {}; slots(s, i + 1).forEach(m => { o[m.slot] = m; }); return o; }), winner = (l, i) => { const m = have[l]?.[i]; return m && (m.bye || done(m)) ? won(m) : undefined; };
+  const cell = (l, i) => { const m = have[l][i]; return m ? { a:m.a, b:m.bye ? null : m.b, m, fin:l === lvs - 1 } : { a:winner(l - 1, i * 2), b:winner(l - 1, i * 2 + 1) }; };
+  return { w:show(Array.from({ length:lvs }, (_, l) => ({ t:nameOf(2 ** (lvs - l)), cells:Array.from({ length:2 ** (lvs - 1 - l) }, (_, i) => cell(l, i)) }))), rest:s.rounds.flatMap(r => games(r).filter(m => m.bronze || m.extra)).map(m => ({ m, h:box({ a:m.a, b:m.b, m }) })) };
+}
+function tree(s, o) {
+  css(); if (!s.rounds[0]?.bracket) return ""; const p = picture(s, o), h = t => `<h4 class="cond bh">${t}</h4>`, small = (t, l) => l.length ? `${h(t)}<div class="bx">${l.map(x => x.h).join("")}</div>` : "";
+  if (p.l) return `${h("Winners bracket")}${p.w.html}${h("Losers bracket")}${p.l.html}`;
+  return `${p.w.html}${small("3rd place", p.rest.filter(x => x.m.bronze))}${small("Second games", p.rest.filter(x => x.m.extra))}`;
+}
+// For a TV: one picture at a time, with how many rows it has.
+const tv = (s, o) => { css(); const p = picture(s, { ...o, tv:true }); return p.l ? [{ t:"Winners bracket", ...p.w }, { t:"Losers bracket", ...p.l }] : [{ t:"Bracket", ...p.w }]; };
+// Slides each picture to the round being played, and keeps it where someone left it.
+const kept = {};
+function settle(root, s) { root?.querySelectorAll(".brk").forEach((el, i) => { const n = +el.dataset.now, k = `${s.id}${i}`, col = el.querySelectorAll(".bl")[n]; el.scrollLeft = kept[k]?.n === n ? kept[k].x : Math.max(0, (col?.offsetLeft || 0) - 16); el.onscroll = () => { kept[k] = { n, x:el.scrollLeft }; }; }); }
 const CSS = `.brk { overflow-x:auto; margin:0 -14px; padding:0 14px 6px; scrollbar-width:thin; } .bw { display:flex; min-width:max-content; position:relative; } .bl { width:clamp(178px,46vw,230px); display:flex; flex-direction:column; flex:none; } .bl h4, .bh { margin:0 0 6px; font-size:15px; color:var(--dim); } .bh { margin-top:14px; }
 .bg { flex:1; display:flex; flex-direction:column; } .bc { flex:1; display:flex; align-items:center; position:relative; padding:5px 22px 5px 0; } .bl:last-child .bc { padding-right:0; } .bm { width:100%; background:var(--p3,#101016); border:1px solid var(--line,#33333f); border-radius:var(--r6,6px); overflow:hidden; position:relative; } .bm.wait, .bm.bye { opacity:.62; } .bm.on { border-color:var(--red); } .bm.cup { border-color:#ffc933; border-width:2px; }
 .bs { display:grid; grid-template-columns:20px minmax(0,1fr) auto; gap:5px; align-items:center; padding:6px 9px; font-weight:700; font-size:15px; line-height:1.2; min-height:32px; } .bs + .bs { border-top:1px solid var(--line,#26262f); } .bs i { font-style:normal; font-size:12px; color:var(--dim); font-weight:600; } .bs span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .bs b { font-variant-numeric:tabular-nums; } .bs .q { color:var(--dim); font-weight:500; } .bs.w span, .bs.w b { color:var(--lime); } .bs.l span:not(.q), .bs.l b { opacity:.6; } .bs.me { box-shadow:inset 4px 0 0 var(--lime); }
 .bl:not(:last-child) .bc::after { content:""; position:absolute; right:10px; width:11px; border:2px solid var(--line2,#4a4a5a); border-left:0; } .bl:not(:last-child) .bc:nth-child(odd)::after { top:50%; bottom:0; border-bottom:0; } .bl:not(:last-child) .bc:nth-child(even)::after { bottom:50%; top:0; border-top:0; } .bl + .bl .bc::before { content:""; position:absolute; left:-11px; width:11px; top:50%; border-top:2px solid var(--line2,#4a4a5a); }
+.bl.st .bc::after { width:22px !important; right:-1px !important; top:50% !important; bottom:auto !important; border:0 !important; border-top:2px solid var(--line2,#4a4a5a) !important; } .bl.st + .bl .bc::before { display:none; } .bc.no::after, .bc.no::before { visibility:hidden; }
 .bx { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:8px; }
 html[data-look=championship] .brk { --line2:#a9b8cf; }
 .tv .brk { flex:1; min-height:0; margin:1vmin 0 0; padding:0; overflow:hidden; } .tv .bw { height:100%; min-width:0; } .tv .bl { flex:1; width:auto; min-width:0; } .tv .bl h4 { font-size:2.6vmin; } .tv .bc { padding-top:.4vmin; padding-bottom:.4vmin; } .tv .bs { font-size:var(--bf,2.4vmin); min-height:0; padding:.55em .5em; grid-template-columns:1.3em minmax(0,1fr) auto; } .tv .bs i { font-size:.75em; } .tv .bh, .tv .bx { display:none; }`;
 let styled = false; const css = () => { if (styled) return; styled = true; const el = document.createElement("style"); el.textContent = CSS; document.head.appendChild(el); };
-const short = t => t.replace("Quarterfinals", "QF").replace("Semifinals", "Semis").replace("Semifinal ", "Semi ").replace("Round of ", "R").replace(" · Part ", " P").replace("Second games", "2nd games");
-window.Bracket = { is:s => s?.format === "bracket", first, grow, redo, rank, where, tree, settle, short, order, name:nameOf, lastLevel:s => Math.max(1, ...s.rounds.map(r => r.bracket?.lv || 0)), levels:s => Math.log2(slots(s, 1).length) + 1, pool:(s, lv) => level(s, lv) };
+const short = t => t.replace(/^Round (\d+)/, "R$1").replace("Quarterfinals", "QF").replace("Semifinals", "Semis").replace("Semifinal ", "Semi ").replace("Round of ", "R").replace(" · Part ", " P").replace("Second games", "2nd games");
+window.Bracket = { is:s => s?.format === "bracket", first, grow, redo, rank, where, tree, tv, settle, short, order, name:nameOf,
+  isDouble:s => s?.format === "bracket" && !!s.bracket?.double, out:(s, t) => { const k = rank(s, []), i = k.rows.findIndex(r => key(r.ids) === key(t)); return i >= 0 && k.places[i] > 1; } };
 })();

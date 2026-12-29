@@ -117,10 +117,10 @@
 <nav class="tabs" id="tabs" style="display:none"></nav>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="try.js?v=2"></script>
-<script src="bracket.js?v=1"></script>
-<script src="next.js?v=6"></script>
+<script src="bracket.js?v=2"></script>
+<script src="next.js?v=7"></script>
 <script src="assist.js?v=4"></script>
-<script src="playoff.js?v=3"></script>
+<script src="playoff.js?v=4"></script>
 <script src="account.js?v=6"></script>
 <script src="show.js?v=3"></script>
 <script src="book.js?v=6"></script>
@@ -356,7 +356,7 @@ function buildRounds(cfg, startAt = 1) {
 const FORMATS = {
   rotating: { label: "Round robin", teams: false, about: "Everyone partners with everyone. New partners every round, with fair sit-outs." },
   fixed:    { label: "Set teams", teams: true, about: "Partners stay together, and every team plays every other team." },
-  bracket:  { label: "Bracket", teams: true, bracket: true, about: "A knockout tournament for teams of two. Win and move on until one team's left. The next round draws itself." },
+  bracket:  { label: "Bracket", teams: true, bracket: true, about: "A knockout tournament for teams of two, single or double elimination. The next round draws itself." },
   league:   { label: "League", teams: false, about: "A season of weekly round robin nights. Standings add up week to week, and each week you pick who's there." },
   drop:     { label: "Drop ladder", teams: true, ladder: true, about: "Partners stay together. Top court: winners stay, losers drop to the bottom court. Every other court: winners move up one, losers stay. List the strongest teams first." },
   split:    { label: "Court ladder", teams: false, ladder: true, about: "Top court winners stay together; its losers drop to the bottom court and split. Everyone else moves up or stays, and splits up with the pair they meet. List the strongest players first." },
@@ -548,10 +548,11 @@ function createScreen(pre) {
         <div id="roundsbox"><label id="rlabel">Rounds</label><input id="rounds" type="text" inputmode="numeric" maxlength="2" value="7"></div>
       </div>
       <div id="brbox" hidden>
+        <label for="brtype">Type of bracket</label><select id="brtype"><option value="1">Single elimination</option><option value="2">Double elimination</option></select>
         <div class="grid2"><div><label for="brseed">Seeding</label><select id="brseed"><option value="list">Best team first</option><option value="mix">Mix them up</option></select></div>
           <div><label for="brbest">The final</label><select id="brbest"><option value="1">One game</option><option value="3">Best of 3</option><option value="5">Best of 5</option></select></div></div>
-        <label class="brk1"><input type="checkbox" id="brthird"> Play for 3rd place</label>
-        <label class="brk1"><input type="checkbox" id="bragain"> Lose your first game, get another</label>
+        <div id="brone"><label class="brk1"><input type="checkbox" id="brthird"> Play for 3rd place</label>
+        <label class="brk1"><input type="checkbox" id="bragain"> Lose your first game, get another</label></div>
         <p class="small muted" id="brnote" style="margin:8px 0 0"></p>
       </div>
       <label>Court numbers</label>
@@ -596,7 +597,7 @@ function createScreen(pre) {
       const n = Math.min(wanted, fit);
       if (+$("courts").value !== n) { $("courts").value = n; drawCourts(); }
     }
-    if (FORMATS[format].bracket) { let size = 4; while (size < lines.length) size *= 2; const b = size - lines.length; $("brnote").textContent = lines.length < 4 ? "A bracket needs at least 4 teams." : lines.length > 64 ? "A bracket can have up to 64 teams." : `Starts with the ${Bracket.name(size).toLowerCase()}.${b ? ` ${b} team${b > 1 ? "s get" : " gets"} a bye into the next round.` : ""}`; }
+    if (FORMATS[format].bracket) { let size = 4; while (size < lines.length) size *= 2; const b = size - lines.length; $("brnote").textContent = lines.length < 4 ? "A bracket needs at least 4 teams." : lines.length > 64 ? "A bracket can have up to 64 teams." : $("brtype").value === "2" ? `You're out after two losses, not one. ${lines.length} teams takes about ${2 * lines.length - 3 + (+$("brbest").value + 1) / 2} games, so plan for about twice as long as single elimination.` : `Starts with the ${Bracket.name(size).toLowerCase()}.${b ? ` ${b} team${b > 1 ? "s get" : " gets"} a bye into the next round.` : ""}`; }
   };
   $("players").oninput = count;
   let redraw; try { redraw = book?.picker($("pickbox"), $("players"), () => FORMATS[format].teams); } catch (e) { console.warn("book:", e); }
@@ -609,6 +610,7 @@ function createScreen(pre) {
     $("plabel").textContent = (f.teams ? "Teams (one per line: Name & Name)" : format === "league" ? "Season roster (one per line)" : "Players (one per line)")
       + (f.ladder ? ", strongest first" : "");
     $("brbox").hidden = !f.bracket; const seedLabel = () => { if (FORMATS[format].bracket) $("plabel").textContent = `Teams (one per line: Name & Name)${$("brseed").value === "list" ? ", best team first" : ""}`; }; seedLabel(); $("brseed").onchange = seedLabel;
+    $("brtype").onchange = () => { $("brone").hidden = $("brtype").value === "2"; count(); }; $("brone").hidden = $("brtype").value === "2"; $("brbest").onchange = () => count();
     $("bragain").onchange = () => { if ($("bragain").checked) $("brthird").checked = true; $("brthird").disabled = $("bragain").checked; };
     $("players").placeholder = f.teams ? "Ed Martinez & Ryan Torres\nAmy Chen & Sue Park" : "Ed Martinez\nRyan Torres\nAmy Chen\nJohn Smith";
     $("roundsbox").style.visibility = f.ladder || f.bracket ? "hidden" : "visible";
@@ -664,7 +666,7 @@ function createScreen(pre) {
     ev = { v: 1, source: "web", rev: 0, id: EV, name, date: new Date($("date").value || Date.now()).toISOString(), location: $("loc").value.trim(), host,
            format, target: +$("target").value, winBy: +$("winby").value, timed: +$("timed").value || null, courts, firstCourt, courtNums,
            players, teams, rounds: [], finished: false };
-    if (FORMATS[format].bracket) ev.bracket = { best: +$("brbest").value, bronze: $("brthird").checked, again: $("bragain").checked };
+    if (FORMATS[format].bracket) { const dbl = $("brtype").value === "2"; ev.bracket = { best: +$("brbest").value, bronze: !dbl && $("brthird").checked, again: !dbl && $("bragain").checked, ...(dbl ? { double: true } : {}) }; }
     ev.rounds = FORMATS[format].bracket ? Bracket.first(ev, uid) : FORMATS[format].ladder ? [ladderFirst(ev)]
       : format === "league" ? leagueWeek(ev, players.map(p => p.id), rounds)
       : buildRounds({ format, ids: players.map(p => p.id), teams, courts, firstCourt, courtNums, rounds });
@@ -810,7 +812,7 @@ function courtsTab() {
       <div class="teams">
         <div class="t ${aw ? "win" : ""}">${side(m, m.a)}${r.playoff && !m.bronze && !m.extra ? Next.pips(ev, r, m.a) : ""}</div><input id="a-${m.id}" inputmode="numeric" maxlength="2" value="${m.sa ?? ""}" placeholder="–">
         <div class="t ${bw ? "win" : ""}">${side(m, m.b)}${r.playoff && !m.bronze && !m.extra ? Next.pips(ev, r, m.b) : ""}</div><input id="b-${m.id}" inputmode="numeric" maxlength="2" value="${m.sb ?? ""}" placeholder="–">
-        <div class="mfoot"><span class="small muted">${m.bronze ? "<b>3rd place</b> · " : m.extra ? "<b>Second game</b> · " : ""}${m.walkover ? "Walkover" : fin ? (m.by ? `From ${esc(m.by)}` : "Final") : rep ? `${esc(rep.payload?.by || "A player")} says ${rep.payload?.mine}–${rep.payload?.theirs}` : "No score yet"}</span>
+        <div class="mfoot"><span class="small muted">${m.n && !r.playoff ? `<b>${esc(m.game)}</b> · ` : m.bronze ? "<b>3rd place</b> · " : m.extra ? "<b>Second game</b> · " : ""}${m.walkover ? "Walkover" : fin ? (m.by ? `From ${esc(m.by)}` : "Final") : rep ? `${esc(rep.payload?.by || "A player")} says ${rep.payload?.mine}–${rep.payload?.theirs}` : "No score yet"}</span>
           <span style="display:flex;gap:14px;align-items:center;flex:none">${isBracket() && isWeb() && !fin && !ev.finished ? `<button class="nm small" data-wo="${esc(m.id)}">No-show?</button>` : ""}<button class="btn sm" data-save="${esc(m.id)}">${fin ? "Fix" : "Save"}</button></span></div>
       </div></div>`;
   }).join("");
@@ -846,7 +848,7 @@ function playersTab() {
       <div class="qr" ${practice ? 'style="position:relative"' : ""}>${practice ? `<div class="cond" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.86);color:var(--on,#000);font-size:20px;padding:24px;border-radius:var(--r6,6px)">Your real code shows here</div>` : ""}${qr || `<p class="small" style="color:var(--on,#000)">QR code didn't load. Share the link below.</p>`}</div>
       <p class="small muted" style="word-break:break-all;margin:4px 0">${practice ? "Players scan it, or open a link you share." : esc(link)}</p>
       <div class="grid2"><button class="btn ghost sm" id="copy">Copy link</button><button class="btn ghost sm" id="share">Share</button></div>
-      <p class="small muted" style="margin-bottom:0">Players with the PB1 app can use it too. Everyone else plays in their browser.</p>
+      <p class="small muted" style="margin-bottom:0"><b>Apple Watch players: check in with the PB1 app.</b> The browser page can't reach a watch. Everyone else can use either one.</p>
     </div>
     ${isWeb() && !ev.finished && !fmt().teams ? `<div class="card plain"><div class="cond">Add a player</div>
       <div class="row" style="margin-top:8px"><input id="newp" placeholder="Name" maxlength="40"><button class="btn sm" id="addp">Add</button></div>
@@ -861,7 +863,7 @@ function standingsTab() {
   return `${isBracket() ? `<div class="card" id="bracket"><div class="cond" style="color:var(--lime);margin-bottom:8px">Bracket</div>${Bracket.tree(ev, { name: t => t.map(first).join(" & "), esc })}</div>` : ""}<div class="card"><div class="cond" style="color:var(--lime)">${isBracket() ? "Where teams stand" : "Standings"}</div>
     <table><tr class="small muted"><td class="n">#</td><td>${teamStandings(ev) ? "Team" : "Player"}</td><td class="r">W–L</td><td class="r">PF</td><td class="r">+/−</td></tr>
     ${rows.map((x, i) => { const d = x.pf - x.pa; return `<tr data-k="${esc(x.ids.join("+"))}"><td class="n">${rk.places[i]}</td><td>${esc(team(x.ids))}${rk.champs && rk.places[i] === 1 ? " 🏆" : ""}</td><td class="r">${x.w}–${x.l}</td><td class="r muted">${x.pf}</td><td class="r ${d >= 0 ? "pos" : "neg"}">${sign(d)}</td></tr>`; }).join("")}
-    </table><p class="small muted" style="margin-bottom:0">${isBracket() ? "Teams still in are tied for 1st. After that, it's how far they got." : rk.champs ? "Playoff teams first, then wins and point differential. Records don't include the playoffs." : "Ranked by wins, then point differential."}</p></div>`;
+    </table><p class="small muted" style="margin-bottom:0">${isBracket() ? (rk.champs ? "Ranked by how far each team got." : "Teams still in are tied for 1st. After that, it's how far they got.") : rk.champs ? "Playoff teams first, then wins and point differential. Records don't include the playoffs." : "Ranked by wins, then point differential."}</p></div>`;
 }
 
 function moreTab() {
@@ -875,7 +877,7 @@ function moreTab() {
       <p class="small muted" style="margin-bottom:0">Change these any time. Games already played stay the same.</p></div>`}
     ${isBracket() && !ev.finished && !ev.rounds.some(r => r.playoff?.stage === "final") ? `<div class="card plain"><div class="cond">The end of the bracket</div>
       <div class="grid2"><div><label for="setbest">The final</label><select id="setbest">${[[1, "One game"], [3, "Best of 3"], [5, "Best of 5"]].map(([v, t]) => `<option value="${v}" ${v === (ev.bracket?.best || 1) ? "selected" : ""}>${t}</option>`).join("")}</select></div>
-        <div><label for="setthird">3rd place</label><select id="setthird"><option value="0">No game</option><option value="1" ${ev.bracket?.bronze ? "selected" : ""}>Play for it</option></select></div></div></div>` : ""}
+        ${ev.bracket?.double ? "" : `<div><label for="setthird">3rd place</label><select id="setthird"><option value="0">No game</option><option value="1" ${ev.bracket?.bronze ? "selected" : ""}>Play for it</option></select></div>`}</div></div>` : ""}
     <div class="card plain"><div class="cond">Co-organizer</div>
       <p class="muted small">Send this link to a helper and tell them the PIN. They can run courts, the clock and scores from any phone or laptop.</p>
       <p class="small" style="word-break:break-all">${practice ? "Your helper link shows here." : esc(help)}</p>
@@ -990,7 +992,7 @@ function wire() {
 // A team isn't here or can't go on. The other team moves on, and nobody's record or DUPR file gets a made-up score.
 function walkover(id) {
   const m = matchIn(ev, id), d = document.createElement("dialog"); d.className = "sheetd"; d.setAttribute("aria-label", "No-show");
-  d.innerHTML = `<h2 class="disp">Who can't play?</h2><p class="muted" style="margin:0">The other team moves on.</p>${[m.a, m.b].map((t, i) => `<button class="btn ghost" data-n="${i}">${esc(team(t))}</button>`).join("")}<button class="btn ghost" id="wox" style="background:transparent">Cancel</button>`;
+  d.innerHTML = `<h2 class="disp">Who can't play?</h2><p class="muted" style="margin:0">The other team moves on.${ev.bracket?.double ? " The team you pick is out, even if they haven't lost." : ""}</p>${[m.a, m.b].map((t, i) => `<button class="btn ghost" data-n="${i}">${esc(team(t))}</button>`).join("")}<button class="btn ghost" id="wox" style="background:transparent">Cancel</button>`;
   document.body.appendChild(d); const close = () => { d.close?.(); d.remove(); }; d.querySelector("#wox").onclick = close; d.addEventListener("cancel", e => { e.preventDefault(); close(); });
   d.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { const out = +b.dataset.n; close(); change(s => { const x = matchIn(s, id); if (!x || isDone(x)) return; x.sa = out ? 1 : 0; x.sb = out ? 0 : 1; x.walkover = true; x.scored = new Date().toISOString(); x.by = store.get("pb1.run.name") || "Organizer"; }, `${team(out ? m.a : m.b)} move on`); });
   d.showModal?.();
