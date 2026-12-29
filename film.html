@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script>if(location.protocol==="http:"&&/(^|\.)playpb1\.com$/.test(location.hostname))location.replace("https://playpb1.com"+location.pathname+location.search+location.hash)</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="strict-origin">
 <title>PB1 Film Room</title>
 <meta name="theme-color" content="#0b0b0e">
 <meta name="description" content="Watch pickleball film together, stop it and draw on the frame.">
@@ -70,7 +70,10 @@
   .cl { display:flex; gap:8px; overflow-x:auto; padding:6px 10px 10px; } .cl button { flex:none; max-width:190px; text-align:left; padding:9px 12px; border:2px solid #2b2b36; border-radius:7px; background:#17171d; color:#fff; cursor:pointer; font:600 15px Barlow,sans-serif; } .cl b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .cl span { color:#c9c9d2; } .cl .on { border-color:var(--lime); }
   .right { padding:14px 12px calc(24px + env(safe-area-inset-bottom)); } .nh { display:flex; justify-content:space-between; align-items:center; } .nh h2 { margin:0; } .nh .t { font-size:14px; height:40px; } .note { border-left:5px solid var(--c); background:#17171d; border-radius:5px; margin:9px 0; padding:4px 12px 2px; } .note.on { background:#2b2b38; } .jump { display:flex; gap:12px; width:100%; text-align:left; background:none; border:0; color:#fff; font:500 16px/1.4 Barlow,sans-serif; padding:7px 0 3px; cursor:pointer; } .jump b { color:var(--lime); font-variant-numeric:tabular-nums; } .note i { font-style:normal; font-weight:700; } .note u { text-decoration:none; color:#c9c9d2; } .re { margin:3px 0 3px 48px; font-size:15px; } .na { display:flex; gap:18px; margin-left:48px; }
   #say { position:sticky; bottom:0; display:flex; gap:8px; padding:10px 0; background:#050507; } #say input { margin:0; flex:1; min-width:0; } #say .btn { margin:0; width:auto; flex:none; }
-  @media (max-width:430px) { .tools,.ctl,.emo { gap:5px; padding-left:8px; padding-right:8px; } .ctl button,.tools button { padding:0 7px; } .ctl .main { min-width:54px; } #tm { font-size:14px; } }
+  /* YouTube's player keeps its picture to itself: everything else sits below it. */
+  #yt { position:absolute; inset:0; } #yt iframe { width:100%; height:100%; display:block; border:0; } #board { background:#0f7a63; border-top:3px solid #050507; } #board > svg { width:100%; height:100%; display:block; } #under { display:none; } .yt #under { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:6px 10px; min-height:52px; } .yt #under #cap { position:static; flex:1; min-width:55%; background:#17171d; } .yt #under #snd { position:static; order:2; margin-left:auto; background:#26262f; } #ysay { margin:0; flex-basis:100%; font-weight:600; } .yt #fly { display:none; }
+  .or { text-align:center; margin:14px 0 0; color:#c9c9d2; font-weight:600; } .or + .pick { margin-top:8px; padding:16px; } .yc { display:flex; gap:12px; align-items:center; margin-top:10px; font-weight:600; } .yc img { width:128px; height:72px; object-fit:cover; border-radius:5px; flex:none; } .yl { display:grid; gap:6px; max-height:300px; overflow-y:auto; margin-top:10px; } .yl button { display:flex; gap:11px; align-items:center; text-align:left; padding:6px; border:2px solid #33333f; border-radius:7px; background:#121218; color:#fff; font-weight:600; font-size:16px; line-height:1.25; } .yl button[aria-pressed=true] { border-color:var(--lime); } .yl img { width:120px; height:68px; object-fit:cover; border-radius:4px; flex:none; } .yl small { display:block; color:#c9c9d2; font-weight:500; font-size:14px; margin-top:2px; } dialog { max-height:calc(100dvh - 24px); overflow-y:auto; }
+  @media (max-width:430px) { .ctl .draw svg { display:none; } .tools,.ctl,.emo { gap:5px; padding-left:8px; padding-right:8px; } .ctl button,.tools button { padding:0 7px; } .ctl .main { min-width:54px; } #tm { font-size:14px; } }
   @media (min-width:900px) { .th { display:grid; grid-template-columns:minmax(0,1fr) 370px; height:100vh; } .left { display:flex; flex-direction:column; min-height:0; } .stage { flex:1; height:auto; } .right { display:flex; flex-direction:column; min-height:0; background:#0d0d12; padding:14px 16px; } #notes { flex:1; overflow-y:auto; } #say { background:#0d0d12; } #foot { margin:0; } }
   @media (max-width:899px) and (orientation:landscape) { .stage { height:74vh; } }
   @media (prefers-reduced-motion:reduce) { #fly span,#big.go { animation-duration:.8s; } }
@@ -83,6 +86,6 @@
 </main>
 <dialog id="sheet"></dialog>
 <script src="account.js?v=5"></script>
-<script src="film.js?v=1"></script>
+<script src="film.js?v=2"></script>
 </body>
 </html>
