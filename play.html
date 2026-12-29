@@ -511,7 +511,7 @@ async function poll() {
       .sort((a, b) => appDate(a.at) - appDate(b.at));
     const newest = calls[calls.length - 1];
     if (newest) {
-      const changed = newest.id !== lastCallId || String(newest.endsAt) !== String(lastClock) || newest.court !== call?.court || newest.final !== call?.final;
+      const changed = newest.id !== lastCallId || String(newest.endsAt) !== String(lastClock) || newest.court !== call?.court || newest.final !== call?.final || String([newest.partners, newest.opponents]) !== String([call?.partners, call?.opponents]);
       const isNew = newest.id !== lastCallId, was = call;
       call = newest;
       if (changed) {

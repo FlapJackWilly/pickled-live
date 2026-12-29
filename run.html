@@ -112,6 +112,7 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="try.js?v=1"></script>
 <script src="next.js?v=1"></script>
+<script src="assist.js?v=1"></script>
 <script src="show.js?v=2"></script>
 <script src="book.js?v=1"></script>
 <script>
@@ -740,6 +741,7 @@ function courtsTab() {
     ${games}
     <p class="small muted" style="margin:4px 2px 10px">Wrong court? Tap its number and type the right one.</p>
     ${byes.length ? `<p class="small muted">Sitting out: ${esc(byes.map(nm).join(", "))}</p>` : ""}
+    ${isWeb() && !ev.finished && window.Assist ? `<button class="btn ghost" id="assist"><span style="color:var(--lime)">✦</span> Change the event</button><p class="small muted" style="margin:6px 2px 12px">Say it in your words: "${esc(nm(ev.players[0].id).split(" ")[0])} has to leave after round 3" or "12 minute games."</p>` : ""}
     <button class="btn ghost" id="sharewatch">Share a link to watch live</button>
     <div class="row" style="margin-top:12px"><button class="btn ghost sm" id="shift">Change court numbers</button>
       ${isWeb() && !ev.finished && !fmt().ladder && ev.format !== "league" ? `<button class="btn ghost sm" id="more">Add a round</button>` : ""}</div>
@@ -784,7 +786,11 @@ function moreTab() {
   if (!isWeb()) return `<div class="card plain"><div class="cond">You're a co-organizer</div>
       <p class="muted">You can send pairings, run the clock, enter and fix scores, and change court numbers. Finishing the event and the recap happen on ${esc(ev.host || "the organizer")}'s iPhone.</p>
       <a class="btn ghost" href="${esc(PLAY(EV))}" target="_blank">Open the player page</a></div>`;
-  return `<div class="card plain"><div class="cond">Co-organizer</div>
+  const pick = (id, l, v, t = x => x) => `<select id="${id}">${[...new Set([...l, v])].sort((a, b) => a - b).map(x => `<option value="${x}" ${x === v ? "selected" : ""}>${t(x)}</option>`).join("")}</select>`;
+  return `${ev.finished ? "" : `<div class="card plain"><div class="cond">Game settings</div>
+      <div class="grid3"><div><label for="setto">Games to</label>${pick("setto", [7, 9, 11, 15, 21], ev.target || 11)}</div><div><label for="setby">Win by</label>${pick("setby", [1, 2], ev.winBy || 2)}</div><div><label for="settime">Timed</label>${pick("settime", [0, 5, 8, 10, 12, 13, 15, 18, 20, 25, 30, 40], ev.timed || 0, x => x ? `${x} min` : "Off")}</div></div>
+      <p class="small muted" style="margin-bottom:0">Change these any time. Games already played stay the same.</p></div>`}
+    <div class="card plain"><div class="cond">Co-organizer</div>
       <p class="muted small">Send this link to a helper and tell them the PIN. They can run courts, the clock and scores from any phone or laptop.</p>
       <p class="small" style="word-break:break-all">${practice ? "Your helper link shows here." : esc(help)}</p>
       <div class="grid2"><button class="btn ghost sm" id="copyhelp">Copy link</button><button class="btn ghost sm" id="sharehelp">Share</button></div></div>
@@ -851,7 +857,12 @@ function wire() {
     if (next) { s.rounds.push(next); viewRound = null; }
   }, "Next round is ready");
   if ($("nextweek")) $("nextweek").onclick = () => weekSheet();
-  if ($("more")) $("more").onclick = () => change(s => {
+  const helper = { ev: () => ev, change, store, esc, toast, newID: uid };
+  if ($("assist")) $("assist").onclick = () => Assist.open(helper);
+  if ($("setto")) $("setto").onchange = e => change(s => { s.target = +e.target.value; }, `Games to ${e.target.value}`);
+  if ($("setby")) $("setby").onchange = e => change(s => { s.winBy = +e.target.value; }, `Win by ${e.target.value}`);
+  if ($("settime")) $("settime").onchange = e => change(s => { s.timed = +e.target.value || null; }, +e.target.value ? `${e.target.value} minute games` : "Clock is off");
+  if ($("more")) $("more").onclick = () => window.Assist?.hasRules(helper) ? Assist.quick(helper, { addRounds: 1 }) : change(s => {
     const n = s.rounds.length;
     const extra = buildRounds({ format: s.format, ids: s.players.map(p => p.id), teams: s.teams, courts: s.courts, firstCourt: s.firstCourt, courtNums: s.courtNums, rounds: 1 }, n + 1);
     s.rounds.push(...extra);
@@ -898,7 +909,7 @@ function weekSheet() {
     if (ids.length < 4) return toast("Pick at least 4 players");
     const count = Math.max(1, Math.min(15, +$("wkr").value || 1));
     sheet.remove();
-    change(s => { s.rounds.push(...leagueWeek(s, ids, count)); viewRound = null; }, "This week's rounds are ready");
+    change(s => { s.rounds.push(...leagueWeek(s, ids, count)); viewRound = null; }, "This week's rounds are ready").then(ok => ok && window.Assist?.newWeek({ ev: () => ev, change, store, esc, toast, newID: uid }));
   };
 }
 let armed = {};
