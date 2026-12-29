@@ -48,6 +48,7 @@
   .chips button.on { background:var(--lime); color:#000; } .chips button.done { color:var(--dim); }
   .match { background:var(--panel); border-radius:6px; padding:12px; margin:8px 0; display:grid; grid-template-columns:62px 1fr; gap:12px; align-items:center; }
   .match.done { opacity:.75; }
+  .nm { background:none; color:inherit; padding:7px 0; font-weight:700; text-align:left; text-decoration:underline; text-decoration-color:#5d5d6b; text-underline-offset:4px; }
   .ct { background:var(--lime); color:#000; border-radius:6px; text-align:center; padding:6px 0; cursor:pointer; }
   .ct small { display:block; font-size:10px; font-family:"Barlow Condensed",sans-serif; font-weight:800; letter-spacing:.1em; }
   .ct span { font-size:34px; }
@@ -111,9 +112,10 @@
 <nav class="tabs" id="tabs" style="display:none"></nav>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="try.js?v=1"></script>
-<script src="next.js?v=1"></script>
-<script src="assist.js?v=1"></script>
-<script src="show.js?v=2"></script>
+<script src="next.js?v=3"></script>
+<script src="assist.js?v=2"></script>
+<script src="playoff.js?v=1"></script>
+<script src="show.js?v=3"></script>
 <script src="book.js?v=1"></script>
 <script>
 (() => {
@@ -221,8 +223,15 @@ async function save(note) {
   return ok;
 }
 // The last score of a round sends the next one to everyone's phone.
-const goNext = () => { const r = window.Next?.send(ev); if (r) viewRound = null; return r; };
+const goNext = () => { const made = window.Next?.grow?.(ev), r = window.Next?.send(ev); if (made || r) viewRound = null; return r; };
 const sentNote = r => `${r.title} sent to every phone ✓`;
+// What the save gets: a serve when a round goes out, a walkout for a playoff game, the trophy when it's won.
+function moment(next) {
+  const cup = window.Next && ev.rounds.some(r => r.playoff) ? Next.series(ev) : null;
+  if (cup?.winner) { const t = `${EV}-${cup.winner.join()}`; if (crowned !== t) { crowned = t; show?.champion({ names: cup.winner.map(first).join(" & "), sub: ev.name }); } return; }
+  crowned = null; if (!next) return; const m = next.playoff && playable(next).find(x => !x.bronze); m ? show?.final(Next.walkout(ev, next, m, first)) : show?.served();
+}
+let crowned = null;
 // Web events: change the event (fresh copy first, so two organizers don't undo each other).
 async function change(fn, note) {
   await loadState();
@@ -230,7 +239,7 @@ async function change(fn, note) {
   const next = goNext();
   const ok = await save(next ? sentNote(next) : note);
   render();
-  if (ok && next) show?.served();
+  if (ok) moment(next);
   return ok;
 }
 // Co-organizer of an iPhone event: ask the organizer's phone to do it.
@@ -416,8 +425,8 @@ function standings(s = ev) {
   const keyOf = ids => fixed ? [...ids].sort().join("+") : null;
   const touch = ids => { const k = keyOf(ids); if (!rows[k]) rows[k] = { ids, w: 0, l: 0, pf: 0, pa: 0, gp: 0 }; return rows[k]; };
   if (!fixed) s.players.forEach(p => rows[p.id] = { ids: [p.id], w: 0, l: 0, pf: 0, pa: 0, gp: 0 });
-  else s.rounds.forEach(r => r.matches.forEach(m => { if (!m.bye) { touch(m.a); touch(m.b); } }));
-  s.rounds.forEach(r => r.matches.forEach(m => {
+  else s.rounds.filter(r => !r.playoff).forEach(r => r.matches.forEach(m => { if (!m.bye) { touch(m.a); touch(m.b); } }));
+  s.rounds.filter(r => !r.playoff).forEach(r => r.matches.forEach(m => {
     if (m.bye || m.sa == null || m.sb == null) return;
     const add = (ids, mine, theirs) => {
       const list = fixed ? [touch(ids)] : ids.map(i => rows[i]).filter(Boolean);
@@ -425,8 +434,10 @@ function standings(s = ev) {
     };
     add(m.a, m.sa, m.sb); add(m.b, m.sb, m.sa);
   }));
-  return Object.values(rows).sort((x, y) => y.w - x.w || (y.pf - y.pa) - (x.pf - x.pa) || y.pf - x.pf);
+  const table = Object.values(rows).sort((x, y) => y.w - x.w || (y.pf - y.pa) - (x.pf - x.pa) || y.pf - x.pf);
+  return window.Next?.rank ? Next.rank(s, table).rows : table;      // playoff teams on top once there's a winner
 }
+const ranked = () => window.Next?.rank ? Next.rank(ev, standings()) : { places: standings().map((_, i) => i + 1), podium: standings().slice(0, 3).map(x => x.ids), champs: null };
 
 // ── Screens ───────────────────────────────────────────────────────────────────
 function setTabs(visible) {
@@ -681,14 +692,14 @@ async function refresh() {
       pending.forEach(p => { const m = ev.rounds.flatMap(r => r.matches).find(x => x.id === p.mid);
         if (m && !isDone(m)) { m.sa = +p.a; m.sb = +p.b; m.by = p.by; m.scored = p.at; } seenScores[p.k] = 1; });
       const next = goNext();
-      if (await save(next ? sentNote(next) : `${pending.length} score${pending.length > 1 ? "s" : ""} came in from ${[...new Set(pending.map(p => p.by))].slice(0, 2).join(", ")}`)) { store.set("pb1.run.seen", seenScores); if (next) show?.served(); }
+      if (await save(next ? sentNote(next) : `${pending.length} score${pending.length > 1 ? "s" : ""} came in from ${[...new Set(pending.map(p => p.by))].slice(0, 2).join(", ")}`)) { store.set("pb1.run.seen", seenScores); moment(next); }
     } else store.set("pb1.run.seen", seenScores);
   }
 }
 
 function render() {
   if (!ev) return;
-  setTabs(true);
+  setTabs(true); show?.gold(ev.rounds.some(r => r.playoff && r.sent));
   $("tag").textContent = isWeb() ? (ev.finished ? "Finished" : "Organizer") : "Co-organizer";
   const head = `<div class="row" style="margin-top:4px"><div><h1 class="disp" style="font-size:28px">${esc(ev.name)}</h1>
       <div class="small muted">${esc(toDate(ev.date)?.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) || "")}${ev.location ? " · " + esc(ev.location) : ""}</div></div></div>
@@ -708,48 +719,53 @@ function courtsTab() {
   const cur = currentRound();
   const i = shownIndex();
   const r = ev.rounds[i];
-  const chips = `<div class="chips" id="rounds">${ev.rounds.map((x, j) => `<button data-i="${j}" class="${j === i ? "on" : ""} ${playable(x).every(isDone) ? "done" : ""}">${esc(x.title.replace("Week ", "W").replace(" · Round ", "R").replace("Round ", "R"))}${playable(x).every(isDone) ? " ✓" : ""}</button>`).join("")}</div>`;
-  const done = playable(r).every(isDone);
+  const chips = `<div class="chips" id="rounds">${ev.rounds.map((x, j) => `<button data-i="${j}" class="${j === i ? "on" : ""} ${playable(x).every(isDone) ? "done" : ""}">${esc(x.title.replace(" · Game ", " G").replace("Week ", "W").replace(" · Round ", "R").replace("Round ", "R"))}${playable(x).every(isDone) ? " ✓" : ""}</button>`).join("")}</div>`;
+  const done = playable(r).every(isDone), timed = ev.timed && !r.playoff;
   let control = "";
   if (!ev.finished && !done && i === cur) {
     if (!r.sent) control = `<button class="btn" id="send">Send ${esc(r.title)} pairings</button>
-      <p class="small muted" style="margin:6px 0 0">Players see their court and partner on their phones.${ev.timed ? " Start the clock once everyone's at their court." : ""}</p>`;
-    else if (ev.timed && !r.startedAt) control = `<div class="small ok cond">Pairings sent ✓</div><button class="btn" id="start">Start the clock · ${ev.timed} min</button>
+      <p class="small muted" style="margin:6px 0 0">Players see their court and partner on their phones.${timed ? " Start the clock once everyone's at their court." : ""}</p>`;
+    else if (timed && !r.startedAt) control = `<div class="small ok cond">Pairings sent ✓</div><button class="btn" id="start">Start the clock · ${ev.timed} min</button>
       <button class="btn ghost" id="resend">Send pairings again</button>`;
-    else if (ev.timed) control = `<div id="clock"></div><div class="grid2"><button class="btn ghost" id="plus">Add 1 minute</button><button class="btn ghost" id="restart">Restart the clock</button></div>`;
+    else if (timed) control = `<div id="clock"></div><div class="grid2"><button class="btn ghost" id="plus">Add 1 minute</button><button class="btn ghost" id="restart">Restart the clock</button></div>`;
     else control = `<div class="small ok cond">Pairings sent ✓ · Playing</div>`;
+    if (r.playoff) control += `<p class="small muted" style="margin:6px 0 0">To ${r.playoff.target}, win by ${r.playoff.winBy}.${r.playoff.stage === "semi" ? " The winners go to the final by themselves." : r.playoff.best > 1 ? ` Best of ${r.playoff.best}. The next game sets itself up.` : ""}</p>`;
   }
   const byes = r.matches.filter(m => m.bye).flatMap(m => m.a);
   const reported = mid => scoreRows.filter(s => String(s.match).toUpperCase() === mid).slice(-1)[0];
+  // A name in a game that isn't over is a button: tap it to swap that player.
+  const swaps = isWeb() && !ev.finished && window.Playoff, side = (m, t) => swaps && !isDone(m) ? (fmt().teams ? `<button class="nm" data-swap="${esc(m.id)}" data-who="${esc(t.join())}">${esc(team(t))}</button>` : t.map(x => `<button class="nm" data-swap="${esc(m.id)}" data-who="${esc(x)}">${esc(nm(x))}</button>`).join(" & ")) : esc(team(t));
   const games = playable(r).sort((x, y) => x.court - y.court).map(m => {
     const fin = isDone(m), rep = reported(m.id);
     const aw = fin && m.sa > m.sb, bw = fin && m.sb > m.sa;
-    return `<div class="match ${fin ? "done" : ""}">
+    return `<div class="match ${r.playoff ? "cup" : ""} ${fin ? "done" : ""}">
       <label class="ct"><small>COURT</small><input data-court="${esc(m.id)}" id="c-${m.id}" inputmode="numeric" maxlength="2" value="${esc(m.court)}" aria-label="Court number" enterkeyhint="done"></label>
       <div class="teams">
-        <div class="t ${aw ? "win" : ""}">${esc(team(m.a))}</div><input id="a-${m.id}" inputmode="numeric" maxlength="2" value="${m.sa ?? ""}" placeholder="–">
-        <div class="t ${bw ? "win" : ""}">${esc(team(m.b))}</div><input id="b-${m.id}" inputmode="numeric" maxlength="2" value="${m.sb ?? ""}" placeholder="–">
-        <div class="mfoot"><span class="small muted">${fin ? (m.by ? `From ${esc(m.by)}` : "Final") : rep ? `${esc(rep.payload?.by || "A player")} says ${rep.payload?.mine}–${rep.payload?.theirs}` : "No score yet"}</span>
+        <div class="t ${aw ? "win" : ""}">${side(m, m.a)}${r.playoff && !m.bronze ? Next.pips(ev, r, m.a) : ""}</div><input id="a-${m.id}" inputmode="numeric" maxlength="2" value="${m.sa ?? ""}" placeholder="–">
+        <div class="t ${bw ? "win" : ""}">${side(m, m.b)}${r.playoff && !m.bronze ? Next.pips(ev, r, m.b) : ""}</div><input id="b-${m.id}" inputmode="numeric" maxlength="2" value="${m.sb ?? ""}" placeholder="–">
+        <div class="mfoot"><span class="small muted">${m.bronze ? "<b>3rd place</b> · " : ""}${fin ? (m.by ? `From ${esc(m.by)}` : "Final") : rep ? `${esc(rep.payload?.by || "A player")} says ${rep.payload?.mine}–${rep.payload?.theirs}` : "No score yet"}</span>
           <button class="btn sm" data-save="${esc(m.id)}">${fin ? "Fix" : "Save"}</button></div>
       </div></div>`;
   }).join("");
-  const allDone = ev.rounds.every(x => playable(x).every(isDone));
-  return `${chips}<div class="card"><div class="row"><h2 class="disp" style="margin:0">${esc(r.title)}</h2>
+  const allDone = ev.rounds.every(x => playable(x).every(isDone)), po = ev.rounds.some(x => x.playoff), cup = po && window.Next ? Next.series(ev) : null, canPo = isWeb() && !ev.finished && window.Playoff;
+  return `${chips}${cup?.winner ? `<div class="card cup"><div class="cond goldtext">🏆 Champions</div><div class="disp" style="font-size:34px;margin-top:4px">${esc(team(cup.winner))}</div><p class="muted" style="margin:6px 0 0">Beat ${esc(team(cup.loser))} ${cup.best > 1 ? `${Math.max(cup.wa, cup.wb)} games to ${Math.min(cup.wa, cup.wb)}` : esc(cup.scores[0])}${cup.third ? `. 3rd: ${esc(team(cup.third))}` : ""}</p></div>` : ""}<div class="card"><div class="row"><h2 class="disp" style="margin:0">${esc(r.title)}</h2>
       ${done ? `<span class="pill lime">Done</span>` : i === cur ? `<span class="pill">Now</span>` : `<span class="pill">${i < cur ? "Earlier" : "Up next"}</span>`}</div>
       ${control}
       ${isWeb() && !ev.finished && window.Next && ev.rounds.length > 1 ? `<div class="row small" style="margin-top:12px;gap:12px"><span class="muted">${ev.auto === false ? "You send each round yourself." : "After the last score, the next round goes to every phone by itself."}</span><button class="btn ghost sm" id="auto" style="flex:none" aria-pressed="${ev.auto !== false}">Auto-send: ${ev.auto === false ? "Off" : "On"}</button></div>` : ""}</div>
     ${games}
-    <p class="small muted" style="margin:4px 2px 10px">Wrong court? Tap its number and type the right one.</p>
+    <p class="small muted" style="margin:4px 2px 10px">Wrong court? Tap its number.${swaps && !done ? " Wrong player? Tap a name to swap." : ""}</p>
     ${byes.length ? `<p class="small muted">Sitting out: ${esc(byes.map(nm).join(", "))}</p>` : ""}
     ${isWeb() && !ev.finished && window.Assist ? `<button class="btn ghost" id="assist"><span style="color:var(--lime)">✦</span> Change the event</button><p class="small muted" style="margin:6px 2px 12px">Say it in your words: "${esc(nm(ev.players[0].id).split(" ")[0])} has to leave after round 3" or "12 minute games."</p>` : ""}
     <button class="btn ghost" id="sharewatch">Share a link to watch live</button>
     <div class="row" style="margin-top:12px"><button class="btn ghost sm" id="shift">Change court numbers</button>
-      ${isWeb() && !ev.finished && !fmt().ladder && ev.format !== "league" ? `<button class="btn ghost sm" id="more">Add a round</button>` : ""}</div>
+      ${isWeb() && !ev.finished && !fmt().ladder && ev.format !== "league" && !po ? `<button class="btn ghost sm" id="more">Add a round</button>` : ""}</div>
+    ${canPo && !(allDone && !po) && !cup?.winner ? `<button class="btn ghost" id="playoff">🏆 ${po ? "Change the playoffs" : "Add playoffs"}</button>` : ""}
     ${allDone && isWeb() && !ev.finished ? `<div class="card">
-        ${fmt().ladder ? `<p style="margin:0">Round ${ev.rounds.length} is in. Winners move up, losers move down.</p><button class="btn" id="nextladder">Make Round ${ev.rounds.length + 1}</button>`
+        ${po ? "" : fmt().ladder ? `<p style="margin:0">Round ${ev.rounds.length} is in. Winners move up, losers move down.</p><button class="btn" id="nextladder">Make Round ${ev.rounds.length + 1}</button>`
           : ev.format === "league" ? `<p style="margin:0">This week is done. 🎉 Standings carry over to next week.</p><button class="btn" id="nextweek">Start next week</button>`
           : `<p style="margin:0">Every game has a score. 🎉</p>`}
-        <button class="btn ${fmt().ladder || ev.format === "league" ? "ghost" : ""}" id="finish2">${ev.format === "league" ? "Finish the season and send recaps" : "Mark finished and send the recap"}</button></div>` : ""}
+        <button class="btn ${!po && (fmt().ladder || ev.format === "league") ? "ghost" : ""}" id="finish2">${ev.format === "league" ? "Finish the season and send recaps" : "Mark finished and send the recap"}</button>
+        ${canPo && !po ? `<button class="btn ghost" id="playoff">🏆 Add playoffs</button><p class="small muted" style="margin:8px 0 0">One last game, a best of 3 or semifinals. You pick who's in.</p>` : ""}</div>` : ""}
 `;
 }
 
@@ -774,11 +790,11 @@ function playersTab() {
 }
 
 function standingsTab() {
-  const rows = standings();
+  const rows = standings(), rk = ranked();
   return `<div class="card"><div class="cond" style="color:var(--lime)">Standings</div>
     <table><tr class="small muted"><td class="n">#</td><td>${teamStandings(ev) ? "Team" : "Player"}</td><td class="r">W–L</td><td class="r">PF</td><td class="r">+/−</td></tr>
-    ${rows.map((x, i) => { const d = x.pf - x.pa; return `<tr data-k="${esc(x.ids.join("+"))}"><td class="n">${i + 1}</td><td>${esc(team(x.ids))}</td><td class="r">${x.w}–${x.l}</td><td class="r muted">${x.pf}</td><td class="r ${d >= 0 ? "pos" : "neg"}">${sign(d)}</td></tr>`; }).join("")}
-    </table><p class="small muted" style="margin-bottom:0">Ranked by wins, then point differential.</p></div>`;
+    ${rows.map((x, i) => { const d = x.pf - x.pa; return `<tr data-k="${esc(x.ids.join("+"))}"><td class="n">${rk.places[i]}</td><td>${esc(team(x.ids))}${rk.champs && rk.places[i] === 1 ? " 🏆" : ""}</td><td class="r">${x.w}–${x.l}</td><td class="r muted">${x.pf}</td><td class="r ${d >= 0 ? "pos" : "neg"}">${sign(d)}</td></tr>`; }).join("")}
+    </table><p class="small muted" style="margin-bottom:0">${rk.champs ? "Playoff teams first, then wins and point differential. Records don't include the playoffs." : "Ranked by wins, then point differential."}</p></div>`;
 }
 
 function moreTab() {
@@ -816,7 +832,7 @@ function wire() {
   if ($("rounds")) $("rounds").onclick = e => { const b = e.target.closest("button"); if (b) { viewRound = +b.dataset.i; render(); } };
   const cur = currentRound(), r = ev.rounds[shownIndex()];
   if ($("send")) $("send").onclick = () => isWeb()
-    ? change(s => { s.rounds[cur].sent = true; s.rounds[cur].sentAt = new Date().toISOString(); }, "Pairings sent to players").then(ok => ok && show?.served())
+    ? change(s => { s.rounds[cur].sent = true; s.rounds[cur].sentAt = new Date().toISOString(); }, "Pairings sent to players").then(ok => ok && moment(ev.rounds[cur]))
     : ask({ type: "send", round: ev.rounds[cur].id });
   if ($("auto")) $("auto").onclick = () => { const to = ev.auto === false; change(s => { s.auto = to; }, to ? "Rounds send by themselves" : "You'll send each round yourself"); };
   if ($("resend")) $("resend").onclick = () => isWeb()
@@ -857,7 +873,10 @@ function wire() {
     if (next) { s.rounds.push(next); viewRound = null; }
   }, "Next round is ready");
   if ($("nextweek")) $("nextweek").onclick = () => weekSheet();
-  const helper = { ev: () => ev, change, store, esc, toast, newID: uid };
+  const helper = { ev: () => ev, change, store, esc, toast, newID: uid, courtList, standings, teams: () => fmt().teams, view: () => { viewRound = null; } };
+  helper.playoff = window.Playoff ? () => Playoff.open(helper) : null;
+  if ($("playoff")) $("playoff").onclick = helper.playoff;
+  document.querySelectorAll("[data-swap]").forEach(b => b.onclick = () => Playoff.swap(helper, b.dataset.swap, b.dataset.who.split(",")));
   if ($("assist")) $("assist").onclick = () => Assist.open(helper);
   if ($("setto")) $("setto").onchange = e => change(s => { s.target = +e.target.value; }, `Games to ${e.target.value}`);
   if ($("setby")) $("setby").onchange = e => change(s => { s.winBy = +e.target.value; }, `Win by ${e.target.value}`);
@@ -983,7 +1002,7 @@ function recapData() {
       us.filter(x => x !== p).forEach(x => (partners[p] = partners[p] || new Set()).add(first(x)));
     }));
   }));
-  const placeOf = id => rows.findIndex(x => x.ids.includes(id)) + 1;
+  const rk = ranked(), placeOf = id => rk.places[rows.findIndex(x => x.ids.includes(id))] || 0;
   const close = games.filter(({ m }) => Math.abs(m.sa - m.sb) <= 2).sort((x, y) => (y.m.sa + y.m.sb) - (x.m.sa + x.m.sb))[0];
   const hot = ev.players.map(p => [p, streak[p.id] || 0]).sort((a, b) => b[1] - a[1])[0];
   const head = (pl, row) => pl === 1 ? "Champion of the night" : pl === 2 ? "Runner-up" : pl === 3 ? "On the podium"
@@ -992,7 +1011,7 @@ function recapData() {
     eventID: EV, name: ev.name, date: new Date(ev.date).getTime() / 1000 - 978307200, location: ev.location || "", host: ev.host || "",
     games: games.length, points: games.reduce((s, { m }) => s + m.sa + m.sb, 0),
     playerCount: ev.players.filter(p => log[p.id]).length,
-    podium: rows.slice(0, 3).map(x => team(x.ids)),
+    podium: rk.podium.map(team),
     matchOfNight: close ? (() => { const w = close.m.sa > close.m.sb; return `${team(w ? close.m.a : close.m.b)} ${Math.max(close.m.sa, close.m.sb)}–${Math.min(close.m.sa, close.m.sb)} over ${team(w ? close.m.b : close.m.a)}`; })() : null,
     matchLine: close ? `${close.r.title}, court ${close.m.court}` : null,
     hottest: hot && hot[1] >= 3 ? `${hot[0].name} won ${hot[1]} straight` : null,
@@ -1028,7 +1047,7 @@ async function finish(btn) {
   await change(s => { s.finished = true; }, "Recap sent to every player 🏆");
   book?.sync();
   tab = "standings"; render();
-  show?.podium(standings().slice(0, 3).map(x => team(x.ids)), ev.name);
+  show?.podium(ranked().podium.map(team), ev.name);
 }
 
 // ── Start ─────────────────────────────────────────────────────────────────────

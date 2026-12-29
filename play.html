@@ -92,8 +92,8 @@
   <p class="small muted" style="text-align:center;margin-top:28px">PB1 on the web · <a href="#" id="getapp">Get the iPhone app</a> · <a href="run.html">Run an event</a><br><a href="#" id="showset"></a></p>
 </main>
 <script src="try.js?v=1"></script>
-<script src="next.js?v=1"></script>
-<script src="show.js?v=2"></script>
+<script src="next.js?v=3"></script>
+<script src="show.js?v=3"></script>
 <script>
 (() => {
   const params = new URLSearchParams(location.search);
@@ -202,13 +202,14 @@ async function loadWebState() {
   const up = x => String(x).toUpperCase();
   st.players.forEach(p => p.id = up(p.id));
   st.rounds.forEach(r => r.matches.forEach(m => { m.id = up(m.id); m.a = m.a.map(up); m.b = m.b.map(up); }));
-  if (window.Next?.on(st)) { Next.fill(st, await sbGet(`event=eq.${EVENT.toLowerCase()}&kind=eq.score&select=player,match,payload,created_at&order=created_at.asc`)); Next.send(st); }
+  if (window.Next?.on(st)) { Next.fill(st, await sbGet(`event=eq.${EVENT.toLowerCase()}&kind=eq.score&select=player,match,payload,created_at&order=created_at.asc`)); Next.grow(st); Next.send(st); }
   return webState = st;
 }
 function webCalls(pid) {
   const st = webState; if (!st) return [];
   const sent = st.rounds.filter(r => r.sent);
-  const r = sent[sent.length - 1]; if (!r) return [];
+  // In the playoffs, people who are out keep their last game.
+  const r = [...sent].reverse().find(r => !r.playoff || r.matches.some(x => x.a.includes(pid) || x.b.includes(pid))); if (!r) return [];
   const m = r.matches.find(x => x.a.includes(pid) || x.b.includes(pid)); if (!m) return [];
   const name = id => (st.players.find(p => p.id === id)?.name || "?").split(" ")[0];
   const at = r.sentAt || st.updated || new Date().toISOString();
@@ -217,19 +218,20 @@ function webCalls(pid) {
   const ends = st.timed && r.startedAt ? new Date(new Date(r.startedAt).getTime() + (st.timed + (r.extra || 0)) * 60000).toISOString() : null;
   const final = m.sa != null && m.sb != null ? (onA ? `${m.sa}–${m.sb}` : `${m.sb}–${m.sa}`) : null;
   return [{ id: m.id, eventID: st.id, eventName: st.name, round: r.title, court: m.court,
-            partners: us.filter(x => x !== pid).map(name), opponents: them.map(name), at, endsAt: ends, final }];
+            partners: us.filter(x => x !== pid).map(name), opponents: them.map(name), at, endsAt: ends, final, playoff: !!r.playoff, target: r.playoff?.target, winBy: r.playoff?.winBy }];
 }
 function webStandings(st) {
   const fixed = st.format === "fixed" || st.format === "drop", rows = {};
   const touch = ids => { const k = [...ids].sort().join("+"); return rows[k] = rows[k] || { ids, w: 0, l: 0, pf: 0, pa: 0 }; };
   if (!fixed) st.players.forEach(p => rows[p.id] = { ids: [p.id], w: 0, l: 0, pf: 0, pa: 0 });
-  st.rounds.forEach(r => r.matches.forEach(m => {
+  st.rounds.filter(r => !r.playoff).forEach(r => r.matches.forEach(m => {
     if (m.bye || m.sa == null || m.sb == null) return;
     [[m.a, m.sa, m.sb], [m.b, m.sb, m.sa]].forEach(([ids, mine, theirs]) =>
       (fixed ? [touch(ids)] : ids.map(i => rows[i]).filter(Boolean)).forEach(x => { x.pf += mine; x.pa += theirs; mine > theirs ? x.w++ : x.l++; }));
   }));
   const name = id => st.players.find(p => p.id === id)?.name || "?";
-  return Object.values(rows).filter(x => x.w + x.l > 0).sort((x, y) => y.w - x.w || (y.pf - y.pa) - (x.pf - x.pa) || y.pf - x.pf)
+  const table = Object.values(rows).filter(x => x.w + x.l > 0).sort((x, y) => y.w - x.w || (y.pf - y.pa) - (x.pf - x.pa) || y.pf - x.pf);
+  return (window.Next ? Next.rank(st, table).rows : table)
     .map(x => [x.ids.map(name).join(" & "), `${x.w}-${x.l}`, String(x.pf - x.pa)]);
 }
 async function loadRoster() {
@@ -330,8 +332,8 @@ function home() {
             <p class="muted">Hang tight. Your court and partner show up here as soon as the organizer sends the round.</p></div>`;
   } else {
     const partners = c.partners?.length ? `You &amp; ${esc(c.partners.join(" & "))}` : "You";
-    body = `<div class="card">
-      <div class="cond small" style="color:var(--lime)">You're up · ${esc(c.round)}</div>
+    body = `<div class="card ${c.playoff ? "cup" : ""}">
+      <div class="cond small ${c.playoff ? "goldtext" : ""}" style="color:var(--lime)">${c.playoff ? "🏆 " : ""}You're up · ${esc(c.round)}</div>
       <div class="court" style="margin-top:8px">
         <div class="num disp"><small>COURT</small><span>${esc(c.court)}</span></div>
         <div class="who">${partners}<span class="vs">vs</span>${esc(c.opponents.join(" & "))}</div>
@@ -343,7 +345,11 @@ function home() {
   const wrap = report ? `<div class="card wrapcard"><div class="cond" style="color:var(--lime)">🏆 That's a wrap!</div>
       <p style="margin:6px 0 0">Your recap is ready: final standings, your stats and the photos.</p>
       <button class="btn" id="openrecap">See your recap</button></div>` : "";
-  $("app").innerHTML = wrap + body + `
+  // The playoffs, for everyone: who's playing for it, or who won it.
+  const po = webState && !report && window.Next && webState.rounds.filter(r => r.playoff && r.sent).pop(), ser = po && Next.series(webState), who = t => t.map(i => (webState.players.find(p => p.id === i)?.name || "?").split(" ")[0]).join(" & ");
+  show?.gold(!!po);
+  const cup = !po ? "" : `<div class="card cup"><div class="cond goldtext">🏆 ${ser.winner ? "Champions" : esc(po.title)}</div>${ser.winner ? `<div class="who" style="font-size:26px;margin-top:4px">${esc(who(ser.winner))}</div>` : po.matches.filter(m => !m.bye).map(m => `<p style="margin:6px 0 0"><b>${esc(who(m.a))}</b>${Next.pips(webState, po, m.a)} vs <b>${esc(who(m.b))}</b>${Next.pips(webState, po, m.b)} <span class="muted">${m.bronze ? "for 3rd, " : ""}court ${esc(m.court)}</span></p>`).join("")}</div>`;
+  $("app").innerHTML = wrap + (ser?.winner ? cup + body : body + cup) + `
     <div class="card" id="standings" style="display:none"></div>
     ${practice ? "" : `<button class="btn ghost" id="sharelive">Let friends watch live</button>`}
     <p class="small muted" style="text-align:center">Not ${esc(me.name)}? <a href="#" id="switch">Change</a></p>`;
@@ -357,7 +363,11 @@ function home() {
   if (ends) tick(ends);
   standings();
   // Your court gets its moment, once per round, even if the round went out while you were still scoring the last one.
-  if (c && !c.final && show?.once(`court-${c.id}`)) show.reveal({ round: c.round, court: c.court, bye: c.bye, us: ["You", ...(c.partners || [])], them: c.opponents || [] });
+  // Playoffs get a walkout, for the crowd too, and the champions get the whole screen.
+  const big = po && !ser.winner && (po.matches.find(m => m.id === c?.id) || po.matches.find(m => !m.bronze && !m.bye));
+  if (ser?.winner) { if (show?.once(`champ-${EVENT}`)) show.champion({ names: who(ser.winner), head: ser.winner.includes(me.id.toUpperCase()) ? "You won it all" : "Champions", sub: webState.name }); }
+  else if (big) { if (!(c?.id === big.id && c.final) && show?.once(`final-${po.id}`)) show.final(Next.walkout(webState, po, big, i => i === me.id.toUpperCase() ? "You" : who([i]))); }
+  else if (c && !c.final && show?.once(`court-${c.id}`)) show.reveal({ round: c.round, court: c.court, bye: c.bye, us: ["You", ...(c.partners || [])], them: c.opponents || [] });
 }
 
 function tick(ends) {
@@ -385,14 +395,15 @@ function scoreboard() {
   const ends = c.endsAt != null ? appDate(c.endsAt) : null;
   keepAwake(true);
   // The show: a run of three sets a side on fire, and one point from winning the lights go down.
-  const target = webState?.target || 11, by = webState?.winBy || 2;
+  const target = c.target || webState?.target || 11, by = c.winBy || webState?.winBy || 2;
   const over = () => Math.max(s.mine, s.theirs) >= target && Math.abs(s.mine - s.theirs) >= by;
+  const poRound = c.playoff && webState?.rounds.find(r => r.matches.some(m => m.id === c.id)), champ = side => { const m = poRound?.matches.find(x => x.id === c.id); if (!m || !side) return false; const mine = m.a.includes(me.id.toUpperCase()), one = (side === "mine") === mine ? m.a[0] : m.b[0]; return window.Next.clinch(webState, poRound, m, one); };
   const mood = () => {
     if (!show) return;
     const up = ends && ends <= Date.now(), lead = s.mine === s.theirs ? null : s.mine > s.theirs ? "mine" : "theirs";
     const near = lead && !over() && s[lead] + 1 >= target && s[lead] + 1 - Math.min(s.mine, s.theirs) >= by;
     const run = s.run || {};
-    show.board({ fire: run.side ? `.side.${run.side === "mine" ? "me" : "them"}` : null, heat: over() ? 0 : run.n || 0, point: near && !up ? `#in-${lead}` : null, word: "Match point" });
+    show.board({ fire: run.side ? `.side.${run.side === "mine" ? "me" : "them"}` : null, heat: over() ? 0 : run.n || 0, point: near && !up ? `#in-${lead}` : null, ...(c.playoff ? { gold: true, word: champ(lead) ? "Championship point" : "Game point", small: champ(lead) ? "One point from the title" : "" } : { word: "Match point" }) });
     $("save").classList.toggle("show-ready", over());
   };
   // Each point goes to people watching the event live, at most every few seconds. Nothing waits for it.
@@ -406,8 +417,8 @@ function scoreboard() {
   const draw = () => {
     const up = ends && ends <= Date.now();
     $("app").innerHTML = `
-      <div class="card">
-        <div class="row"><div class="cond small muted">${esc(c.round)} · Court ${esc(c.court)}</div><a href="#" id="back" class="small">Back</a></div>
+      <div class="card ${c.playoff ? "cup" : ""}">
+        <div class="row"><div class="cond small ${c.playoff ? "goldtext" : "muted"}">${c.playoff ? "🏆 " : ""}${esc(c.round)} · Court ${esc(c.court)}</div><a href="#" id="back" class="small">Back</a></div>
         <div id="clock"></div>
         <div class="board" data-board>
           <div class="side me"><div class="names">${esc(["You", ...(c.partners || [])].join(" & "))}</div>
@@ -502,7 +513,8 @@ async function standings() {
 }
 
 // ── Checking for my court (every few seconds) ────────────────────────────────
-let polling = false;
+let polling = false, lastCup = "";
+const playoffKey = () => webState ? webState.rounds.filter(r => r.playoff).map(r => r.sent + r.matches.map(m => [m.a, m.b, m.sa, m.sb, m.court]).join()).join("|") : "";
 async function poll() {
   if (polling || !me) return; polling = true;
   while (me) {
@@ -511,11 +523,11 @@ async function poll() {
       .sort((a, b) => appDate(a.at) - appDate(b.at));
     const newest = calls[calls.length - 1];
     if (newest) {
-      const changed = newest.id !== lastCallId || String(newest.endsAt) !== String(lastClock) || newest.court !== call?.court || newest.final !== call?.final || String([newest.partners, newest.opponents]) !== String([call?.partners, call?.opponents]);
+      const changed = newest.id !== lastCallId || String(newest.endsAt) !== String(lastClock) || newest.court !== call?.court || newest.final !== call?.final || String([newest.partners, newest.opponents]) !== String([call?.partners, call?.opponents]) || playoffKey() !== lastCup;
       const isNew = newest.id !== lastCallId, was = call;
       call = newest;
       if (changed) {
-        lastCallId = newest.id; lastClock = newest.endsAt;
+        lastCallId = newest.id; lastClock = newest.endsAt; lastCup = playoffKey();
         if (isNew && newest.bye) notify("🪑 Sitting out", `${newest.round}: you sit out this one.`);
         else if (isNew) notify("🏓 You're up!", `Court ${newest.court}: ${["You", ...(newest.partners || [])].join(" & ")} vs ${newest.opponents.join(" & ")}`);
         else if (newest.endsAt != null) notify("⏱ Clock's running!", "Next point wins when time's up.");

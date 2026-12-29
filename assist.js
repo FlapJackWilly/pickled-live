@@ -90,7 +90,7 @@ const cap = s => s.trim().split(/\s+/).map(w => w === lc(w) ? w.replace(/^\p{L}/
 const newNames = s => s.replace(/\b(?:a\s+)?(?:new\s+)?(?:players?|named|called|as\s+well|too|please|to\s+the\s+(?:event|list))\b/gi, " ").split(/,|\band\b|&/i).map(x => x.trim().replace(/[.!?]+$/, "")).filter(x => /^[\p{L}][\p{L}'’. -]{0,38}$/u.test(x) && x.split(/\s+/).length <= 3 && !x.split(/\s+/).every(w => PLAIN.has(lc(w)))).map(cap);
 
 function read(text, s) {
-  const c = { rules:[], add:[], subs:[], notes:[], unsure:[] }, open = s.rounds.filter(r => !played(r)), next = open.length ? roundNo(open[0]) : roundNo(s.rounds[s.rounds.length - 1]) + 1;
+  const c = { rules:[], add:[], subs:[], notes:[], unsure:[] }, open = s.rounds.filter(r => !played(r) && !r.playoff), next = open.length ? roundNo(open[0]) : roundNo(s.rounds[s.rounds.length - 1]) + 1;
   let t = ` ${text} `.replace(/[’‘]/g, "'").replace(/\b(should|do|does|ca|wo|is|are|did|would|could)nt\b/gi, "$1n't").replace(/\s+/g, " ").replace(new RegExp(`\\b(${Object.keys(NUM).join("|")})\\b(?=\\s+(?:more|courts?|rounds?|min|points?))`, "gi"), m => NUM[lc(m)]).replace(/\b(rounds?|court|to) (one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen)\b/gi, (_, a, b) => `${a} ${NUM[lc(b)]}`);
   const inRange = (n, a, b, what) => n >= a && n <= b ? n : (c.notes.push(`${what} can be ${a} to ${b}.`), null);
 
@@ -217,7 +217,7 @@ const freeDraw = s => ["rotating", "league", "fixed"].includes(s.format);
 // Works on a copy. `also` = redraw the round that's already on people's phones too.
 async function plan(ev, c, saved, { also = false, newID, tell } = {}) {
   const s = JSON.parse(JSON.stringify(ev)); s.newID = newID; let rules = saved.map(r => ({ ...r })); const notes = [], name = i => s.players.find(p => p.id === i)?.name || "Someone";
-  const free = r => !played(r) && !r.startedAt && (!r.sent || also), swapAll = (map, from) => s.rounds.filter(r => roundNo(r) >= from).forEach(r => r.matches.forEach(m => { if (done(m) || m.bye && played(r)) return; const f = x => map[x] || x; m.a = m.a.map(f); m.b = (m.b || []).map(f); }));
+  const free = r => !r.playoff && !played(r) && !r.startedAt && (!r.sent || also), swapAll = (map, from) => s.rounds.filter(r => roundNo(r) >= from).forEach(r => r.matches.forEach(m => { if (done(m) || m.bye && played(r)) return; const f = x => map[x] || x; m.a = m.a.map(f); m.b = (m.b || []).map(f); }));
   let redraw = !!c.again;
   if (c.target) s.target = c.target; if (c.winBy) s.winBy = c.winBy; if (c.timed != null) s.timed = c.timed || null; if (c.name) s.name = c.name;
   for (const x of c.subs) { const p = { id:newID(), name:x.name }; s.players.push(p); swapAll({ [x.out]:p.id }, x.from); s.teams = (s.teams || []).map(t => t.map(i => i === x.out ? p.id : i)); rules.push({ kind:"sitOut", players:[x.out], court:0, from:x.from || 1, to:END, quiet:true }, ...(x.from ? [{ kind:"sitOut", players:[p.id], court:0, from:1, to:x.from - 1, quiet:true }] : [])); rules.forEach(r => { if (!r.quiet) r.players = r.players.map(i => i === x.out ? p.id : i); }); notes.push(`${x.name} takes ${name(x.out)}'s spot ${x.from ? `from round ${x.from} on` : "in every game left"}. ${name(x.out)}'s results stay.`); }
@@ -244,8 +244,8 @@ async function plan(ev, c, saved, { also = false, newID, tell } = {}) {
   }
   if (c.dropTo) { while (s.rounds.length > c.dropTo && free(s.rounds[s.rounds.length - 1])) s.rounds.pop(); if (s.rounds.length > c.dropTo) notes.push(`${s.rounds[s.rounds.length - 1].title} is already out, so it stays.`); }
   const added = [];
-  if (c.addRounds) { if (!freeDraw(s)) notes.push("Ladders make the next round from the results, so there's no need to add rounds."); else { const last = s.rounds[s.rounds.length - 1], n0 = roundNo(last), ref = last; for (let k = 1; k <= c.addRounds; k++) { const r = { id:newID(), title:last.title.replace(/\d+\s*$/, n0 + k), sent:false, startedAt:null, extra:0, matches:[{ id:newID(), court:0, bye:true, b:[], a:uniq(ref.matches.flatMap(m => [...m.a, ...(m.b || [])])) }], ...(last.session ? { session:last.session } : {}) }; s.rounds.push(r); added.push(r.id); } } }
-  const held = redraw && s.rounds.filter(r => !played(r) && !free(r)).map(r => r.title);
+  if (c.addRounds) { if (s.rounds.some(r => r.playoff)) notes.push("The playoffs are set, so no rounds were added."); else if (!freeDraw(s)) notes.push("Ladders make the next round from the results, so there's no need to add rounds."); else { const last = s.rounds[s.rounds.length - 1], n0 = roundNo(last), ref = last; for (let k = 1; k <= c.addRounds; k++) { const r = { id:newID(), title:last.title.replace(/\d+\s*$/, n0 + k), sent:false, startedAt:null, extra:0, matches:[{ id:newID(), court:0, bye:true, b:[], a:uniq(ref.matches.flatMap(m => [...m.a, ...(m.b || [])])) }], ...(last.session ? { session:last.session } : {}) }; s.rounds.push(r); added.push(r.id); } } }
+  const held = redraw && s.rounds.filter(r => !r.playoff && !played(r) && !free(r)).map(r => r.title);
   let rep = { problems:[], changed:0, rounds:0 };
   if (freeDraw(s) && (redraw || added.length)) rep = await draw(s, rules, r => free(r) && (redraw || added.includes(r.id)), tell);
   if (held?.length) notes.push(`${list(held)} ${s.rounds.some(r => held.includes(r.title) && r.startedAt) ? "is being played" : "is already on everyone's phone"}, so it stays as it is.`);
@@ -304,7 +304,7 @@ function open(a) {
   const settings = c => [c.name && ["name", `Name: ${c.name}`], c.target && ["target", `Games to ${c.target}`], c.winBy && ["winBy", `Win by ${c.winBy}`], c.timed != null && ["timed", c.timed ? `${c.timed} minute games` : "No clock"], c.courts && ["courts", `${c.courts} court${c.courts === 1 ? "" : "s"}${c.courtNums ? `: ${c.courtNums.join(", ")}` : ""}`], c.addRounds && ["addRounds", `Add ${c.addRounds} round${c.addRounds === 1 ? "" : "s"}`], c.dropTo && ["dropTo", `Stop after round ${c.dropTo}`]].filter(Boolean);
 
   function draw() {
-    const ev = api.ev(), rules = savedRules().map((r, i) => ({ r, i })).filter(x => !x.r.quiet), out = ev.rounds.find(r => !played(r) && r.sent && !r.startedAt), moves = c && (c.rules.length || c.courts || c.add.length);
+    const ev = api.ev(), rules = savedRules().map((r, i) => ({ r, i })).filter(x => !x.r.quiet), out = ev.rounds.find(r => !r.playoff && !played(r) && r.sent && !r.startedAt), moves = c && (c.rules.length || c.courts || c.add.length);
     if (busy) { el.innerHTML = `<h2 class="disp">Change the event</h2><p class="nt" id="wt" role="status">${esc(busy.t)}</p><div class="bar"><i></i></div><p class="nt">Trying lots of pairings to find the best fit.</p>`; return; }
     if (edit) return editor();
     el.innerHTML = `<div class="row"><h2 class="disp">Change the event</h2><button class="x" id="cl">Close</button></div>
@@ -326,7 +326,7 @@ function open(a) {
       ${rules.length ? `<h3 class="cond">Rules for this event</h3>${rules.map(({ r, i }) => `<div class="it"><span>${esc(say(r, name))}</span><button data-es="${i}">Edit</button><button data-xx="${i}" aria-label="Remove">✕</button></div>`).join("")}` : ""}
       ${free ? `<button class="btn ghost" id="self">Pick from a list instead</button>` : ""}
       <p class="nt">Reads your words on this phone. Nothing goes to an AI service.</p>`;
-    const on = (s, f) => el.querySelectorAll(s).forEach(b => b.onclick = () => f(b.dataset, b)), look = () => { result = null; text = q("#ask").value; if (!text.trim()) return q("#ask").focus(); c = read(text, api.ev()); draw(); q("h3")?.scrollIntoView({ block:"start", behavior:"smooth" }); };
+    const on = (s, f) => el.querySelectorAll(s).forEach(b => b.onclick = () => f(b.dataset, b)), look = () => { result = null; text = q("#ask").value; if (!text.trim()) return q("#ask").focus(); if (api.playoff && /\b(play-?offs?|championship|semi-?finals?|finals?|best\s+of\s+(?:3|5|three|five))\b/i.test(text)) { close(); return api.playoff(); } c = read(text, api.ev()); draw(); q("h3")?.scrollIntoView({ block:"start", behavior:"smooth" }); };
     q("#ask").oninput = e => text = e.target.value; q("#cl").onclick = close; q("#read").onclick = look; on("[data-e]", d => { q("#ask").value = d.e; look(); });
     on("[data-er]", d => { edit = { r:{ ...c.rules[+d.er] }, at:+d.er }; draw(); }); on("[data-xr]", d => { c.rules.splice(+d.xr, 1); draw(); }); on("[data-xs]", d => { delete c[d.xs]; if (d.xs === "courts") delete c.courtNums; draw(); }); on("[data-xa]", d => { c.add.splice(+d.xa, 1); draw(); }); on("[data-xb]", d => { c.subs.splice(+d.xb, 1); draw(); });
     on("[data-w]", d => { const u = c.unsure[+d.w]; text = text.replace(new RegExp(`(?<![\\p{L}])${u.said}(?![\\p{L}])`, "iu"), d.n); q("#ask").value = text; look(); });

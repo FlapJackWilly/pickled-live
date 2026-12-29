@@ -296,6 +296,73 @@ function podium(names, title = "", you = "") {
   }));
 }
 
+// ── Playoffs: the lights go down and everything turns gold ────────────────────
+const GOLD = "#ffd34d", GOLDS = [GOLD, "#fff4c2", "#d99a12", "#fff"];
+function cup(g, x, y, s, shine = 0) {                          // a trophy, `s` tall, standing on (x, y)
+  const f = g.createLinearGradient(-s * .4, 0, s * .4, 0); f.addColorStop(0, "#9a6206"); f.addColorStop(.28, "#ffe48a"); f.addColorStop(.5, "#e8a91d"); f.addColorStop(.75, "#fff0b0"); f.addColorStop(1, "#8a5505");
+  g.save(); g.translate(x, y); g.strokeStyle = f; g.lineWidth = s * .055; for (const k of [-1, 1]) { g.beginPath(); g.moveTo(k * s * .27, -s * .9); g.bezierCurveTo(k * s * .56, -s * .94, k * s * .52, -s * .52, k * s * .17, -s * .5); g.stroke(); }
+  const body = () => { g.beginPath(); g.moveTo(-s * .31, -s); g.lineTo(s * .31, -s); g.bezierCurveTo(s * .3, -s * .6, s * .2, -s * .43, s * .055, -s * .38); g.lineTo(s * .055, -s * .24); g.lineTo(s * .19, -s * .17); g.lineTo(-s * .19, -s * .17); g.lineTo(-s * .055, -s * .24); g.lineTo(-s * .055, -s * .38); g.bezierCurveTo(-s * .2, -s * .43, -s * .3, -s * .6, -s * .31, -s); g.closePath(); };
+  g.fillStyle = f; body(); g.fill(); g.fillStyle = "#7a4a03"; g.beginPath(); g.ellipse(0, -s, s * .31, s * .045, 0, 0, 7); g.fill(); g.fillStyle = "#1b1408"; g.fillRect(-s * .25, -s * .17, s * .5, s * .17); g.fillStyle = f; g.fillRect(-s * .15, -s * .125, s * .3, s * .075);
+  ball(g, 0, -s * .72, s * .115, 2.2); g.save(); body(); g.clip(); g.globalCompositeOperation = "lighter"; const X = lerp(-s, s, (shine * .45) % 1); const b = g.createLinearGradient(X - s * .16, 0, X + s * .16, 0); b.addColorStop(0, "transparent"); b.addColorStop(.5, "rgba(255,255,255,.75)"); b.addColorStop(1, "transparent"); g.fillStyle = b; g.fillRect(-s, -s * 1.1, s * 2, s * 1.2); g.restore(); g.restore();
+}
+function rays(g, x, y, r, turn, a, color = GOLD) { g.save(); g.translate(x, y); g.rotate(turn); g.globalAlpha *= a; const f = g.createRadialGradient(0, 0, 0, 0, 0, r); f.addColorStop(0, color); f.addColorStop(1, "transparent"); g.fillStyle = f; for (let i = 0; i < 14; i++) { g.rotate(Math.PI / 7); g.beginPath(); g.moveTo(0, 0); g.lineTo(-r * .1, -r); g.lineTo(r * .1, -r); g.fill(); } g.restore(); }
+function flecks(g, w, h, t, n = 46) { g.save(); for (let i = 0; i < n; i++) { const u = (rnd(i) + t * (.05 + rnd(i + 40) * .09)) % 1, x = (rnd(i + 80) + Math.sin(t * .7 + i) * .02) * w, y = h * (1.04 - u * 1.1); g.globalAlpha = Math.sin(u * Math.PI) * (.35 + .5 * Math.abs(Math.sin(t * 2.4 + i))); g.fillStyle = GOLDS[i % 3]; g.beginPath(); g.arc(x, y, 1 + rnd(i + 120) * 2.4, 0, 7); g.fill(); } g.restore(); }
+const plate = (g, w, H, color) => { g.fillStyle = color; g.beginPath(); g.moveTo(w * .05 + 14, 0); g.lineTo(w * .95 + 6, 0); g.lineTo(w * .95 - 14, H); g.lineTo(w * .05 - 6, H); g.closePath(); g.fill(); g.strokeStyle = GOLD; g.lineWidth = 3; g.stroke(); };
+
+// The walkout: dark arena, two gold spotlights find the trophy, then both teams are called out.
+// { title, sub, us, them, court, small }
+function final(o) {
+  ready(safe(() => {
+    const END = 7, OUT = 6.5;
+    scene(END, (t, g, w, h) => {
+      const gone = part(t, OUT, END), cx = w / 2, HIT = 1.55, hit = t - HIT, up = out3(part(t, 2.5, 3.05)), S = Math.min(h * .27, w * .56, 250), base = lerp(h * .55, h * .35, up), size = S * lerp(1, .74, up);
+      g.save(); g.globalAlpha = 1 - gone; g.fillStyle = `rgba(4,3,2,${part(t, 0, .35)})`; g.fillRect(0, 0, w, h);
+      const kick = hit > 0 ? Math.exp(-hit * 7) * 12 : 0; g.translate(Math.sin(t * 70) * kick, Math.cos(t * 62) * kick);
+      // The spotlights hunt, then lock on.
+      const lock = out3(part(t, .35, 1.4)), lit = part(t, .3, .6); g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha *= lit;
+      for (const k of [-1, 1]) { const x = lerp(cx - k * w * .42 + Math.sin(t * 5 + k) * w * .12, cx, lock), y = base; const f = g.createLinearGradient(cx + k * w * .55, 0, x, y); f.addColorStop(0, "rgba(255,225,140,.55)"); f.addColorStop(1, "rgba(255,205,90,.12)"); g.fillStyle = f; g.beginPath(); g.moveTo(cx + k * w * .55 - 8, -20); g.lineTo(cx + k * w * .55 + 8, -20); g.lineTo(x + S * .62, y); g.lineTo(x - S * .62, y); g.fill(); }
+      g.restore(); g.save(); g.globalAlpha *= lit * .8; g.translate(cx, base); g.scale(1, .2); glow(g, 0, 0, w * .55, "rgba(255,205,90,.6)", 1); g.restore();
+      if (hit > 0) { rays(g, cx, base - size * .6, Math.max(w, h) * .8, t * .16, .26 * part(hit, 0, .5)); glow(g, cx, base - size * .6, w * .7, "rgba(255,205,90,.5)", 1); }
+      // The trophy rises out of the dark.
+      const r = part(t, .95, HIT); if (r > 0) { g.save(); g.globalAlpha *= part(r, 0, .4); cup(g, cx, base + (1 - back(r)) * S * .55, size, hit); g.restore(); }
+      if (hit > 0) { ring(g, cx, base - size * .6, 30 + hit * w * 1.2, 12 * (1 - part(hit, 0, .7)), 1 - part(hit, 0, .7), GOLD); dust(g, cx, base - size * .6, part(hit, 0, 1), 44, w * .75, 6, GOLDS); if (hit < .12) { g.fillStyle = `rgba(255,240,200,${.7 * (1 - hit / .12)})`; g.fillRect(-w, -h, w * 3, h * 3); } flecks(g, w, h, t); }
+      // What this is.
+      const ti = part(hit, .05, .38); if (ti > 0) { const y = lerp(h * .7, h * .43, up), z = lerp(3.2, 1, out3(ti)); g.save(); g.globalAlpha *= ti; g.translate(cx, y); g.scale(z, z); text(g, o.title || "The final", 0, 0, Math.min(86, w * .19), { color: GOLD, max: w * .9 }); g.restore(); const q = part(hit, .4, .7); if (q > 0) { g.save(); g.globalAlpha *= q; text(g, o.sub || "", cx, y + Math.min(58, w * .13), Math.min(28, w * .066), { max: w * .88 }); g.restore(); } }
+      // The walkout.
+      const H = Math.min(78, h * .1), y1 = h * .56, side = (y, s, color, at, from) => { const p = part(t, at, at + .5); if (p <= 0) return; g.save(); g.translate((1 - out3(p)) * from * (w + 90), y); plate(g, w, H, color); const x = lerp(-w * .3, w * 1.3, part(t, at + .4, at + 1.3)); g.save(); g.clip(); const b = g.createLinearGradient(x - 60, 0, x + 60, 0); b.addColorStop(0, "transparent"); b.addColorStop(.5, "rgba(255,255,255,.45)"); b.addColorStop(1, "transparent"); g.fillStyle = b; g.fillRect(0, 0, w, H); g.restore(); text(g, s, cx, H / 2 + 2, H * .56, { max: w * .78 }); g.restore(); };
+      side(y1, o.us, "#1f4fd0", 3, -1); side(y1 + H + 48, o.them, "#d9470f", 3.65, 1);
+      const v = part(t, 4.2, 4.45); if (v > 0) { g.save(); g.translate(cx, y1 + H + 24); g.scale(lerp(4, 1, out3(v)), lerp(4, 1, out3(v))); g.globalAlpha *= v; text(g, "VS", 0, 1, 36, { color: GOLD }); g.restore(); dust(g, cx, y1 + H + 24, part(t, 4.42, 5.1), 22, 130, 3, GOLDS); }
+      const c = part(t, 4.6, 4.95); if (c > 0) { g.save(); g.globalAlpha *= c; const y = y1 + H * 2 + 48 + Math.min(54, h * .06); text(g, `Court ${o.court}`, cx, y + (1 - out3(c)) * 30, Math.min(48, w * .11), { color: "#fff" }); if (o.small) text(g, o.small, cx, y + Math.min(40, h * .045), Math.min(22, w * .055), { color: "#e9dcb4", italic: false, weight: 700, max: w * .88 }); g.restore(); }
+      g.restore();
+    }, { skip: OUT, cues: [[.35, 40], [.9, 40], [1.55, [90, 40, 140]], [3.2, 30], [3.85, 30], [4.42, 70]], label: "final" });
+  }));
+}
+// It's over: gold bursts, the trophy goes up, and the winners' names fill the screen. { names, sub, head }
+function champion(o) {
+  ready(safe(() => {
+    const END = 7.4, OUT = 6.9, HIT = 1.1, who = String(o.names || "").split(" & ");
+    scene(END, (t, g, w, h) => {
+      const gone = part(t, OUT, END), cx = w / 2, hit = t - HIT, S = Math.min(h * .33, w * .66, 300), base = h * .47; g.save(); g.globalAlpha = 1 - gone; g.fillStyle = `rgba(4,3,2,${part(t, 0, .3)})`; g.fillRect(0, 0, w, h);
+      const kick = hit > 0 ? Math.exp(-hit * 6) * 16 : 0; g.translate(Math.sin(t * 72) * kick, Math.cos(t * 64) * kick);
+      if (hit < 0) { const u = part(t, .2, HIT), R = 60 * (1 - u) + 4; glow(g, cx, base - S * .55, R * 5, "rgba(255,215,110,.9)", u); for (let i = 0; i < 26; i++) { const a = rnd(i) * 6.28, d = (1 - in3(u)) * w * (.4 + rnd(i + 9) * .5); g.save(); g.globalAlpha *= u; g.fillStyle = GOLDS[i % 4]; g.beginPath(); g.arc(cx + Math.cos(a + u * 2) * d, base - S * .55 + Math.sin(a + u * 2) * d, 2.5, 0, 7); g.fill(); g.restore(); } }
+      else {
+        const on = part(hit, 0, .5); rays(g, cx, base - S * .55, Math.max(w, h), t * .22, .42 * on); rays(g, cx, base - S * .55, Math.max(w, h) * .8, -t * .13, .22 * on, "#fff4c2"); glow(g, cx, base - S * .55, w * .85, "rgba(255,200,70,.6)", on);
+        cup(g, cx, base - Math.sin(hit * 1.7) * 5, S * back(part(hit, 0, .4)), hit);
+        ring(g, cx, base - S * .55, 30 + hit * w * 1.4, 16 * (1 - part(hit, 0, .8)), 1 - part(hit, 0, .8), GOLD); ring(g, cx, base - S * .55, hit * w * .9, 7, .8 - hit, "#fff");
+        // Fireworks, left and right.
+        [[.18, .16, .5], [.82, .2, .95], [.28, .34, 1.6], [.76, .1, 2.2], [.14, .28, 3], [.86, .33, 3.7]].forEach(([x, y, at], i) => { const f = part(hit, at, at + 1.1); if (f > 0 && f < 1) { dust(g, x * w, y * h, f, 30, w * .27, i * 31, [GOLDS[i % 3], "#fff", i % 2 ? BLUE : LIME]); if (f < .12) glow(g, x * w, y * h, 90, "rgba(255,240,190,.9)", 1 - f / .12); } });
+        const p = part(hit, .3, .62), y = h * .56; if (p > 0) { g.save(); g.globalAlpha *= p; g.translate(cx, y); const z = lerp(3, 1, out3(p)); g.scale(z, z); text(g, o.head || "Champions", 0, 0, Math.min(92, w * .2), { color: GOLD, max: w * .92 }); g.restore(); }
+        const N = Math.min(66, w * .15); who.forEach((s, i) => { const q = part(hit, .75 + i * .22, 1.1 + i * .22); if (q > 0) { g.save(); g.globalAlpha *= q; text(g, s, cx + (1 - out3(q)) * (i % 2 ? 1 : -1) * w * .5, y + Math.min(92, w * .21) + i * N * 1.08, N, { max: w * .9 }); g.restore(); } });
+        const q = part(hit, 1.5, 1.9); if (q > 0 && o.sub) { g.save(); g.globalAlpha *= q; text(g, o.sub, cx, y + Math.min(92, w * .21) + who.length * N * 1.08 + 8, Math.min(28, w * .066), { color: "#e9dcb4", max: w * .88 }); g.restore(); }
+        rain(g, w, h, hit, 130); if (hit < .16) { g.fillStyle = `rgba(255,240,200,${.9 * (1 - hit / .16)})`; g.fillRect(-w, -h, w * 3, h * 3); }
+      }
+      g.restore();
+    }, { skip: OUT, cues: [[.3, 30], [.6, 30], [.85, 30], [1.1, [160, 60, 90, 60, 260]]], label: "champion" });
+  }));
+}
+// The whole page dresses up while a playoff game is on.
+const gold = v => { air(); document.body.classList.toggle("gold", !!v); };
+
 // ── While a game is being scored ──────────────────────────────────────────────
 // Fire for a run of points, and match point with the lights down. It sits over the board but never takes a tap.
 const heart = (() => { const o = []; let t = .6; for (let i = 0; i < 24; i++) { o.push(t); t += Math.max(.8, 1.6 - .06 * i); } return o; })();
@@ -313,7 +380,8 @@ function board(state) {                                       // { fire: selecto
   const now = performance.now(), was = mood;
   if (!on() || !state) { mood = { fire: null, heat: 0, point: null, since: 0, down: 0, up: 0 }; return; }
   mood = { fire: state.heat >= 3 ? state.fire : null, heat: state.heat, point: state.point || null, since: now, down: was.point && state.point ? was.down : now, up: was.point && !state.point ? now : 0 };
-  if (mood.point && !was.point && state.word) slam(state.word);
+  if (mood.point && !was.point && state.word) state.gold ? slam(state.word, { color: GOLD, small: state.small || "", secs: 1.9 }) : slam(state.word);
+  mood.gold = !!state.gold;
   if (mood.fire && !was.fire) { const r = document.querySelector(mood.fire)?.getBoundingClientRect(); if (r) burst(r.left + r.width / 2, r.bottom - 30, ["#ff7a1e", "#ffd04a", "#fff"], 30); buzz([30, 40, 60]); }
   if ((mood.fire || mood.point || mood.up) && !arena) startArena();
 }
@@ -330,7 +398,7 @@ function startArena() {
     if (point && !document.querySelector(".sheet")) {
       const r = point.getBoundingClientRect(), dim = part(now - mood.down, 0, 700), beat = now - mood.since < 26000 ? pulse((now - mood.since) / 1000) : 0, x = r.left + r.width / 2 + Math.sin(now / 1100) * 6, y = r.top + r.height / 2, R = (Math.max(r.width, r.height) * .75 + 24 + beat * 22) * (2.4 - 1.4 * dim) * 1.5;
       const f = g.createRadialGradient(x, y, R * .42, x, y, R); f.addColorStop(0, "transparent"); f.addColorStop(1, `rgba(0,0,0,${.56 * dim})`); g.fillStyle = f; g.fillRect(0, 0, w, h);
-      g.save(); g.globalCompositeOperation = "lighter"; const b = g.createLinearGradient(0, 0, 0, y + R * .3); b.addColorStop(0, `rgba(190,210,255,${.24 * dim})`); b.addColorStop(1, "transparent"); g.fillStyle = b; g.beginPath(); g.moveTo(x + 40, 0); g.lineTo(x + 76, 0); g.lineTo(x + R * .62, y + R * .3); g.lineTo(x - R * .62, y + R * .3); g.fill(); g.restore();
+      g.save(); g.globalCompositeOperation = "lighter"; const b = g.createLinearGradient(0, 0, 0, y + R * .3); b.addColorStop(0, mood.gold ? `rgba(255,215,110,${.42 * dim})` : `rgba(190,210,255,${.24 * dim})`); b.addColorStop(1, "transparent"); g.fillStyle = b; g.beginPath(); g.moveTo(x + 40, 0); g.lineTo(x + 76, 0); g.lineTo(x + R * .62, y + R * .3); g.lineTo(x - R * .62, y + R * .3); g.fill(); g.restore();
       if (beat > .02) { const e = g.createRadialGradient(w / 2, h / 2, Math.max(w, h) * .3, w / 2, h / 2, Math.max(w, h) * .62); e.addColorStop(0, "transparent"); e.addColorStop(1, `rgba(255,40,20,${Math.min(.7, .6 * beat) * dim})`); g.fillStyle = e; g.fillRect(0, 0, w, h); }
     }
     if (fire) {
@@ -392,6 +460,16 @@ css.textContent = `
 .show-air i{position:absolute;top:-12%;width:46vmax;height:120%;margin-left:-23vmax;transform-origin:50% 0;background:linear-gradient(180deg,rgba(185,210,255,.26),transparent 72%);clip-path:polygon(47% 0,53% 0,100% 100%,0 100%);-webkit-mask-image:linear-gradient(90deg,transparent,#000 50%,transparent);mask-image:linear-gradient(90deg,transparent,#000 50%,transparent);will-change:transform;animation:showsway 13s ease-in-out infinite alternate}
 .show-air i:nth-child(1){left:8%;animation-duration:15s}.show-air i:nth-child(2){left:50%;opacity:.6;animation-duration:19s;animation-delay:-7s}.show-air i:nth-child(3){left:92%;animation-duration:17s;animation-delay:-4s}
 @keyframes showsway{from{transform:rotate(-15deg)}to{transform:rotate(15deg)}}
+body{--gold:#ffd34d}
+.show-air::after{content:"";position:absolute;inset:0;background:radial-gradient(130% 70% at 50% 0,#6b4a08,#1c1303 48%,#0b0b0e 78%);opacity:0;transition:opacity 1.2s}
+.show-air i{z-index:1}body.gold .show-air::after{opacity:1}body.gold .show-air i{background:linear-gradient(180deg,rgba(255,213,110,.34),transparent 72%)}
+body.gold .card:not(.plain),body.gold .panel{border-top-color:var(--gold)}
+.cup{position:relative;overflow:hidden;background:linear-gradient(180deg,#3b2a07,#17120a)!important;box-shadow:0 0 0 1.5px rgba(255,211,77,.65),0 10px 40px rgba(255,190,50,.18)}
+.cup>.ct,.cup>.n,.cup .num{background:linear-gradient(135deg,#ffe99a,#ffc933 45%,#d9930c)!important;color:#000!important}
+body.show-on .cup::after{content:"";position:absolute;inset:-20% auto -20% 0;width:36%;background:linear-gradient(100deg,transparent,rgba(255,240,190,.26),transparent);transform:translateX(-140%) skewX(-14deg);animation:cupshine 4.6s ease-in-out infinite;pointer-events:none}@keyframes cupshine{55%,100%{transform:translateX(420%) skewX(-14deg)}}
+.pips{display:inline-flex;gap:5px;margin-left:9px;vertical-align:middle}.pips i{width:11px;height:11px;border-radius:50%;border:2px solid var(--gold,#ffd34d);display:inline-block;animation:none!important;background:transparent}.pips i.on{background:var(--gold,#ffd34d);box-shadow:0 0 9px rgba(255,211,77,.8)}
+.goldtext{color:var(--gold,#ffd34d)!important}
+@media(prefers-reduced-motion:reduce){body:not(.show-on) .cup::after{animation:none}}
 body.show-on{background:transparent!important}
 body.show-on button:active,body.show-on .btn:active{transform:scale(.96)}
 body.show-on button,body.show-on .btn{transition:transform .12s}
@@ -407,7 +485,7 @@ function air() {
 // Each of these only once per phone, however often the page is opened.
 const once = k => { const l = mem.get("pb1.show.seen") || []; if (l.includes(k)) return false; l.push(k); mem.set("pb1.show.seen", l.slice(-80)); return true; };
 
-const api = { reveal, slam, checkedIn, deal, served, finish, podium, board, hit, pop, flip, race, count, enter, wipe, air, burst };
+const api = { final, champion, gold, reveal, slam, checkedIn, deal, served, finish, podium, board, hit, pop, flip, race, count, enter, wipe, air, burst };
 const Show = {}; for (const k in api) Show[k] = safe(api[k]);
 Show.on = on; Show.once = k => { try { return once(k); } catch { return false; } };
 Show.set = safe(v => { mem.set(KEY, v); air(); });
