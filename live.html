@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-old>
 <head>
 <meta charset="utf-8">
 <script>if(location.protocol==="http:"&&/(^|\.)playpb1\.com$/.test(location.hostname))location.replace("https://playpb1.com"+location.pathname+location.search+location.hash)</script>
@@ -21,10 +21,12 @@
    LAYOUT: one screen, scores flank the court, stacks on phones */
 :root{color-scheme:dark;--bg:#0b0d0c;--ink:#f2f5ef;--dim:#9aa39a;--lime:#c8f03c;--a:#4aa3ff;--b:#ff8a3d}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Barlow",system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--fb,"Barlow",system-ui,sans-serif);min-height:100vh;display:flex;flex-direction:column}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700&family=Barlow+Condensed:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="looks.css?v=1">
+<script src="looks.js?v=1"></script>
 </head>
 <body>
 <style>

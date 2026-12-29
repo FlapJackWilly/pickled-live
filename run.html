@@ -17,71 +17,71 @@
 <style>
   :root { --lime:#d4f53d; --ink:#0b0b0e; --steel:#24242e; --panel:#16161c; --dim:#9a9aa6; --a:#2e6bff; --b:#ff5a1f; --red:#eb1f29; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html, body { margin:0; background:var(--ink); color:#fff; font:16px/1.4 "Barlow", system-ui, sans-serif; min-height:100%; }
+  html, body { margin:0; background:var(--ink); color:var(--tx,#fff); font:16px/1.4 var(--fb,"Barlow", system-ui, sans-serif); min-height:100%; }
   body { padding:env(safe-area-inset-top) 16px calc(90px + env(safe-area-inset-bottom)); }
   main { max-width:720px; margin:0 auto; }
-  .cond { font-family:"Barlow Condensed", "Barlow", sans-serif; font-weight:800; text-transform:uppercase; letter-spacing:.04em; }
-  .disp { font-family:"Barlow Condensed", sans-serif; font-weight:900; font-style:italic; text-transform:uppercase; line-height:.95; }
+  .cond { font-family:var(--fd,"Barlow Condensed", var(--fb,"Barlow", sans-serif)); font-weight:800; text-transform:var(--tt,uppercase); letter-spacing:.04em; }
+  .disp { font-family:var(--fd,"Barlow Condensed", sans-serif); font-weight:var(--fw,900); font-style:var(--fs,italic); text-transform:var(--tt,uppercase); line-height:.95; }
   header { display:flex; align-items:baseline; gap:10px; padding:18px 0 6px; }
   .logo { font-size:30px; } .logo b { color:var(--lime); }
-  .tag { background:var(--lime); color:#000; padding:2px 9px; font-size:13px; clip-path:polygon(6% 0,100% 0,94% 100%,0 100%); }
-  .card { background:linear-gradient(180deg,#1d1d25,#121218); border-top:3px solid var(--lime); border-radius:4px; padding:16px; margin:12px 0; }
+  .tag { background:var(--lime); color:var(--on,#000); padding:2px 9px; font-size:13px; clip-path:polygon(6% 0,100% 0,94% 100%,0 100%); }
+  .card { background:linear-gradient(180deg,var(--p1,#1d1d25),var(--p2,#121218)); border-top:3px solid var(--lime); border-radius:var(--r4,4px); padding:16px; margin:12px 0; }
   .card.plain { border-top-color:var(--steel); }
-  .muted { color:var(--dim); } .small { font-size:13px; } .ok { color:var(--lime); } .warn { color:#ff8a65; }
+  .muted { color:var(--dim); } .small { font-size:13px; } .ok { color:var(--lime); } .warn { color:var(--wn,#ff8a65); }
   h1 { margin:4px 0 2px; font-size:34px; } h2 { margin:0 0 8px; font-size:24px; }
   button, .btn { font:inherit; border:0; cursor:pointer; }
-  .btn { display:block; width:100%; text-align:center; text-decoration:none; background:var(--lime); color:#000; padding:14px; font-size:19px;
-         border-radius:4px; margin-top:12px; font-family:"Barlow Condensed",sans-serif; font-weight:800; text-transform:uppercase; letter-spacing:.05em; }
-  .btn.ghost { background:var(--steel); color:#fff; } .btn.red { background:var(--red); color:#fff; }
+  .btn { display:block; width:100%; text-align:center; text-decoration:none; background:var(--lime); color:var(--on,#000); padding:14px; font-size:19px;
+         border-radius:var(--r4,4px); margin-top:12px; font-family:var(--fd,"Barlow Condensed",sans-serif); font-weight:800; text-transform:var(--tt,uppercase); letter-spacing:.05em; }
+  .btn.ghost { background:var(--steel); color:var(--tx,#fff); } .btn.red { background:var(--red); color:#fff; }
   .btn.sm { display:inline-block; width:auto; padding:9px 14px; font-size:15px; margin:0; }
   .btn:disabled { opacity:.4; }
-  label { display:block; margin:12px 0 4px; font-size:13px; color:var(--dim); font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
-  input, select, textarea { width:100%; background:var(--panel); color:#fff; border:1px solid #2b2b36; border-radius:4px; padding:12px; font:inherit; font-size:17px; }
+  label { display:block; margin:12px 0 4px; font-size:13px; color:var(--dim); font-weight:700; text-transform:var(--tt,uppercase); letter-spacing:.05em; }
+  input, select, textarea { width:100%; background:var(--panel); color:var(--tx,#fff); border:1px solid var(--line,#2b2b36); border-radius:var(--r4,4px); padding:12px; font:inherit; font-size:17px; }
   input:focus, select:focus, textarea:focus { outline:none; border-color:var(--lime); }
   textarea { min-height:170px; resize:vertical; }
   .row { display:flex; gap:10px; align-items:center; justify-content:space-between; }
   .grid2 > *, .grid3 > * { min-width:0; } .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
-  .seg { display:flex; background:var(--panel); border-radius:4px; padding:3px; gap:3px; }
-  .seg button { flex:1; background:transparent; color:var(--dim); padding:10px 6px; border-radius:3px; font-weight:700; }
-  .seg button.on { background:var(--lime); color:#000; }
+  .seg { display:flex; background:var(--panel); border-radius:var(--r4,4px); padding:3px; gap:3px; }
+  .seg button { flex:1; background:transparent; color:var(--dim); padding:10px 6px; border-radius:var(--r3,3px); font-weight:700; }
+  .seg button.on { background:var(--lime); color:var(--on,#000); }
   .chips { display:flex; gap:6px; overflow-x:auto; padding:2px 0 6px; }
-  .chips button { flex:none; background:var(--panel); color:#fff; padding:8px 12px; border-radius:16px; font-weight:700; font-size:14px; }
-  .chips button.on { background:var(--lime); color:#000; } .chips button.done { color:var(--dim); }
-  .match { background:var(--panel); border-radius:6px; padding:12px; margin:8px 0; display:grid; grid-template-columns:62px 1fr; gap:12px; align-items:center; }
+  .chips button { flex:none; background:var(--panel); color:var(--tx,#fff); padding:8px 12px; border-radius:16px; font-weight:700; font-size:14px; }
+  .chips button.on { background:var(--lime); color:var(--on,#000); } .chips button.done { color:var(--dim); }
+  .match { background:var(--panel); border-radius:var(--r6,6px); padding:12px; margin:8px 0; display:grid; grid-template-columns:62px 1fr; gap:12px; align-items:center; }
   .match.done { opacity:.75; }
   .nm { background:none; color:inherit; padding:7px 0; font-weight:700; text-align:left; text-decoration:underline; text-decoration-color:#5d5d6b; text-underline-offset:4px; }
-  .ct { background:var(--lime); color:#000; border-radius:6px; text-align:center; padding:6px 0; cursor:pointer; }
-  .ct small { display:block; font-size:10px; font-family:"Barlow Condensed",sans-serif; font-weight:800; letter-spacing:.1em; }
+  .ct { background:var(--lime); color:var(--on,#000); border-radius:var(--r6,6px); text-align:center; padding:6px 0; cursor:pointer; }
+  .ct small { display:block; font-size:10px; font-family:var(--fd,"Barlow Condensed",sans-serif); font-weight:800; letter-spacing:.1em; }
   .ct span { font-size:34px; }
   /* The court number is a box you type in: tap it and the old number is already selected. */
   .ct { cursor:text; margin:0; }
-  .ct small { color:#000; }
-  .ct input { background:rgba(255,255,255,.35); border:0; border-radius:4px; color:#000; width:50px; margin:2px auto 0; display:block; padding:0; height:42px;
-              text-align:center; font-family:"Barlow Condensed",sans-serif; font-weight:900; font-style:italic; font-size:34px; }
+  .ct small { color:var(--on,#000); }
+  .ct input { background:rgba(255,255,255,.35); border:0; border-radius:var(--r4,4px); color:var(--on,#000); width:50px; margin:2px auto 0; display:block; padding:0; height:42px;
+              text-align:center; font-family:var(--fd,"Barlow Condensed",sans-serif); font-weight:var(--fw,900); font-style:var(--fs,italic); font-size:34px; }
   .ct input:focus { background:#fff; box-shadow:0 0 0 3px #000; }
-  .ct input:disabled { opacity:1; background:transparent; -webkit-text-fill-color:#000; }
+  .ct input:disabled { opacity:1; background:transparent; -webkit-text-fill-color:var(--on,#000); }
   .cts { display:flex; flex-wrap:wrap; gap:8px; }
   .cts .ct { width:68px; padding-bottom:7px; }
-  .pick { display:flex; flex-wrap:wrap; gap:8px; } .pick button { background:var(--panel); border:1px solid #33333f; color:#fff; padding:9px 13px; border-radius:18px; font-weight:600; font-size:16px; min-height:42px; }
-  .pick button.on { background:var(--lime); border-color:var(--lime); color:#000; } .pick button.alt { background:transparent; color:var(--lime); }
+  .pick { display:flex; flex-wrap:wrap; gap:8px; } .pick button { background:var(--panel); border:1px solid var(--line,#33333f); color:var(--tx,#fff); padding:9px 13px; border-radius:18px; font-weight:600; font-size:16px; min-height:42px; }
+  .pick button.on { background:var(--lime); border-color:var(--lime); color:var(--on,#000); } .pick button.alt { background:transparent; color:var(--lime); }
   .toast button { background:#000; color:#fff; border-radius:12px; padding:5px 12px; margin-left:10px; font-weight:800; }
   .teams { display:grid; grid-template-columns:1fr 64px; gap:6px 10px; align-items:center; }
   .teams .t { font-weight:700; font-size:16px; } .teams .t.win { color:var(--lime); }
   .teams input { text-align:center; font-size:22px; font-weight:800; padding:8px 4px; }
   .mfoot { grid-column:1 / -1; display:flex; justify-content:space-between; align-items:center; gap:8px; }
-  .clock { display:flex; align-items:center; gap:10px; padding:10px 14px; background:var(--steel); border-radius:4px; margin-top:10px; }
+  .clock { display:flex; align-items:center; gap:10px; padding:10px 14px; background:var(--steel); border-radius:var(--r4,4px); margin-top:10px; }
   .clock .t { font-size:40px; font-variant-numeric:tabular-nums; }
-  .clock.up { background:rgba(235,31,41,.18); } .clock.up .t { color:#ff6b6b; }
-  table { width:100%; border-collapse:collapse; } td { padding:8px 4px; border-bottom:1px solid #24242e; }
-  td.n { width:28px; color:var(--dim); font-weight:700; } td.r { text-align:right; white-space:nowrap; } .pos { color:var(--lime); } .neg { color:#ff8a65; }
-  .tabs { position:fixed; left:0; right:0; bottom:0; display:flex; background:#121218; border-top:1px solid #24242e; padding:6px 6px calc(6px + env(safe-area-inset-bottom)); z-index:5; }
-  .tabs button { flex:1; background:transparent; color:var(--dim); padding:8px 2px; font-weight:800; font-family:"Barlow Condensed",sans-serif; text-transform:uppercase; letter-spacing:.05em; font-size:15px; }
+  .clock.up { background:rgba(235,31,41,.18); } .clock.up .t { color:var(--wn,#ff6b6b); }
+  table { width:100%; border-collapse:collapse; } td { padding:8px 4px; border-bottom:1px solid var(--line,#24242e); }
+  td.n { width:28px; color:var(--dim); font-weight:700; } td.r { text-align:right; white-space:nowrap; } .pos { color:var(--lime); } .neg { color:var(--wn,#ff8a65); }
+  .tabs { position:fixed; left:0; right:0; bottom:0; display:flex; background:var(--p2,#121218); border-top:1px solid var(--line,#24242e); padding:6px 6px calc(6px + env(safe-area-inset-bottom)); z-index:5; }
+  .tabs button { flex:1; background:transparent; color:var(--dim); padding:8px 2px; font-weight:800; font-family:var(--fd,"Barlow Condensed",sans-serif); text-transform:var(--tt,uppercase); letter-spacing:.05em; font-size:15px; }
   .tabs button.on { color:var(--lime); }
-  .qr { background:#fff; padding:12px; border-radius:6px; width:min(260px,100%); margin:10px auto; } .qr svg { width:100%; height:auto; display:block; }
-  .pill { display:inline-block; padding:2px 8px; border-radius:10px; font-size:12px; font-weight:800; background:var(--steel); }
-  .pill.lime { background:var(--lime); color:#000; }
-  .banner { padding:10px 12px; background:#20202a; border-left:4px solid var(--lime); border-radius:4px; margin:10px 0; }
-  .toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(84px + env(safe-area-inset-bottom)); background:var(--lime); color:#000; padding:10px 16px; border-radius:20px; font-weight:800; z-index:9; box-shadow:0 6px 20px rgba(0,0,0,.4); }
+  .qr { background:#fff; padding:12px; border-radius:var(--r6,6px); width:min(260px,100%); margin:10px auto; } .qr svg { width:100%; height:auto; display:block; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:var(--r8,10px); font-size:12px; font-weight:800; background:var(--steel); }
+  .pill.lime { background:var(--lime); color:var(--on,#000); }
+  .banner { padding:10px 12px; background:var(--p3,#20202a); border-left:4px solid var(--lime); border-radius:var(--r4,4px); margin:10px 0; }
+  .toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(84px + env(safe-area-inset-bottom)); background:var(--lime); color:var(--on,#000); padding:10px 16px; border-radius:20px; font-weight:800; z-index:9; box-shadow:0 6px 20px rgba(0,0,0,.4); }
   .spin { display:inline-block; width:16px; height:16px; border:2px solid var(--steel); border-top-color:var(--lime); border-radius:50%; animation:sp 1s linear infinite; vertical-align:middle; }
   @keyframes sp { to { transform:rotate(360deg); } }
   a { color:var(--lime); }
@@ -89,20 +89,22 @@
   #coach { position:sticky; top:0; z-index:4; margin:0 -16px 8px; padding:10px 16px 12px; background:#1b2340; border-bottom:3px solid var(--lime); }
   #coach .say { font-size:17px; font-weight:600; line-height:1.35; margin:8px 0 0; }
   #coach .acts { display:flex; gap:8px; flex-wrap:wrap; } #coach .acts:empty { display:none; } #coach .acts .btn { margin-top:10px; }
-  #coach .seg { background:#0d1226; } #coach .seg button { padding:9px 6px; } #coach .seg .nudge { box-shadow:inset 0 0 0 2px var(--lime); color:#fff; }
+  #coach .seg { background:#0d1226; } #coach .seg button { padding:9px 6px; } #coach .seg .nudge { box-shadow:inset 0 0 0 2px var(--lime); color:var(--tx,#fff); }
   #phone { display:none; position:fixed; left:0; right:0; bottom:0; z-index:3; background:var(--ink); } #phone iframe { width:100%; height:100%; border:0; display:block; }
   .cap { display:none; }
   @media (max-width:999px) { body.asplayer .toast { display:none; } }
   body.asplayer #phone { display:block; } body.asplayer .tabs { display:none !important; }
   @media (min-width:1000px) {
     body.trying { padding-right:460px; } body.trying .tabs { right:430px; } #coach .seg { display:none; } #coach { border-radius:0 0 8px 8px; margin:0 0 8px; }
-    body.trying.hasevent #phone { display:block; left:auto; right:24px; top:44px !important; bottom:24px; width:390px; max-height:820px; border:10px solid #2a2a35; border-radius:44px; overflow:hidden; }
+    body.trying.hasevent #phone { display:block; left:auto; right:24px; top:44px !important; bottom:24px; width:390px; max-height:820px; border:10px solid var(--line,#2a2a35); border-radius:44px; overflow:hidden; }
     body.asplayer .tabs { display:flex !important; }
     body.trying.hasevent .cap { display:block; position:fixed; top:14px; right:24px; width:390px; text-align:center; z-index:3; }
     #phone.nudge { border-color:var(--lime) !important; }
   }
-  .list button { display:flex; width:100%; justify-content:space-between; align-items:center; background:var(--panel); color:#fff; padding:14px 16px; margin:6px 0; border-radius:4px; font-size:17px; font-weight:600; text-align:left; }
+  .list button { display:flex; width:100%; justify-content:space-between; align-items:center; background:var(--panel); color:var(--tx,#fff); padding:14px 16px; margin:6px 0; border-radius:var(--r4,4px); font-size:17px; font-weight:600; text-align:left; }
 </style>
+<link rel="stylesheet" href="looks.css?v=1">
+<script src="looks.js?v=1"></script>
 </head>
 <body>
 <main>
@@ -112,13 +114,13 @@
 </main>
 <nav class="tabs" id="tabs" style="display:none"></nav>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-<script src="try.js?v=1"></script>
-<script src="next.js?v=4"></script>
-<script src="assist.js?v=2"></script>
-<script src="playoff.js?v=1"></script>
+<script src="try.js?v=2"></script>
+<script src="next.js?v=5"></script>
+<script src="assist.js?v=3"></script>
+<script src="playoff.js?v=2"></script>
 <script src="account.js?v=6"></script>
 <script src="show.js?v=3"></script>
-<script src="book.js?v=3"></script>
+<script src="book.js?v=4"></script>
 <script>
 (() => {
 // ── Setup ─────────────────────────────────────────────────────────────────────
@@ -479,7 +481,7 @@ function startScreen() {
       <a class="btn ghost" id="guide" href="guide.html">Show me how</a>
       <p class="small muted" style="margin:8px 0 0;text-align:center">A quick animated guide to every tap.</p>
     </div>
-    ${window.PB1Account?.open || mine() ? `<a class="card plain" id="acct" href="account.html" style="display:flex;align-items:center;gap:12px;color:#fff;text-decoration:none"><span style="flex:1"><b class="cond" style="display:block">${mine() ? "Your account" : "Sign in"}</b><span class="small muted">${mine() ? esc(PB1Account.email) : "Keep your events and players on every phone. No password."}</span></span><span class="cond" style="color:var(--lime)">${mine() ? "Open" : "Sign in"}</span></a>` : ""}
+    ${window.PB1Account?.open || mine() ? `<a class="card plain" id="acct" href="account.html" style="display:flex;align-items:center;gap:12px;color:var(--tx,#fff);text-decoration:none"><span style="flex:1"><b class="cond" style="display:block">${mine() ? "Your account" : "Sign in"}</b><span class="small muted">${mine() ? esc(PB1Account.email) : "Keep your events and players on every phone. No password."}</span></span><span class="cond" style="color:var(--lime)">${mine() ? "Open" : "Sign in"}</span></a>` : ""}
     ${book ? `<div class="card plain"><div class="cond">Players and results</div>
       <p class="muted small" style="margin:4px 0 0">${book.size() ? "Everyone's stats and every event you've run. Kept here, and ready to move to the PB1 app." : "Run an event and everyone's stats are kept here. You can move them to the PB1 app later."}</p>
       <button class="btn ghost" id="book">Open</button></div>` : ""}
@@ -799,7 +801,7 @@ function playersTab() {
   try { const q = qrcode(0, "M"); q.addData(link); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch { qr = ""; }
   return `<div class="card" style="text-align:center">
       <div class="cond">Players: scan to check in</div>
-      <div class="qr" ${practice ? 'style="position:relative"' : ""}>${practice ? `<div class="cond" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.86);color:#000;font-size:20px;padding:24px;border-radius:6px">Your real code shows here</div>` : ""}${qr || `<p class="small" style="color:#000">QR code didn't load. Share the link below.</p>`}</div>
+      <div class="qr" ${practice ? 'style="position:relative"' : ""}>${practice ? `<div class="cond" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.86);color:var(--on,#000);font-size:20px;padding:24px;border-radius:var(--r6,6px)">Your real code shows here</div>` : ""}${qr || `<p class="small" style="color:var(--on,#000)">QR code didn't load. Share the link below.</p>`}</div>
       <p class="small muted" style="word-break:break-all;margin:4px 0">${practice ? "Players scan it, or open a link you share." : esc(link)}</p>
       <div class="grid2"><button class="btn ghost sm" id="copy">Copy link</button><button class="btn ghost sm" id="share">Share</button></div>
       <p class="small muted" style="margin-bottom:0">Players with the PB1 app can use it too. Everyone else plays in their browser.</p>
@@ -940,7 +942,7 @@ function weekSheet() {
   sheet.innerHTML = `<div class="card" style="width:100%;max-width:520px;margin:0;max-height:85vh;overflow:auto">
       <div class="cond">Who's playing this week?</div>
       <p class="small muted">Everyone's checked. Uncheck anyone who's out.</p>
-      <div id="wk">${ev.players.map(p => `<label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;color:#fff;font-size:17px;margin:8px 0">
+      <div id="wk">${ev.players.map(p => `<label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;color:var(--tx,#fff);font-size:17px;margin:8px 0">
         <input type="checkbox" value="${esc(p.id)}" checked style="width:22px;height:22px"> ${esc(p.name)}${here.has(p.id) ? ` <span class="pill lime">here</span>` : ""}</label>`).join("")}</div>
       <label>Rounds this week</label><input id="wkr" type="number" inputmode="numeric" min="1" max="15" value="${Math.max(1, ev.rounds.filter(r => (r.session || 1) === Math.max(...ev.rounds.map(x => x.session || 1))).length)}">
       <button class="btn" id="wkok">Make this week's rounds</button><button class="btn ghost" id="wkno">Cancel</button></div>`;

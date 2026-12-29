@@ -1,0 +1,59 @@
+/* The app's looks on the web. Prime Broadcast is what each page already says; these two change the words those pages use.
+   Values come from the app's Theme.swift, so both stay the same product. */
+/* ── Championship Court: official and easy to read, white and court blue ── */
+html[data-look=championship], .ph[data-look=championship], .wt[data-look=championship] {
+  --lime:#1f5ebf; --on:#fff; --tx:#0b1f40; --dim:#55617a; --dm2:#46526b; --wn:#b83a10; --ink:#eef2f8; --panel:#f4f7fc; --steel:#dfe6f1; --line:#d5deeb; --p1:#fff; --p2:#fff; --p3:#f0f4fa; --p4:#dbe3ef; --wash:rgba(11,31,64,.07); --a:#1f5ebf; --b:#c94a14; --red:#c8202a; --who:#1f5ebf;
+  --fd:"Barlow Semi Condensed","Barlow",system-ui,sans-serif; --fs:normal; --fw:800; --tt:none; --r3:9px; --r4:14px; --r6:14px; --r8:18px; }
+/* ── Next Gen: deep violet, lime to cyan, round and playful ── */
+html[data-look=nextGen], .ph[data-look=nextGen], .wt[data-look=nextGen] {
+  --lime:#c7ff3d; --on:#140b33; --tx:#fff; --dim:#b9aee0; --dm2:#d3caf2; --wn:#ff9db8; --ink:#140b33; --panel:#2a1c58; --steel:#3b2a78; --line:#4a3a86; --p1:#301f66; --p2:#1f1247; --p3:#2a1b5a; --p4:#46348a; --wash:rgba(255,255,255,.1); --a:#4f86ff; --b:#ff4d7d; --red:#e0265c; --who:#c7ff3d;
+  --fd:ui-rounded,"SF Pro Rounded","Nunito",system-ui,sans-serif; --fb:ui-rounded,"SF Pro Rounded","Nunito",system-ui,sans-serif; --fs:normal; --fw:900; --tt:none; --r3:12px; --r4:18px; --r6:18px; --r8:22px; }
+html[data-look=championship] { color-scheme:light; } html[data-look=nextGen] { color-scheme:dark; }
+/* Wider letters than Barlow Condensed, so they're drawn a little smaller and still fit the same places. */
+html[data-look=championship] :is(.disp,.btn,.tabs button,.ct,.ct input), .ph[data-look=championship] :is(.d,h3), .wt[data-look=championship] { font-size-adjust:.455; letter-spacing:-.005em; line-height:1.05; }
+html[data-look=nextGen] :is(.disp,.btn,.tabs button,.ct,.ct input), .ph[data-look=nextGen] :is(.d,h3), .wt[data-look=nextGen] { font-size-adjust:.41; letter-spacing:-.01em; line-height:1.08; }
+html[data-look]:not([data-look=broadcast]) :is(.cond,label) { letter-spacing:0; font-size-adjust:.47; }
+html[data-look]:not([data-look=broadcast]) .show-air { display:none; }
+html[data-look]:not([data-look=broadcast]) :is(.tag,.pill) { clip-path:none; border-radius:99px; padding-left:10px; padding-right:10px; }
+
+/* Championship */
+html[data-look=championship] :is(.card,.panel) { border-top:0; background:#fff; border-radius:20px; box-shadow:0 4px 14px rgba(11,31,64,.09); }
+html[data-look=championship] :is(.match,.court:has(.n),.list button,.room) { box-shadow:0 0 0 1px var(--line); }
+html[data-look=championship] .btn:not(.ghost,.red,.sm) { box-shadow:0 5px 12px rgba(31,94,191,.28); }
+html[data-look=championship] :is(input,select,textarea) { border-color:#8795ad; background-color:#fff; } html[data-look=championship] :is(.ct input) { background:rgba(255,255,255,.22); border:0; } html[data-look=championship] .ct input:focus { background:#fff; -webkit-text-fill-color:#0b1f40; box-shadow:0 0 0 3px #0b1f40; } html[data-look=championship] .ct input:disabled { background:none; }
+html[data-look=championship] ::placeholder { color:#66728a; opacity:1; } html[data-look=championship] input.score::placeholder { color:rgba(11,31,64,.35); }
+html[data-look=championship] :focus-visible { outline-color:#0b1f40; }
+html[data-look=championship] .tabs { background:#fff; box-shadow:0 -3px 12px rgba(11,31,64,.08); }
+html[data-look=championship] :is(.you,#coach) { background:#dfeafc; } html[data-look=championship] #coach .seg { background:#fff; } html[data-look=championship] .court.done .n { background:#7587a5; color:#fff; } html[data-look=championship] tr.mine td { background:#e2ecfb; }
+html[data-look=championship] .wrapcard { background:linear-gradient(#e3edfc,#fff 60%); } html[data-look=championship] .now { background:linear-gradient(120deg,#1f5ebf,#0b2a63); color:#fff; }
+html[data-look=championship] .nm { text-decoration-color:#8795ad; } html[data-look=championship] .cup { background:linear-gradient(#fff3cc,#fffaf0)!important; } html[data-look=championship] body { --gold:#8a5a00; }
+html[data-look=championship] .champ { box-shadow:0 4px 14px rgba(140,95,0,.25); }
+
+/* Next Gen */
+html[data-look=nextGen] body:not(.in) { background:transparent!important; } html[data-look=nextGen]::before { content:""; position:fixed; inset:0; z-index:-2; pointer-events:none; background:radial-gradient(60vmax 50vmax at 0 0,rgba(255,61,153,.36),transparent 70%),radial-gradient(60vmax 50vmax at 105% 35%,rgba(54,224,255,.24),transparent 70%),radial-gradient(60vmax 45vmax at 40% 108%,rgba(199,255,61,.13),transparent 70%),#140b33; }
+html[data-look=nextGen] :is(.card,.panel) { border:1px solid rgba(255,255,255,.14); border-radius:24px; background:linear-gradient(rgba(48,31,102,.94),rgba(31,18,71,.94)); }
+html[data-look=nextGen] :is(.btn:not(.ghost,.red),.btn.lime,.seg button.on,.chips button.on,.pick button.on,.tag,.pill.lime,.now,.ct,.court .num,.court:not(.done) .n) { background:linear-gradient(95deg,#c7ff3d,#36e0ff); color:#140b33; }
+html[data-look=nextGen] .btn { border-radius:99px; } html[data-look=nextGen] .btn:not(.ghost,.red,.sm) { box-shadow:0 5px 18px rgba(54,224,255,.28); } html[data-look=nextGen] .tabs { background:#1f1247; } html[data-look=nextGen] :is(.you,#coach) { background:#33216e; } html[data-look=nextGen] #coach .seg { background:#1a0f3f; } html[data-look=nextGen] .court.done .n { background:#51429a; color:#fff; } html[data-look=nextGen] .wrapcard { background:linear-gradient(#4a2c93,#1f1247); } html[data-look=nextGen] .logo b { color:#36e0ff; }
+
+html[data-look] .qr { --on:#000; color:#000; }
+
+/* The watch page's plain buttons stay plain */
+html[data-look=nextGen] .top .btn:not(.lime), html[data-look=nextGen] .plainbtn { background:var(--steel); color:#fff; box-shadow:none; } html[data-look=championship] .top .btn:not(.lime) { box-shadow:none; }
+/* TV */
+html[data-look=championship] .tv { background:linear-gradient(#dfeafc,#f3f6fb); } html[data-look=championship] .tv td { border-color:#c9d6ea; } html[data-look=nextGen] .tv td { border-color:#4a3a86; } html[data-look] .tvwin { color:#000; }
+/* Film Room keeps the lights down in every look: the picture should be the only bright thing. */
+html[data-look=championship] body.in { --lime:#7db1ff; --on:#061a3a; --tx:#fff; --dim:#a9b8d2; --dm2:#c5d1e6; --wn:#ffb08a; --ink:#050a14; --panel:#101d36; --steel:#1b2c4c; --line:#2b3f66; --p1:#13233f; --p2:#0d182c; --p3:#101d36; --p4:#223658; --wash:rgba(255,255,255,.1); color:#fff; } html[data-look=championship] body.in :is(input,select,textarea) { background-color:#101d36; border-color:#48608c; } html[data-look=championship] body.in ::placeholder { color:#a9b8d2; } html[data-look=championship] body.in :focus-visible { outline-color:#fff; } html[data-look=championship] body.in .btn { box-shadow:none; }
+html[data-look=championship] body.in dialog { color:#fff; }
+/* Guide */
+html[data-look=championship][data-look0=no] body { background:linear-gradient(#dfeafc,#f3f6fb) fixed; } html[data-look=championship] .loop { background:linear-gradient(#dfeafc,#f3f6fb); } html[data-look=championship] .bars i { background:#cbd6e7; } html[data-look=nextGen] .loop { background:linear-gradient(#3a2580,#140b33); }
+
+/* Pages with their own words for the same things */
+html[data-look=championship][data-old] { --bg:#eef2f8; --panel:#fff; --ink:#0b1f40; --line:#d5deeb; } html[data-look=nextGen][data-old] { --bg:transparent; --panel:#2a1c58; --ink:#fff; --line:#4a3a86; } html[data-look=championship][data-old] .kind, html[data-look=championship][data-old] .rsvp a.in { color:#fff; } html[data-look=championship][data-old] .hist span { background:#dbe3ef; } html[data-look=championship][data-old] .team .g i { background:#b9c6da; }
+
+/* The picker */
+.lk-open { display:flex; align-items:center; gap:10px; width:max-content; margin:26px auto 8px; padding:9px 16px; min-height:44px; border:0; border-radius:99px; background:var(--steel,#24242e); color:var(--tx,#fff); font:700 16px Barlow,system-ui,sans-serif; cursor:pointer; } .lk-open i { width:20px; height:20px; border-radius:50%; background:conic-gradient(#d4f53d 0 33%,#1f5ebf 0 66%,#ff3d99 0); border:2px solid #fff; }
+.in .lk-open, .tv .lk-open { display:none; }
+#looks { width:min(460px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow-y:auto; border:0; padding:20px; border-radius:18px; background:var(--p1,#1d1d25); color:var(--tx,#fff); font:500 16px/1.4 Barlow,system-ui,sans-serif; } #looks::backdrop { background:rgba(0,0,0,.65); } #looks h2 { margin:0 0 4px; font:800 28px/1.1 Barlow,system-ui,sans-serif; } #looks p { margin:0 0 6px; color:var(--dim,#a5a5b2); }
+#looks > button { font:700 17px Barlow,system-ui,sans-serif; width:100%; min-height:48px; margin-top:14px; border:0; border-radius:12px; background:var(--lime,#d4f53d); color:var(--on,#000); cursor:pointer; }
+.lkc { display:grid; gap:10px; } .lkc button { display:flex; align-items:center; gap:14px; width:100%; padding:10px; border:3px solid transparent; border-radius:16px; background:var(--p3,#26262f); color:inherit; text-align:left; font:500 15px/1.35 Barlow,system-ui,sans-serif; cursor:pointer; } .lkc button[aria-checked=true] { border-color:var(--lime,#d4f53d); } .lkc b { display:block; font-size:18px; } .lkc small { font-size:15px; color:var(--dm2,#c9c9d2); }
+.lkp { flex:none; width:70px; height:70px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; font-weight:900; font-size:27px; line-height:1; } .lkp::after { content:""; width:38px; height:6px; border-radius:3px; } .lkp.broadcast { background:#0b0b0e; color:#d4f53d; border-radius:4px; font-family:"Barlow Condensed",sans-serif; font-style:italic; box-shadow:inset 0 0 0 1px #44444f; } .lkp.broadcast::after { background:#d4f53d; } .lkp.championship { background:#fff; color:#1f5ebf; border-radius:15px; box-shadow:inset 0 0 0 1px #c3cfe0; } .lkp.championship::after { background:#1f5ebf; } .lkp.nextGen { background:linear-gradient(135deg,#7a5cff,#ff3d99); color:#c7ff3d; border-radius:20px; font-family:ui-rounded,"Nunito",sans-serif; } .lkp.nextGen::after { background:linear-gradient(90deg,#c7ff3d,#36e0ff); }

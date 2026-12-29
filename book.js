@@ -124,7 +124,7 @@ window.PB1Book = ({ $, esc, uid, store, sbGet, rpc, toast, first, openEvent, sta
   function player(name) {
     const x = totals().find(t => low(t.name) === low(name)); if (!x) return screen("people");
     const n = x.w + x.l, best = Object.entries(x.partners).filter(([, p]) => p.n >= 2).sort((a, c) => c[1].w / c[1].n - a[1].w / a[1].n || c[1].n - a[1].n)[0];
-    const tile = (v, l) => `<div style="background:rgba(255,255,255,.07);border-radius:6px;padding:10px 2px;text-align:center"><b class="disp" style="display:block;font-size:28px">${esc(v)}</b><span class="small muted">${l}</span></div>`;
+    const tile = (v, l) => `<div style="background:var(--wash,rgba(255,255,255,.07));border-radius:var(--r6,6px);padding:10px 2px;text-align:center"><b class="disp" style="display:block;font-size:28px">${esc(v)}</b><span class="small muted">${l}</span></div>`;
     page("Player", `${top(x.name, n ? `${x.events.size} event${x.events.size === 1 ? "" : "s"} · ${n} game${n === 1 ? "" : "s"}` : "No games yet")}
       ${n ? `<div class="card"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${tile(`${x.w}–${x.l}`, "Record")}${tile(pct(x) + "%", "Wins")}${tile(sign(x.pf - x.pa), "Points +/−")}${tile((x.pf / n).toFixed(1), "Per game")}</div>
         ${best ? `<p style="margin:12px 0 0"><span class="muted">Best with</span> <b>${esc(best[0])}</b> <span class="muted">${best[1].w}–${best[1].n - best[1].w}</span></p>` : ""}</div>

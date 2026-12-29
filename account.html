@@ -18,56 +18,58 @@
 <style>
   :root { --lime:#d4f53d; --ink:#0b0b0e; --steel:#24242e; --panel:#16161c; --dim:#9a9aa6; --a:#2e6bff; --b:#ff5a1f; --red:#eb1f29; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html, body { margin:0; background:var(--ink); color:#fff; font:16px/1.4 "Barlow", system-ui, sans-serif; min-height:100%; }
+  html, body { margin:0; background:var(--ink); color:var(--tx,#fff); font:16px/1.4 var(--fb,"Barlow", system-ui, sans-serif); min-height:100%; }
   body { padding:env(safe-area-inset-top) 16px calc(90px + env(safe-area-inset-bottom)); }
   main { max-width:720px; margin:0 auto; }
-  .cond { font-family:"Barlow Condensed", "Barlow", sans-serif; font-weight:800; text-transform:uppercase; letter-spacing:.04em; }
-  .disp { font-family:"Barlow Condensed", sans-serif; font-weight:900; font-style:italic; text-transform:uppercase; line-height:.95; }
+  .cond { font-family:var(--fd,"Barlow Condensed", var(--fb,"Barlow", sans-serif)); font-weight:800; text-transform:var(--tt,uppercase); letter-spacing:.04em; }
+  .disp { font-family:var(--fd,"Barlow Condensed", sans-serif); font-weight:var(--fw,900); font-style:var(--fs,italic); text-transform:var(--tt,uppercase); line-height:.95; }
   header { display:flex; align-items:baseline; gap:10px; padding:18px 0 6px; }
   .logo { font-size:30px; } .logo b { color:var(--lime); }
-  .tag { background:var(--lime); color:#000; padding:2px 9px; font-size:13px; clip-path:polygon(6% 0,100% 0,94% 100%,0 100%); }
-  .card { background:linear-gradient(180deg,#1d1d25,#121218); border-top:3px solid var(--lime); border-radius:4px; padding:16px; margin:12px 0; }
+  .tag { background:var(--lime); color:var(--on,#000); padding:2px 9px; font-size:13px; clip-path:polygon(6% 0,100% 0,94% 100%,0 100%); }
+  .card { background:linear-gradient(180deg,var(--p1,#1d1d25),var(--p2,#121218)); border-top:3px solid var(--lime); border-radius:var(--r4,4px); padding:16px; margin:12px 0; }
   .card.plain { border-top-color:var(--steel); }
-  .muted { color:var(--dim); } .small { font-size:13px; } .ok { color:var(--lime); } .warn { color:#ff8a65; }
+  .muted { color:var(--dim); } .small { font-size:13px; } .ok { color:var(--lime); } .warn { color:var(--wn,#ff8a65); }
   h1 { margin:4px 0 2px; font-size:34px; } h2 { margin:0 0 8px; font-size:24px; }
   button, .btn { font:inherit; border:0; cursor:pointer; }
-  .btn { display:block; width:100%; text-align:center; text-decoration:none; background:var(--lime); color:#000; padding:14px; font-size:19px;
-         border-radius:4px; margin-top:12px; font-family:"Barlow Condensed",sans-serif; font-weight:800; text-transform:uppercase; letter-spacing:.05em; }
-  .btn.ghost { background:var(--steel); color:#fff; } .btn.red { background:var(--red); color:#fff; }
+  .btn { display:block; width:100%; text-align:center; text-decoration:none; background:var(--lime); color:var(--on,#000); padding:14px; font-size:19px;
+         border-radius:var(--r4,4px); margin-top:12px; font-family:var(--fd,"Barlow Condensed",sans-serif); font-weight:800; text-transform:var(--tt,uppercase); letter-spacing:.05em; }
+  .btn.ghost { background:var(--steel); color:var(--tx,#fff); } .btn.red { background:var(--red); color:#fff; }
   .btn.sm { display:inline-block; width:auto; padding:9px 14px; font-size:15px; margin:0; }
   .btn:disabled { opacity:.4; }
-  label { display:block; margin:12px 0 4px; font-size:13px; color:var(--dim); font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
-  input, select, textarea { width:100%; background:var(--panel); color:#fff; border:1px solid #2b2b36; border-radius:4px; padding:12px; font:inherit; font-size:17px; }
+  label { display:block; margin:12px 0 4px; font-size:13px; color:var(--dim); font-weight:700; text-transform:var(--tt,uppercase); letter-spacing:.05em; }
+  input, select, textarea { width:100%; background:var(--panel); color:var(--tx,#fff); border:1px solid var(--line,#2b2b36); border-radius:var(--r4,4px); padding:12px; font:inherit; font-size:17px; }
   input:focus, select:focus, textarea:focus { outline:none; border-color:var(--lime); }
   textarea { min-height:170px; resize:vertical; }
   .row { display:flex; gap:10px; align-items:center; justify-content:space-between; }
   .grid2 > *, .grid3 > * { min-width:0; } .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
-  .seg { display:flex; background:var(--panel); border-radius:4px; padding:3px; gap:3px; }
-  .seg button { flex:1; background:transparent; color:var(--dim); padding:10px 6px; border-radius:3px; font-weight:700; }
-  .seg button.on { background:var(--lime); color:#000; }
+  .seg { display:flex; background:var(--panel); border-radius:var(--r4,4px); padding:3px; gap:3px; }
+  .seg button { flex:1; background:transparent; color:var(--dim); padding:10px 6px; border-radius:var(--r3,3px); font-weight:700; }
+  .seg button.on { background:var(--lime); color:var(--on,#000); }
   .chips { display:flex; gap:6px; overflow-x:auto; padding:2px 0 6px; }
-  .chips button { flex:none; background:var(--panel); color:#fff; padding:8px 12px; border-radius:16px; font-weight:700; font-size:14px; }
-  .chips button.on { background:var(--lime); color:#000; } .chips button.done { color:var(--dim); }
-  .match { background:var(--panel); border-radius:6px; padding:12px; margin:8px 0; display:grid; grid-template-columns:62px 1fr; gap:12px; align-items:center; }
+  .chips button { flex:none; background:var(--panel); color:var(--tx,#fff); padding:8px 12px; border-radius:16px; font-weight:700; font-size:14px; }
+  .chips button.on { background:var(--lime); color:var(--on,#000); } .chips button.done { color:var(--dim); }
+  .match { background:var(--panel); border-radius:var(--r6,6px); padding:12px; margin:8px 0; display:grid; grid-template-columns:62px 1fr; gap:12px; align-items:center; }
   .match.done { opacity:.75; }
   .nm { background:none; color:inherit; padding:7px 0; font-weight:700; text-align:left; text-decoration:underline; text-decoration-color:#5d5d6b; text-underline-offset:4px; }
-  .ct { background:var(--lime); color:#000; border-radius:6px; text-align:center; padding:6px 0; cursor:pointer; }
-  .ct small { display:block; font-size:10px; font-family:"Barlow Condensed",sans-serif; font-weight:800; letter-spacing:.1em; }
+  .ct { background:var(--lime); color:var(--on,#000); border-radius:var(--r6,6px); text-align:center; padding:6px 0; cursor:pointer; }
+  .ct small { display:block; font-size:10px; font-family:var(--fd,"Barlow Condensed",sans-serif); font-weight:800; letter-spacing:.1em; }
   .ct span { font-size:34px; }
 
   [hidden] { display:none !important; } a { color:var(--lime); } p { margin:0 0 10px; }
   body { padding-bottom:calc(40px + env(safe-area-inset-bottom)); } header a { margin-left:auto; font-weight:600; font-size:15px; padding:8px 0; }
-  :focus-visible { outline:3px solid #fff; outline-offset:2px; } .err { color:#ffb08a; font-weight:600; margin:10px 0 0; min-height:0; }
-  .big input { font-size:34px; letter-spacing:.28em; text-align:center; font-weight:800; font-variant-numeric:tabular-nums; } .codebox input { font-size:22px; text-align:center; font-weight:800; letter-spacing:.06em; text-transform:uppercase; } .codebox input::placeholder { text-transform:none; letter-spacing:0; font-weight:600; font-size:17px; }
-  .plan { background:#1d1d25; border-radius:8px; padding:16px; margin:10px 0 0; border:2px solid #2b2b36; } .plan.on { border-color:var(--lime); } .plan h3 { margin:0; font-size:26px; } .plan .pr { font-weight:700; } .plan ul { margin:10px 0 0; padding:0 0 0 20px; } .plan li { margin:4px 0; }
-  .pill { display:inline-block; padding:3px 10px; border-radius:11px; font-size:13px; font-weight:800; background:var(--steel); white-space:nowrap; } .pill.lime { background:var(--lime); color:#000; }
-  .now { background:linear-gradient(120deg,#e6ff62,#b9dd1d); color:#000; border-radius:8px; padding:16px; margin:12px 0; } .now b { display:block; font-size:36px; line-height:1; } .now span { font-weight:600; }
-  .code { background:#0b0b0e; border:2px dashed var(--lime); border-radius:8px; padding:14px; text-align:center; font-size:30px; margin:12px 0 0; letter-spacing:.04em; font-style:normal; user-select:all; }
-  .it { padding:12px 0; border-top:1px solid #2b2b36; } .it .row { align-items:flex-start; } .it b { font-size:17px; } .it .acts { display:flex; gap:8px; margin-top:8px; }
-  .toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(24px + env(safe-area-inset-bottom)); background:var(--lime); color:#000; padding:10px 16px; border-radius:20px; font-weight:800; z-index:9; }
-  .lime { color:var(--lime); font-weight:700; } .amt { font-size:34px; } .plan .seg { margin-top:14px; background:#0b0b0e; } .plan .seg button { min-height:44px; } .plan { display:flex; flex-direction:column; } .plan ul { flex:1; }
+  :focus-visible { outline:3px solid #fff; outline-offset:2px; } .err { color:var(--wn,#ffb08a); font-weight:600; margin:10px 0 0; min-height:0; }
+  .big input { font-size:34px; letter-spacing:.28em; text-align:center; font-weight:800; font-variant-numeric:tabular-nums; } .codebox input { font-size:22px; text-align:center; font-weight:800; letter-spacing:.06em; text-transform:var(--tt,uppercase); } .codebox input::placeholder { text-transform:none; letter-spacing:0; font-weight:600; font-size:17px; }
+  .plan { background:var(--p1,#1d1d25); border-radius:var(--r8,8px); padding:16px; margin:10px 0 0; border:2px solid var(--line,#2b2b36); } .plan.on { border-color:var(--lime); } .plan h3 { margin:0; font-size:26px; } .plan .pr { font-weight:700; } .plan ul { margin:10px 0 0; padding:0 0 0 20px; } .plan li { margin:4px 0; }
+  .pill { display:inline-block; padding:3px 10px; border-radius:11px; font-size:13px; font-weight:800; background:var(--steel); white-space:nowrap; } .pill.lime { background:var(--lime); color:var(--on,#000); }
+  .now { background:linear-gradient(120deg,#e6ff62,#b9dd1d); color:#000; border-radius:var(--r8,8px); padding:16px; margin:12px 0; } .now b { display:block; font-size:36px; line-height:1; } .now span { font-weight:600; }
+  .code { background:var(--ink,#0b0b0e); border:2px dashed var(--lime); border-radius:var(--r8,8px); padding:14px; text-align:center; font-size:30px; margin:12px 0 0; letter-spacing:.04em; font-style:normal; user-select:all; }
+  .it { padding:12px 0; border-top:1px solid var(--line,#2b2b36); } .it .row { align-items:flex-start; } .it b { font-size:17px; } .it .acts { display:flex; gap:8px; margin-top:8px; }
+  .toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(24px + env(safe-area-inset-bottom)); background:var(--lime); color:var(--on,#000); padding:10px 16px; border-radius:20px; font-weight:800; z-index:9; }
+  .lime { color:var(--lime); font-weight:700; } .amt { font-size:34px; } .plan .seg { margin-top:14px; background:var(--ink,#0b0b0e); } .plan .seg button { min-height:44px; } .plan { display:flex; flex-direction:column; } .plan ul { flex:1; }
   @media (min-width:760px) { main:has(.plans) { max-width:940px; } #app > .card:not(#plans), #app > .now { max-width:720px; margin-left:auto; margin-right:auto; } .plans { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; } }
 </style>
+<link rel="stylesheet" href="looks.css?v=1">
+<script src="looks.js?v=1"></script>
 </head>
 <body>
 <main>
@@ -103,7 +105,7 @@ const busy = (b, on) => { b.disabled = on; }, plans = me => {
     <div class="plans">${box("free", "Player", "Free", ["Join events and keep score", "Watch any event live", "Recaps with your stats", month ? "Run 2 events every month" : "Run 2 events free"])}
       ${box("organizer", "Organizer", yearly ? `<b class="disp amt">${PRICE.yearly}</b> a year` : founding() ? `<b class="disp amt">${PRICE.founding}</b> a month<br><span class="lime">Founding price. Regular price ${PRICE.monthly}.</span>` : `<b class="disp amt">${PRICE.monthly}</b> a month`, ["Unlimited events, in the app and here", "Playoffs, leagues and ladders", "Change an event by typing what you need", "Everyone's stats and your homies list, all month"], `<div class="seg" role="group" aria-label="How to pay"><button type="button" data-y="0" class="${yearly ? "" : "on"}" aria-pressed="${!yearly}">Monthly</button><button type="button" data-y="1" class="${yearly ? "on" : ""}" aria-pressed="${yearly}">Yearly</button></div>${covered ? "" : `${b(kind, "Subscribe")}${sells(kind) ? `<p class="small muted" style="margin:10px 0 0">${kind === "founding" ? `For the first 50 organizers, ${SHOP.founding_left} left. The price stays the same for as long as you're subscribed. ` : ""}Renews every ${yearly ? "year" : "month"} until you cancel. Cancel any time.</p>` : ""}`}`)}
       ${box("pass", "Event pass", `<b class="disp amt">${PRICE.pass}</b> once`, ["One more event, any size", "No subscription", "Doesn't expire"], covered ? "" : b("pass", "Buy a pass"))}</div>
-    <h3 class="disp" style="margin:22px 0 0;font-size:22px">On the way</h3><p class="muted" style="margin:6px 0 0"><b style="color:#fff">Club, $59.99 a month:</b> several organizers under one club, your logo on the live page and member tools.</p><p class="muted" style="margin:8px 0 0"><b style="color:#fff">Player Plus, $2.99 a month or $19.99 a year:</b> deeper stats, more video analysis (beta) and more Film Rooms, in the iPhone app. Scoring, cards and crews stay free.</p>
+    <h3 class="disp" style="margin:22px 0 0;font-size:22px">On the way</h3><p class="muted" style="margin:6px 0 0"><b style="color:var(--tx,#fff)">Club, $59.99 a month:</b> several organizers under one club, your logo on the live page and member tools.</p><p class="muted" style="margin:8px 0 0"><b style="color:var(--tx,#fff)">Player Plus, $2.99 a month or $19.99 a year:</b> deeper stats, more video analysis (beta) and more Film Rooms, in the iPhone app. Scoring, cards and crews stay free.</p>
     <p class="small muted" style="margin:14px 0 0">Prices are in US dollars. <a href="terms.html">Terms and refunds</a></p></div>`; };
 function shopWork(me) { const p = $("#plans"); if (!p) return; p.onclick = e => { const y = e.target.closest("[data-y]"), k = e.target.closest("[data-buy]"); if (y) { yearly = y.dataset.y === "1"; const top = scrollY; p.outerHTML = plans(me); shopWork(me); $(`[data-y="${+yearly}"]`).focus({ preventScroll: true }); scrollTo(0, top); } if (k) { busy(k, true); buy(k.dataset.buy, me); setTimeout(() => busy(k, false), 1500); } }; }
 
@@ -117,7 +119,7 @@ function signIn(email = "") {
   $("#f").onsubmit = async e => { e.preventDefault(); const m = $("#em").value.trim().toLowerCase(); busy($("#go"), true); $("#go").textContent = "Sending…"; keepCode($("#pc").value.trim()); if (await A.send(m)) return enter(m); $("#er").hidden = false; $("#er").textContent = A.why; busy($("#go"), false); $("#go").textContent = "Try again"; };
 }
 function enter(m) {
-  app.innerHTML = `<div class="card"><h1 class="disp">Check your email</h1><p class="muted">We sent 6 digits to <b style="color:#fff">${esc(m)}</b>. It can take a minute. Look in spam too.</p>
+  app.innerHTML = `<div class="card"><h1 class="disp">Check your email</h1><p class="muted">We sent 6 digits to <b style="color:var(--tx,#fff)">${esc(m)}</b>. It can take a minute. Look in spam too.</p>
     <form id="f" class="big"><label for="ot">The 6 digits from your email</label><input id="ot" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required><p class="err" id="er" role="alert" hidden></p><button class="btn" id="go">Sign in</button></form>
     <div class="grid2" style="margin-top:10px"><button class="btn ghost" id="again" disabled>Send again (60)</button><button class="btn ghost" id="other">Other email</button></div></div>`;
   const box = $("#ot"); box.focus(); let left = 60; const t = setInterval(() => { const b = $("#again"); if (!b) return clearInterval(t); b.textContent = --left > 0 ? `Send again (${left})` : "Send again"; b.disabled = left > 0; }, 1000);
@@ -158,7 +160,7 @@ async function home(fresh) {
     ${me.owner ? `<div id="own"></div>` : `<div class="card codebox"><h2 class="disp">Have a code?</h2><p class="muted">Each code is personal and works once.</p><form id="cf"><input id="cd" aria-label="Your code" placeholder="Like FRANKIE-7K4Q-M2XP" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" required value="${esc((code || "").toUpperCase())}"><p class="err" id="ce" role="alert" hidden></p><button class="btn" id="cg">Use my code</button></form></div>`}
     <div class="card plain"><h2 class="disp">Your events</h2><p class="muted">${(me.events || []).length ? `${me.events.length} event${me.events.length === 1 ? "" : "s"} saved to your account, along with your players and results.` : "Events you run while signed in are saved here, with your players and results."}</p><a class="btn" href="run.html">Open my events</a><a class="btn ghost" href="my.html">My PB1</a></div>
     ${plans(me)}
-    <div class="card plain"><h2 class="disp">Signed in</h2><p style="overflow-wrap:anywhere">${esc(me.email)}</p><button class="btn ghost" id="so">Sign out</button><p class="small muted" style="margin:10px 0 0">Signing out clears your events from this browser. They stay in your account.</p><button id="del" style="background:none;color:#ffb08a;padding:14px 0 0;font-weight:600">Delete my account</button></div>`;
+    <div class="card plain"><h2 class="disp">Signed in</h2><p style="overflow-wrap:anywhere">${esc(me.email)}</p><button class="btn ghost" id="so">Sign out</button><p class="small muted" style="margin:10px 0 0">Signing out clears your events from this browser. They stay in your account.</p><button id="del" style="background:none;color:var(--wn,#ffb08a);padding:14px 0 0;font-weight:600">Delete my account</button></div>`;
   if (fresh) toast("You're signed in"); shopWork(me); if ($("#see")) $("#see").onclick = () => $("#plans").scrollIntoView({ behavior: "smooth" });
   if ($("#want")) $("#want").onclick = async e => { busy(e.target, true); if (await A.rpc("pb1_want")) { e.target.textContent = "We'll email you"; } else { busy(e.target, false); toast(A.why || "That didn't work. Try again."); } };
   $("#so").onclick = async e => { busy(e.target, true); await A.out(); signIn(); toast("Signed out"); };
