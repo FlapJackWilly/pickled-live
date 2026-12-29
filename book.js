@@ -9,7 +9,7 @@ window.PB1Book = ({ $, esc, uid, store, sbGet, rpc, toast, first, openEvent, sta
   let b = store.get(KEY); if (!b?.id) b = fresh();
   const keep = () => store.set(KEY, b);
   const person = name => b.people.find(p => low(p.name) === low(name));
-  const done = m => !m.bye && !m.skipped && m.sa != null && m.sb != null;
+  const done = m => !m.bye && !m.walkover && !m.skipped && m.sa != null && m.sb != null;
 
   // ── Filling it in ───────────────────────────────────────────────────────────
   function addPerson(name, id) {

@@ -5,6 +5,7 @@ const strip = r => { const { startedAt, sentAt, redo, playoff, ...k } = r; retur
 // The rounds as they were at the start. Hand-made changes to who plays with who are kept, as long as everybody's still in them.
 function rounds(s, t) {
   const count = Math.max(1, s.rounds.filter(r => !r.playoff && (r.session || 1) === 1).length), ids = s.players.map(p => p.id);
+  if (s.format === "bracket") return t.bracket(s);
   if (t.ladder(s)) return [t.ladderFirst(s)];
   const plan = s.rounds.filter(r => !r.playoff && (r.session || 1) === 1), first = new Set((plan[0]?.matches || []).flatMap(m => [...m.a, ...(m.b || [])]));
   if (plan.length && ids.every(i => first.has(i)) && plan.every(r => r.matches.every(m => [...m.a, ...(m.b || [])].every(i => ids.includes(i)))))
@@ -15,7 +16,7 @@ function apply(s, mark, t) { s.rounds = rounds(s, t); s.finished = false; s.rest
 
 function ask({ ev, esc, checked, onYes, onCopy }) {
   const games = ev.rounds.flatMap(r => r.matches.filter(m => !m.bye && m.sa != null && m.sb != null)).length, n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
-  const gone = [games ? n(games, "score") : "", checked ? n(checked, "check-in") : "", ev.rounds.some(r => r.playoff) ? "the playoffs" : "", ev.finished ? "the recap" : ""].filter(Boolean);
+  const gone = [games ? n(games, "score") : "", checked ? n(checked, "check-in") : "", ev.format !== "bracket" && ev.rounds.some(r => r.playoff) ? "the playoffs" : "", ev.finished ? "the recap" : ""].filter(Boolean);
   const list = gone.length > 1 ? `${gone.slice(0, -1).join(", ")} and ${gone[gone.length - 1]}` : gone[0] || "anything already sent to players";
   const d = document.createElement("dialog"); d.className = "sheetd"; d.setAttribute("aria-labelledby", "rsh"); document.body.appendChild(d); let step = 1, at = 0;
   const close = () => { d.close?.(); d.remove(); };

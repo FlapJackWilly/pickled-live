@@ -61,7 +61,9 @@ function open(api) {
 // Someone else plays. If they're in another game this round, or sitting out, the two trade places.
 function swap(api, gid, who) {
   const { esc } = api, ev = api.ev(), r = ev.rounds.find(x => x.matches.some(m => m.id === gid)), team = api.teams(), name = i => ev.players.find(p => p.id === i)?.name || "?", say = u => u.map(name).join(" & "); if (!r) return;
-  const all = team ? (ev.teams?.length ? ev.teams : api.standings().map(x => x.ids)) : ev.players.map(p => [p.id]), where = u => { const m = r.matches.find(m => [...m.a, ...(m.b || [])].includes(u[0])); return !m ? "not in this round" : m.bye ? "sitting out" : done(m) ? null : `court ${m.court}`; };
+  // In a bracket, teams trade places anywhere in the same stage, byes too. Later on, a team that's out can step in.
+  const lv = ev.format === "bracket" && r.bracket?.lv, stage = s => lv ? s.rounds.filter(x => x.bracket?.lv === lv) : s.rounds.filter(x => x.id === r.id);
+  const all = team ? (ev.teams?.length ? ev.teams : api.standings().map(x => x.ids)) : ev.players.map(p => [p.id]), where = lv ? u => { const l = stage(ev).flatMap(x => x.matches).filter(m => [...m.a, ...(m.b || [])].includes(u[0])); return !l.length ? "already out" : l.some(m => !m.bye && done(m)) ? null : l[0].bye ? "has a bye" : `court ${l[0].court}`; } : u => { const m = r.matches.find(m => [...m.a, ...(m.b || [])].includes(u[0])); return !m ? "not in this round" : m.bye ? "sitting out" : done(m) ? null : `court ${m.court}`; };
   const [el, close] = sheet("Swap a player");
   el.innerHTML = `<div class="row"><h2 class="disp">Swap ${esc(say(who))}</h2><button class="x" id="cl">Close</button></div><p class="nt">${esc(r.title)}. Tap who plays instead. If they're in another game, they trade places.</p>
     ${all.filter(u => !u.some(i => who.includes(i)) && where(u)).map(u => `<button class="slot" data-u="${esc(u.join())}"><span>${esc(say(u))}</span><small>${where(u)}</small></button>`).join("")}`;
@@ -69,7 +71,7 @@ function swap(api, gid, who) {
   el.querySelectorAll("[data-u]").forEach(b => b.onclick = async () => {
     const to = b.dataset.u.split(","); b.disabled = true;
     const ok = await api.change(s => {
-      const x = s.rounds.find(y => y.id === r.id); if (!x) return; const open = x.matches.filter(m => !done(m)), mine = open.find(m => m.id === gid); if (!mine) return;
+      const open = stage(s).flatMap(x => x.matches).filter(m => !done(m)), mine = open.find(m => m.id === gid); if (!mine) return;
       const map = {}; who.forEach((p, i) => { map[p] = to[i]; map[to[i]] = p; }); open.forEach(m => { m.a = m.a.map(p => map[p] || p); m.b = (m.b || []).map(p => map[p] || p); });
     }, `${to.map(name).join(" & ")} in for ${say(who)}`); if (ok) close(); else b.disabled = false;
   });

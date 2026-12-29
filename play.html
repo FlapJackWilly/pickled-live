@@ -95,7 +95,8 @@
   <p class="small muted" style="text-align:center;margin-top:28px">PB1 on the web · <a href="#" id="getapp">Get the iPhone app</a> · <a href="run.html">Run an event</a><br><a href="#" id="showset"></a></p>
 </main>
 <script src="try.js?v=2"></script>
-<script src="next.js?v=5"></script>
+<script src="bracket.js?v=1"></script>
+<script src="next.js?v=6"></script>
 <script src="show.js?v=3"></script>
 <script>
 (() => {
@@ -206,30 +207,30 @@ async function loadWebState() {
   const up = x => String(x).toUpperCase();
   st.players.forEach(p => p.id = up(p.id));
   st.rounds.forEach(r => r.matches.forEach(m => { m.id = up(m.id); m.a = m.a.map(up); m.b = m.b.map(up); }));
-  if (window.Next?.on(st)) { Next.fill(st, (await sbGet(`event=eq.${EVENT.toLowerCase()}&kind=eq.score&select=player,match,payload,created_at&order=created_at.asc`)).filter(r => !st.restarted || r.created_at > st.restarted)); Next.grow(st); Next.send(st); }
+  if (window.Next?.on(st)) { Next.catchUp(st, (await sbGet(`event=eq.${EVENT.toLowerCase()}&kind=eq.score&select=player,match,payload,created_at&order=created_at.asc`)).filter(r => !st.restarted || r.created_at > st.restarted)); }
   return webState = st;
 }
 function webCalls(pid) {
   const st = webState; if (!st) return [];
   const sent = st.rounds.filter(r => r.sent);
   // In the playoffs, people who are out keep their last game.
-  const r = [...sent].reverse().find(r => !r.playoff || r.matches.some(x => x.a.includes(pid) || x.b.includes(pid))); if (!r) return [];
+  const r = [...sent].reverse().find(r => !(r.playoff || r.bracket) || r.matches.some(x => x.a.includes(pid) || x.b.includes(pid))); if (!r) return [];
   const m = r.matches.find(x => x.a.includes(pid) || x.b.includes(pid)); if (!m) return [];
   const name = id => (st.players.find(p => p.id === id)?.name || "?").split(" ")[0];
   const at = r.sentAt || st.updated || new Date().toISOString();
-  if (m.bye) return [{ id: `${m.id}-bye`, bye: true, round: r.title, court: 0, partners: [], opponents: [], at }];
+  if (m.bye) return [{ id: `${m.id}-bye`, bye: true, through: !!r.bracket, round: r.title, court: 0, partners: [], opponents: [], at }];
   const onA = m.a.includes(pid), us = onA ? m.a : m.b, them = onA ? m.b : m.a;
   const ends = st.timed && r.startedAt ? new Date(new Date(r.startedAt).getTime() + (st.timed + (r.extra || 0)) * 60000).toISOString() : null;
-  const final = m.sa != null && m.sb != null ? (onA ? `${m.sa}–${m.sb}` : `${m.sb}–${m.sa}`) : null;
-  return [{ id: m.id, eventID: st.id, eventName: st.name, round: r.title, court: m.court,
-            partners: us.filter(x => x !== pid).map(name), opponents: them.map(name), at, endsAt: ends, final, playoff: !!r.playoff, target: r.playoff?.target, winBy: r.playoff?.winBy }];
+  const final = m.walkover ? "Walkover" : m.sa != null && m.sb != null ? (onA ? `${m.sa}–${m.sb}` : `${m.sb}–${m.sa}`) : null;
+  return [{ id: m.id, eventID: st.id, eventName: st.name, round: m.bronze ? "3rd place" : r.title, court: m.court,
+            partners: us.filter(x => x !== pid).map(name), opponents: them.map(name), at, endsAt: ends, final, second: !!m.extra, playoff: !!r.playoff && !m.extra, target: r.playoff?.target, winBy: r.playoff?.winBy }];
 }
 function webStandings(st) {
-  const fixed = st.format === "fixed" || st.format === "drop", rows = {};
+  const fixed = window.Next ? Next.teams(st.format) : st.format === "fixed" || st.format === "drop", rows = {};
   const touch = ids => { const k = [...ids].sort().join("+"); return rows[k] = rows[k] || { ids, w: 0, l: 0, pf: 0, pa: 0 }; };
   if (!fixed) st.players.forEach(p => rows[p.id] = { ids: [p.id], w: 0, l: 0, pf: 0, pa: 0 });
-  st.rounds.filter(r => !r.playoff).forEach(r => r.matches.forEach(m => {
-    if (m.bye || m.sa == null || m.sb == null) return;
+  (window.Next ? Next.counts(st) : st.rounds).forEach(r => r.matches.forEach(m => {
+    if (m.bye || m.walkover || m.sa == null || m.sb == null) return;
     [[m.a, m.sa, m.sb], [m.b, m.sb, m.sa]].forEach(([ids, mine, theirs]) =>
       (fixed ? [touch(ids)] : ids.map(i => rows[i]).filter(Boolean)).forEach(x => { x.pf += mine; x.pa += theirs; mine > theirs ? x.w++ : x.l++; }));
   }));
@@ -343,7 +344,7 @@ function home() {
   const ends = c?.endsAt != null ? appDate(c.endsAt) : null;
   let body;
   if (c?.bye) {
-    body = `<div class="card"><div class="cond small" style="color:var(--lime)">${esc(c.round)}</div><div class="who" style="margin-top:6px">You sit out this round</div>
+    body = c.through ? "" : `<div class="card"><div class="cond small" style="color:var(--lime)">${esc(c.round)}</div><div class="who" style="margin-top:6px">You sit out this round</div>
             <p class="muted" style="margin-bottom:0">Grab some water. Your next court shows up here when the next round goes out.</p></div>`;
   } else if (!c) {
     body = `<div class="card"><div class="row"><div><div class="cond small muted">Checked in</div><div class="who">${esc(me.name)}</div></div><span class="spin"></span></div>
@@ -351,7 +352,7 @@ function home() {
   } else {
     const partners = c.partners?.length ? `You &amp; ${esc(c.partners.join(" & "))}` : "You";
     body = `<div class="card ${c.playoff ? "cup" : ""}">
-      <div class="cond small ${c.playoff ? "goldtext" : ""}" style="color:var(--lime)">${c.playoff ? "🏆 " : ""}You're up · ${esc(c.round)}</div>
+      <div class="cond small ${c.playoff ? "goldtext" : ""}" style="color:var(--lime)">${c.playoff ? "🏆 " : ""}${c.final ? "Your last game" : "You're up"} · ${esc(c.second ? "Second game" : c.round)}</div>
       <div class="court" style="margin-top:8px">
         <div class="num disp"><small>COURT</small><span>${esc(c.court)}</span></div>
         <div class="who">${partners}<span class="vs">vs</span>${esc(c.opponents.join(" & "))}</div>
@@ -360,17 +361,22 @@ function home() {
       ${c.final ? `<p class="ok cond">Final: ${esc(c.final)} ✓</p>` : store.get(`pickled.sent.${c.id}`) ? `<p class="ok cond">Score sent ✓</p>` : `<button class="btn" id="score">Keep score</button>`}
     </div>`;
   }
+  // A bracket: where you stand, and the whole picture.
+  const brk = webState && window.Bracket && Bracket.is(webState), full = t => t.map(i => (webState.players.find(p => p.id === i)?.name || "?").split(" ")[0]).join(" & "), st8 = brk && c && !report ? Bracket.where(webState, me.id, full) : null;
+  if (st8) body = `<div class="card"><div class="who">${esc(st8.t)}</div>${st8.d ? `<p class="muted" style="margin:6px 0 0">${esc(st8.d)}</p>` : ""}</div>` + body;
   const wrap = report ? `<div class="card wrapcard"><div class="cond" style="color:var(--lime)">🏆 That's a wrap!</div>
       <p style="margin:6px 0 0">Your recap is ready: final standings, your stats and the photos.</p>
       <button class="btn" id="openrecap">See your recap</button></div>` : "";
   // The playoffs, for everyone: who's playing for it, or who won it.
   const po = webState && !report && window.Next && webState.rounds.filter(r => r.playoff && r.sent).pop(), ser = po && Next.series(webState), who = t => t.map(i => (webState.players.find(p => p.id === i)?.name || "?").split(" ")[0]).join(" & ");
   show?.gold(!!po);
-  const cup = !po ? "" : `<div class="card cup"><div class="cond goldtext">🏆 ${ser.winner ? "Champions" : esc(po.title)}</div>${ser.winner ? `<div class="who" style="font-size:26px;margin-top:4px">${esc(who(ser.winner))}</div>` : po.matches.filter(m => !m.bye).map(m => `<p style="margin:6px 0 0"><b>${esc(who(m.a))}</b>${Next.pips(webState, po, m.a)} vs <b>${esc(who(m.b))}</b>${Next.pips(webState, po, m.b)} <span class="muted">${m.bronze ? "for 3rd, " : ""}court ${esc(m.court)}</span></p>`).join("")}</div>`;
+  const cup = !po ? "" : `<div class="card cup"><div class="cond goldtext">🏆 ${ser.winner ? "Champions" : esc(po.title)}</div>${ser.winner ? `<div class="who" style="font-size:26px;margin-top:4px">${esc(who(ser.winner))}</div>` : po.matches.filter(m => !m.bye && !m.extra).map(m => `<p style="margin:6px 0 0"><b>${esc(who(m.a))}</b>${Next.pips(webState, po, m.a)} vs <b>${esc(who(m.b))}</b>${Next.pips(webState, po, m.b)} <span class="muted">${m.bronze ? "for 3rd, " : ""}court ${esc(m.court)}</span></p>`).join("")}</div>`;
   $("app").innerHTML = wrap + (ser?.winner ? cup + body : body + cup) + `
+    ${brk ? `<div class="card" id="bracket"><div class="cond" style="color:var(--lime);margin-bottom:8px">Bracket</div>${Bracket.tree(webState, { name: full, esc, me: me.id })}</div>` : ""}
     <div class="card" id="standings" style="display:none"></div>
     ${practice ? "" : `<button class="btn ghost" id="sharelive">Let friends watch live</button>`}
     <p class="small muted" style="text-align:center">Not ${esc(me.name)}? <a href="#" id="switch">Change</a></p>`;
+  if (brk) Bracket.settle($("bracket"), webState);
   $("switch").onclick = e => { e.preventDefault(); store.set(ME_KEY, null); me = null; pickName(null); };
   if ($("sharelive")) $("sharelive").onclick = async () => {
     const u = location.href.replace(/[^/]*([?#].*)?$/, "") + `watch.html?e=${EVENT.slice(0, 8).toLowerCase()}&p=${me.id.slice(0, 8).toLowerCase()}`;
@@ -378,14 +384,14 @@ function home() {
   };
   if ($("score")) $("score").onclick = () => scoreboard();
   if ($("openrecap")) $("openrecap").onclick = () => recap();
-  if (ends) tick(ends);
+  if (ends) tick(ends); else clearInterval(timer);
   standings();
   // Your court gets its moment, once per round, even if the round went out while you were still scoring the last one.
   // Playoffs get a walkout, for the crowd too, and the champions get the whole screen.
-  const big = po && !ser.winner && (po.matches.find(m => m.id === c?.id) || po.matches.find(m => !m.bronze && !m.bye));
+  const big = po && !ser.winner && (po.matches.find(m => m.id === c?.id && !m.extra) || po.matches.find(m => !m.bronze && !m.extra && !m.bye));
   if (ser?.winner) { if (show?.once(`champ-${EVENT}`)) show.champion({ names: who(ser.winner), head: ser.winner.includes(me.id.toUpperCase()) ? "You won it all" : "Champions", sub: webState.name }); }
   else if (big) { if (!(c?.id === big.id && c.final) && show?.once(`final-${po.id}`)) show.final(Next.walkout(webState, po, big, i => i === me.id.toUpperCase() ? "You" : who([i]))); }
-  else if (c && !c.final && show?.once(`court-${c.id}`)) show.reveal({ round: c.round, court: c.court, bye: c.bye, us: ["You", ...(c.partners || [])], them: c.opponents || [] });
+  else if (c && !c.final && show?.once(`court-${c.id}`)) show.reveal({ round: c.second ? "Second game" : c.round, court: c.court, bye: c.bye, us: ["You", ...(c.partners || [])], them: c.opponents || [] });
 }
 
 function tick(ends) {
@@ -518,7 +524,7 @@ function scoreboard() {
 
 async function standings() {
   let rows;
-  if (webState) rows = webStandings(webState);
+  if (webState) rows = window.Bracket && Bracket.is(webState) ? [] : webStandings(webState);
   else {
     const j = await ck("lookup", { records: [{ recordName: EVENT.toLowerCase() }] });
     rows = (j?.records?.[0]?.fields?.standings?.value || "").split("\n").filter(Boolean).map(l => l.split("|"));
@@ -532,7 +538,7 @@ async function standings() {
 
 // ── Checking for my court (every few seconds) ────────────────────────────────
 let polling = false, lastCup = "";
-const playoffKey = () => webState ? webState.rounds.filter(r => r.playoff).map(r => r.sent + r.matches.map(m => [m.a, m.b, m.sa, m.sb, m.court]).join()).join("|") : "";
+const playoffKey = () => webState ? webState.rounds.filter(r => r.playoff || r.bracket).map(r => r.sent + r.matches.map(m => [m.a, m.b, m.sa, m.sb, m.court]).join()).join("|") : "";
 async function poll() {
   if (polling || !me) return; polling = true;
   while (me) {

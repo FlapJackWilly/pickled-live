@@ -8,7 +8,7 @@ let mine = []; try { mine = JSON.parse(localStorage.getItem(SLOT)) || []; } catc
 let page = null, me = [], adding = false, drawn = "";
 async function rpc(fn, args) { try { const r = await fetch(`${URL_}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: JSON.stringify(args) }); return r.ok ? await r.json() : undefined; } catch { return undefined; } }
 const box = (h, p, more = "") => { app.innerHTML = `<div class="card"><h2 class="disp">${h}</h2><p class="muted" style="margin:0">${p}</p>${more}</div>`; };
-const team = () => page.format === "fixed" || page.format === "drop";
+const team = () => ["fixed", "drop", "bracket"].includes(page.format);
 async function load() {
   const p = await rpc("pb1_join_page", { p_code: code }); if (p === undefined) { if (!page) box("No connection", "Check your internet, then try again.", `<button class="btn" onclick="location.reload()">Try again</button>`); return; }
   if (!p || p.none) return box("Can't find this one", "The link may be old, or missing a letter. Ask the organizer to send it again.");

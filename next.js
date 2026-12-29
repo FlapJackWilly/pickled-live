@@ -9,6 +9,12 @@ const games = r => r.matches.filter(m => !m.bye && !m.skipped && (m.b || []).len
 const on = st => !!st && st.source === "web" && !st.finished && st.auto !== false;
 window.Next = {
   on,
+  // Formats where partners stay together all event, so teams are ranked, not players.
+  teams: f => f === "fixed" || f === "drop" || f === "bracket",
+  // The standings leave out the playoffs. In a bracket, every game is one.
+  counts: st => st.format === "bracket" ? st.rounds : st.rounds.filter(r => !r.playoff),
+  // Everything the scores so far lead to, even if the organizer's phone has been asleep for a few rounds.
+  catchUp(st, rows) { for (let i = 0; i < 40; i++) { Next.fill(st, rows); if (!Next.grow(st)) break; } st.rounds.forEach((r, i) => { if (on(st) && i && !r.sent && games(r).some(done)) { r.sent = true; r.sentAt = games(st.rounds[i - 1]).map(m => m.scored).filter(Boolean).sort().pop() || st.updated; } }); for (let i = 0; i < 40 && Next.send(st); i++); return st; },
   // Players' scores fill games that don't have one yet. The first score in wins, and the organizer's always stays.
   fill(st, rows) {
     if (!st || st.source !== "web" || st.finished) return st;
@@ -25,6 +31,7 @@ window.Next = {
   // so every phone that works it out gets the same ones.
   grow(st) {
     if (!st || st.source !== "web" || st.finished) return null;
+    if (st.format === "bracket" && st.rounds[st.rounds.length - 1]?.playoff?.stage !== "final") return window.Bracket ? Bracket.grow(st) : null;
     const last = st.rounds[st.rounds.length - 1], p = last?.playoff; if (!p || !games(last).length || !games(last).every(done)) return null;
     const win = m => (+m.sa > +m.sb ? m.a : m.b), lose = m => (+m.sa > +m.sb ? m.b : m.a), step = (id, n) => id.slice(0, -2) + ((parseInt(id.slice(-2), 16) + n) % 256).toString(16).padStart(2, "0").toUpperCase();
     const redo = (last.redo || 0) * 16, make = (title, plan, list) => { const r = { id:step(last.id, 1 + redo), title, sent:false, startedAt:null, extra:0, playoff:plan, matches:list.map(([court, a, b, x], i) => ({ id:step(games(last)[0].id, 3 + i + redo), court, a:[...a], b:[...b], sa:null, sb:null, ...(x || {}) })) }; if (last.session) r.session = last.session; st.rounds.push(r); return r; };
@@ -37,13 +44,14 @@ window.Next = {
   },
   // A score was fixed and someone else won: the playoff games after it are set up again.
   redo(st, id, before) {
+    if (st.format === "bracket" && !st.rounds.some(r => r.playoff?.stage === "final" && r.matches.some(m => m.id === id))) return window.Bracket?.redo(st, id, before);
     const i = st.rounds.findIndex(r => r.playoff && r.matches.some(m => m.id === id)), m = i >= 0 && st.rounds[i].matches.find(m => m.id === id); if (!m || before == null || i === st.rounds.length - 1 || before === (+m.sa > +m.sb)) return;
     st.rounds = st.rounds.slice(0, i + 1); st.rounds[i].redo = (st.rounds[i].redo || 0) + 1;
   },
   // Where the final stands: games won by each side, and who took it.
   series(st) {
     const l = st.rounds.filter(r => r.playoff?.stage === "final"), out = { best:l[0]?.playoff.best || 1, a:null, b:null, wa:0, wb:0, winner:null, loser:null, third:null, fourth:null, scores:[] };
-    l.forEach(r => games(r).forEach(m => { if (m.bronze) { if (done(m)) { const w = +m.sa > +m.sb; out.third = w ? m.a : m.b; out.fourth = w ? m.b : m.a; } return; } out.a = out.a || m.a; out.b = out.b || m.b; if (!done(m)) return; out.scores.push(`${m.sa}–${m.sb}`); +m.sa > +m.sb ? out.wa++ : out.wb++; }));
+    l.forEach(r => games(r).forEach(m => { if (m.extra) return; if (m.bronze) { if (done(m)) { const w = +m.sa > +m.sb; out.third = w ? m.a : m.b; out.fourth = w ? m.b : m.a; } return; } out.a = out.a || m.a; out.b = out.b || m.b; if (!done(m)) return; out.scores.push(`${m.sa}–${m.sb}`); +m.sa > +m.sb ? out.wa++ : out.wb++; }));
     const need = Math.ceil(out.best / 2); if (out.wa >= need) [out.winner, out.loser] = [out.a, out.b]; else if (out.wb >= need) [out.winner, out.loser] = [out.b, out.a];
     return out;
   },
@@ -62,6 +70,7 @@ window.Next = {
   clinch(st, r, m, ids) { if (r?.playoff?.stage !== "final" || m.bronze) return false; const s = Next.series(st), need = Math.ceil(r.playoff.best / 2), onA = m.a.map(up).includes(up(ids)); return (onA ? s.wa : s.wb) === need - 1; },
   // Standings with the playoff teams on top, in the order they finished. `rows` have ids.
   rank(st, rows) {
+    if (st.format === "bracket" && window.Bracket) return Bracket.rank(st, rows);
     const s = st.rounds.some(r => r.playoff) ? Next.series(st) : null; if (!s?.winner) return { rows, places:rows.map((_, i) => i + 1), podium:rows.slice(0, 3).map(r => r.ids), champs:null };
     const semi = st.rounds.filter(r => r.playoff?.stage === "semi").flatMap(r => games(r).filter(done).map(m => (+m.sa > +m.sb ? m.b : m.a))).sort((x, y) => { const at = t => Math.min(...t.map(i => rows.findIndex(r => r.ids.includes(i)))); return at(x) - at(y); });
     const order = [s.winner, s.loser, ...(s.third ? [s.third, s.fourth] : semi)], of = r => order.findIndex(t => r.ids.some(i => t.includes(i))), top = [], places = [];

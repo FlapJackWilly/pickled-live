@@ -2,7 +2,7 @@
 // PB1 sends nothing to DUPR. IDs are kept in the organizer's private player list, never on the event itself.
 window.PB1Dupr = ({ esc, toast, book }) => {
 const COLS = "matchType,event,date,playerA1,playerA1DuprId,playerA1ExternalId,playerA2,playerA2DuprId,playerA2ExternalId,playerB1,playerB1DuprId,playerB1ExternalId,playerB2,playerB2DuprId,playerB2ExternalId,teamAGame1,teamBGame1,teamAGame2,teamBGame2,teamAGame3,teamBGame3,teamAGame4,teamBGame4,teamAGame5,teamBGame5,location,scoreType";
-const ID = /^[A-Z0-9]{6}$/, done = m => !m.bye && !m.skipped && m.sa != null && m.sb != null && +m.sa !== +m.sb;
+const ID = /^[A-Z0-9]{6}$/, done = m => !m.bye && !m.walkover && !m.skipped && m.sa != null && m.sb != null && +m.sa !== +m.sb;
 const day = d => { d = new Date(d); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 // Quotes where they're needed, and nothing a spreadsheet could take for a formula.
 const cell = v => { v = String(v ?? "").replace(/[\r\n]+/g, " ").replace(/^[=+\-@\t]+/, "").trim(); return /[",]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };

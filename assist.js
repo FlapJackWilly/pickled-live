@@ -224,12 +224,15 @@ async function plan(ev, c, saved, { also = false, newID, tell } = {}) {
   if (c.add.length) {
     const fresh = c.add.map(x => ({ id:newID(), name:x }));
     if (s.format === "fixed" && fresh.length !== 2) notes.push("Set teams need two new players at a time, so no one was added.");
+    else if (s.format === "bracket") notes.push("The bracket is drawn, so no one was added. You can put someone in for a player who can't make it.");
     else if (s.format === "drop") notes.push("A drop ladder's teams are set at the start, so no one was added.");
     else { s.players.push(...fresh.map(p => ({ ...p, fresh:true }))); if (s.format === "fixed") s.teams.push(fresh.map(p => p.id)); redraw = true; if (s.format === "split") notes.push("New players come in on the bottom court when a spot opens."); }
   }
-  if (c.courts) { if (!freeDraw(s)) notes.push("Ladders move people between courts, so the number of courts stays the same."); else { s.courts = c.courts; if (c.courtNums) s.courtNums = c.courtNums; else s.courtNums = courtNums(s); s.firstCourt = Math.min(...s.courtNums); redraw = true; } }
+  if (c.courts && s.format === "bracket") { s.courts = c.courts; s.courtNums = c.courtNums || courtNums(s); s.firstCourt = Math.min(...s.courtNums); notes.push("This starts with the next round of the bracket. Games already set keep their courts."); }
+  else if (c.courts) { if (!freeDraw(s)) notes.push("Ladders move people between courts, so the number of courts stays the same."); else { s.courts = c.courts; if (c.courtNums) s.courtNums = c.courtNums; else s.courtNums = courtNums(s); s.firstCourt = Math.min(...s.courtNums); redraw = true; } }
   if (c.rules.length) {
-    if (!freeDraw(s)) notes.push("In a ladder, results decide who plays who, so player rules don't work here. You can still replace a player.");
+    if (s.format === "bracket") notes.push("In a bracket, results decide who plays who. If a team can't play, tap No-show on their game. You can also replace a player.");
+    else if (!freeDraw(s)) notes.push("In a ladder, results decide who plays who, so player rules don't work here. You can still replace a player.");
     else for (const r of c.rules) {
       const k = [...r.players].sort().join(); rules = rules.filter(x => !([...x.players].sort().join() === k && (OPPOSITE[r.kind] || []).includes(x.kind) && (every(r) || x.kind === r.kind)));
       if (s.format === "fixed" && ["together", "notPartners"].includes(r.kind)) {
@@ -244,7 +247,7 @@ async function plan(ev, c, saved, { also = false, newID, tell } = {}) {
   }
   if (c.dropTo) { while (s.rounds.length > c.dropTo && free(s.rounds[s.rounds.length - 1])) s.rounds.pop(); if (s.rounds.length > c.dropTo) notes.push(`${s.rounds[s.rounds.length - 1].title} is already out, so it stays.`); }
   const added = [];
-  if (c.addRounds) { if (s.rounds.some(r => r.playoff)) notes.push("The playoffs are set, so no rounds were added."); else if (!freeDraw(s)) notes.push("Ladders make the next round from the results, so there's no need to add rounds."); else { const last = s.rounds[s.rounds.length - 1], n0 = roundNo(last), ref = last; for (let k = 1; k <= c.addRounds; k++) { const r = { id:newID(), title:last.title.replace(/\d+\s*$/, n0 + k), sent:false, startedAt:null, extra:0, matches:[{ id:newID(), court:0, bye:true, b:[], a:uniq(ref.matches.flatMap(m => [...m.a, ...(m.b || [])])) }], ...(last.session ? { session:last.session } : {}) }; s.rounds.push(r); added.push(r.id); } } }
+  if (c.addRounds) { if (s.rounds.some(r => r.playoff)) notes.push("The playoffs are set, so no rounds were added."); else if (s.format === "bracket") notes.push("The bracket makes its own next round, so there's nothing to add."); else if (!freeDraw(s)) notes.push("Ladders make the next round from the results, so there's no need to add rounds."); else { const last = s.rounds[s.rounds.length - 1], n0 = roundNo(last), ref = last; for (let k = 1; k <= c.addRounds; k++) { const r = { id:newID(), title:last.title.replace(/\d+\s*$/, n0 + k), sent:false, startedAt:null, extra:0, matches:[{ id:newID(), court:0, bye:true, b:[], a:uniq(ref.matches.flatMap(m => [...m.a, ...(m.b || [])])) }], ...(last.session ? { session:last.session } : {}) }; s.rounds.push(r); added.push(r.id); } } }
   const held = redraw && s.rounds.filter(r => !r.playoff && !played(r) && !free(r)).map(r => r.title);
   let rep = { problems:[], changed:0, rounds:0 };
   if (freeDraw(s) && (redraw || added.length)) rep = await draw(s, rules, r => free(r) && (redraw || added.includes(r.id)), tell);

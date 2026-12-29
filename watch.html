@@ -64,7 +64,8 @@
 </head>
 <body>
 <main id="app"><p class="msg">Finding the event…</p></main>
-<script src="next.js?v=5"></script>
+<script src="bracket.js?v=1"></script>
+<script src="next.js?v=6"></script>
 <script src="show.js?v=3"></script>
 <script>
 // Follow an event live: every court, every score, the standings. Anyone with the link can watch; nobody can change anything.
@@ -93,11 +94,13 @@ function names() {
 const nm = i => short[up(i)] || "?", team = l => l.map(nm).join(" & ");
 function standings() {
   if (ev.table) return ev.table.map(t => ({ ids: t.ids.map(up), name: t.name, w: t.w, l: t.l, d: t.diff }));
-  const fixed = ev.format === "fixed" || ev.format === "drop", rows = {}, touch = ids => { const k = [...ids].sort().join("+"); return rows[k] = rows[k] || { ids, w: 0, l: 0, pf: 0, pa: 0 }; };
+  const fixed = window.Next ? Next.teams(ev.format) : ev.format === "fixed" || ev.format === "drop", rows = {}, touch = ids => { const k = [...ids].sort().join("+"); return rows[k] = rows[k] || { ids, w: 0, l: 0, pf: 0, pa: 0 }; };
   if (!fixed) ev.players.forEach(p => rows[p.id] = { ids: [p.id], w: 0, l: 0, pf: 0, pa: 0 });
-  ev.rounds.filter(r => !r.playoff).forEach(r => playable(r).filter(isDone).forEach(m => [[m.a, m.sa, m.sb], [m.b, m.sb, m.sa]].forEach(([ids, x, y]) => (fixed ? [touch(ids)] : ids.map(i => rows[i]).filter(Boolean)).forEach(t => { t.pf += x; t.pa += y; x > y ? t.w++ : t.l++; }))));
+  (window.Next ? Next.counts(ev) : ev.rounds).forEach(r => playable(r).filter(m => isDone(m) && !m.walkover).forEach(m => [[m.a, m.sa, m.sb], [m.b, m.sb, m.sa]].forEach(([ids, x, y]) => (fixed ? [touch(ids)] : ids.map(i => rows[i]).filter(Boolean)).forEach(t => { t.pf += x; t.pa += y; x > y ? t.w++ : t.l++; }))));
+  if (brk()) (ev.teams || []).forEach(t => touch(t.map(up)));
   return Object.values(rows).map(t => ({ ...t, d: t.pf - t.pa, name: team(t.ids) })).sort((x, y) => y.w - x.w || y.d - x.d || y.pf - x.pf);
 }
+const brk = () => !!window.Bracket && Bracket.is(ev), picture = from => Bracket.tree(ev, { name: team, esc, me: follow, live: points, from });
 const nowRound = () => { const s = ev.rounds.map((r, i) => i).filter(i => started(ev.rounds[i])); return s.find(i => playable(ev.rounds[i]).some(m => !isDone(m))) ?? (s.length ? s[s.length - 1] : -1); };
 // Points as they're scored, from whoever is keeping score on that court.
 function points(m) { if (isDone(m)) return null; const l = live[m.id]; if (!l) return null; const onA = m.a.includes(l.player); return onA || m.b.includes(l.player) ? { a: onA ? l.mine : l.theirs, b: onA ? l.theirs : l.mine, at: l.at } : null; }
@@ -106,7 +109,7 @@ async function load() {
   const rows = await get(`event=eq.${id}&kind=eq.event&select=payload,created_at&order=created_at.desc&limit=1`), s = rows[0]?.payload;
   if (!s?.rounds || s.source === "book") return false;
   s.players.forEach(p => p.id = up(p.id)); s.rounds.forEach(r => r.matches.forEach(m => { m.id = up(m.id); m.a = m.a.map(up); m.b = (m.b || []).map(up); }));
-  if (window.Next?.on(s)) { Next.fill(s, await get(`event=eq.${id}&kind=eq.score&select=player,match,payload,created_at&order=created_at.asc`).then(l => l.filter(r => !s.restarted || r.created_at > s.restarted)).catch(() => [])); Next.grow(s); Next.send(s); }
+  if (window.Next?.on(s)) { Next.catchUp(s, await get(`event=eq.${id}&kind=eq.score&select=player,match,payload,created_at&order=created_at.asc`).then(l => l.filter(r => !s.restarted || r.created_at > s.restarted)).catch(() => [])); }
   s.seen = rows[0].created_at; ev = s; names();
   if (!s.finished) {
     const l = await get(`event=eq.${id}&kind=eq.live&created_at=gt.${encodeURIComponent(new Date(Date.now() - 3600e3).toISOString())}&select=player,match,payload,created_at&order=created_at.desc&limit=80`).catch(() => []);
@@ -122,15 +125,15 @@ function render() {
   const mine = r && follow ? r.matches.find(m => m.a.includes(follow) || m.b.includes(follow)) : null;
   const card = m => {
     const d = isDone(m), p = points(m), a = d ? m.sa : p?.a, b = d ? m.sb : p?.b, me = follow && (m.a.includes(follow) || m.b.includes(follow));
-    const side = (ids, v, k, won, lost) => `<div class="side ${won ? "win" : lost ? "lose" : ""}"><span>${esc(team(ids))}${window.Next && r?.playoff && !m.bronze ? Next.pips(ev, r, ids) : ""}</span><b class="disp" id="${k}-${m.id}">${v ?? "–"}</b></div>`;
-    return `<div class="court ${r?.playoff ? "cup" : ""} ${d ? "done" : ""} ${me ? "mine" : ""}"><div class="n disp"><small>COURT</small><b>${esc(m.court || "–")}</b></div><div>${side(m.a, a, "a", d && m.sa > m.sb, d && m.sa < m.sb)}${side(m.b, b, "b", d && m.sb > m.sa, d && m.sb < m.sa)}</div>
-      <div class="state ${p ? "on" : ""}">${m.game ? esc(m.game) + " · " : ""}${d ? "Final" : p ? "<i></i> Playing now" : i > cur ? "Coming up" : "Playing"}</div></div>`;
+    const side = (ids, v, k, won, lost) => `<div class="side ${won ? "win" : lost ? "lose" : ""}"><span>${esc(team(ids))}${window.Next && r?.playoff && !m.bronze && !m.extra ? Next.pips(ev, r, ids) : ""}</span><b class="disp" id="${k}-${m.id}">${v ?? "–"}</b></div>`;
+    return `<div class="court ${r?.playoff && !m.extra ? "cup" : ""} ${d ? "done" : ""} ${me ? "mine" : ""}"><div class="n disp"><small>COURT</small><b>${esc(m.court || "–")}</b></div><div>${side(m.a, a, "a", d && m.sa > m.sb, d && m.sa < m.sb)}${side(m.b, b, "b", d && m.sb > m.sa, d && m.sb < m.sa)}</div>
+      <div class="state ${p ? "on" : ""}">${m.game ? esc(m.game) + " · " : ""}${m.walkover ? "Walkover" : d ? "Final" : p ? "<i></i> Playing now" : i > cur ? "Coming up" : "Playing"}</div></div>`;
   };
   const byes = r ? r.matches.filter(m => m.bye).flatMap(m => m.a) : [], rank = follow ? table.findIndex(t => t.ids.includes(follow)) : -1;
   let you = "";
   if (follow && nm(follow) !== "?") {
     const t = table[rank], f = esc(nm(follow)), where = rank >= 0 && t.w + t.l ? ` ${f} is ${t.w}–${t.l}, number ${rank + 1} of ${table.length}.` : "";
-    you = fin ? `${f} finished number ${rank + 1} of ${table.length}, ${t.w}–${t.l}.` : !begun || i !== cur ? `Following ${f}.${where}` : mine?.bye ? `${f} is sitting out this round.${where}` : mine ? `${f} ${isDone(mine) ? "played" : "is"} on court ${esc(mine.court)} ${isDone(mine) ? "" : "now "}with ${esc(team((mine.a.includes(follow) ? mine.a : mine.b).filter(x => x !== follow)) || "nobody")}.${where}` : `Following ${f}.${where}`;
+    you = fin ? `${f} finished number ${rank + 1} of ${table.length}, ${t.w}–${t.l}.` : !begun || i !== cur ? `Following ${f}.${where}` : mine?.bye ? `${f} ${brk() ? "has a bye" : "is sitting out this round"}.${where}` : mine ? `${f} ${isDone(mine) ? "played" : "is"} on court ${esc(mine.court)} ${isDone(mine) ? "" : "now "}with ${esc(team((mine.a.includes(follow) ? mine.a : mine.b).filter(x => x !== follow)) || "nobody")}.${where}` : `Following ${f}.${where}`;
   }
   if (TV) tvPaint({ cur, r, begun, fin, rk, table, champs, played, card, byes }); else {
   $("app").innerHTML = `<div class="top"><div class="disp logo">PB<b>1</b></div><div class="cond live ${fin || !begun ? "off" : ""}" id="badge"><i></i>${fin ? "Final" : begun ? "Live" : "Starting soon"}</div><button class="btn" id="share">Share</button></div>
@@ -138,16 +141,18 @@ function render() {
     ${you ? `<div class="you">${you}</div>` : ""}
     ${champs ? `<div class="champ"><span class="cond">Champions</span><b class="disp">${esc(team(champs))}</b>${rk.series.best > 1 ? `<span>Won the final ${Math.max(rk.series.wa, rk.series.wb)}–${Math.min(rk.series.wa, rk.series.wb)}</span>` : ""}</div>` : ""}
     <div class="grid"><section>
-      ${begun ? `<div class="bar"><h2 class="disp">${esc(r.title)}${ev.rounds.length > 1 && !/week/i.test(r.title) && !r.playoff ? ` <span class="muted" style="font-size:18px">of ${ev.rounds.filter(x => !x.playoff).length}</span>` : ""}</h2><div class="disp clock" id="clock"></div></div>
-        ${ev.rounds.length > 1 ? `<div class="chips" id="rounds">${ev.rounds.map((x, j) => started(x) || j <= cur ? `<button data-i="${j}" class="${j === i ? "on" : ""}">${esc(x.title.replace(" · Game ", " G").replace(/Round /, "R").replace(/Week /, "W").replace(" · ", " "))}</button>` : "").join("")}</div>` : ""}
+      ${begun ? `<div class="bar"><h2 class="disp">${esc(r.title)}${ev.rounds.length > 1 && !/week/i.test(r.title) && !r.playoff && !brk() ? ` <span class="muted" style="font-size:18px">of ${ev.rounds.filter(x => !x.playoff).length}</span>` : ""}</h2><div class="disp clock" id="clock"></div></div>
+        ${ev.rounds.length > 1 ? `<div class="chips" id="rounds">${ev.rounds.map((x, j) => started(x) || j <= cur ? `<button data-i="${j}" class="${j === i ? "on" : ""}">${esc((brk() ? Bracket.short(x.title) : x.title).replace(" · Game ", " G").replace(/Round /, "R").replace(/Week /, "W").replace(" · ", " "))}</button>` : "").join("")}</div>` : ""}
         <div class="courts">${playable(r).sort((x, y) => (follow ? (y.a.includes(follow) || y.b.includes(follow)) - (x.a.includes(follow) || x.b.includes(follow)) : 0) || x.court - y.court).map(card).join("")}</div>
-        ${byes.length ? `<p class="muted">Sitting out: ${esc(byes.map(nm).join(", "))}</p>` : ""}`
+        ${byes.length ? `<p class="muted">${brk() ? "Through to the next round" : "Sitting out"}: ${esc(byes.map(nm).join(", "))}</p>` : ""}`
       : `<div class="panel"><h2 class="disp">Games start soon</h2><p style="margin:6px 0 0">Keep this page open. Courts and scores show up as soon as the first round goes out.</p><p class="muted" style="margin:12px 0 0">${ev.players.length} players: ${esc(ev.players.map(p => nm(p.id)).join(", "))}</p></div>`}
+      ${brk() ? `<div class="panel" id="bracket" style="margin-top:14px"><h2 class="disp">Bracket</h2>${picture()}</div>` : ""}
     </section><aside>
-      ${played ? `<div class="panel"><h2 class="disp">${fin ? "Final standings" : "Standings"}</h2><table id="table">${table.map((t, j) => `<tr data-k="${esc(t.ids.join("+"))}" class="${follow && t.ids.includes(follow) ? "mine" : ""}"><td class="n">${rk ? rk.places[j] : j + 1}</td><td>${esc(t.name)}</td><td class="r">${t.w}–${t.l}</td><td class="r ${t.d >= 0 ? "pos" : "neg"}">${t.d > 0 ? "+" : ""}${t.d}</td></tr>`).join("")}</table></div>` : ""}
+      ${played ? `<div class="panel"><h2 class="disp">${fin ? "Final standings" : brk() ? "Where teams stand" : "Standings"}</h2><table id="table">${table.map((t, j) => `<tr data-k="${esc(t.ids.join("+"))}" class="${follow && t.ids.includes(follow) ? "mine" : ""}"><td class="n">${rk ? rk.places[j] : j + 1}</td><td>${esc(t.name)}</td><td class="r">${t.w}–${t.l}</td><td class="r ${t.d >= 0 ? "pos" : "neg"}">${t.d > 0 ? "+" : ""}${t.d}</td></tr>`).join("")}</table></div>` : ""}
       <label style="display:block;margin-top:14px" class="muted">Follow a player<select id="who"><option value="">Everyone</option>${[...ev.players].sort((a, b) => nm(a.id).localeCompare(nm(b.id))).map(p => `<option value="${esc(p.id)}" ${p.id === follow ? "selected" : ""}>${esc(nm(p.id))}</option>`).join("")}</select></label>
       <p class="muted small" style="margin-top:22px">Made with PB1. <a href="https://testflight.apple.com/join/75KEvdhB">Get the iPhone app</a>${show ? ` · <a href="#" id="showset">Turn ${show.on() ? "off" : "on"} animations</a>` : ""}</p>
     </aside></div>`;
+  if (brk()) Bracket.settle($("bracket"), ev);
   if ($("rounds")) $("rounds").onclick = e => { const b = e.target.closest("button"); if (b) { round = +b.dataset.i === nowRound() ? null : +b.dataset.i; render(); } };
   $("who").onchange = e => { follow = e.target.value || null; mem.set("pb1.follow." + id, follow); render(); };
   $("share").onclick = async () => { const u = location.href.split("?")[0] + `?e=${id.slice(0, 8)}${follow ? "&p=" + follow.slice(0, 8).toLowerCase() : ""}`; try { if (navigator.share) return await navigator.share({ url: u, title: `Watch ${ev.name} live` }); await navigator.clipboard.writeText(u); $("share").textContent = "Copied"; setTimeout(() => { if ($("share")) $("share").textContent = "Share"; }, 1800); } catch (e) { if (e?.name !== "AbortError") prompt("Copy this link:", u); } };
@@ -161,7 +166,7 @@ function render() {
   // The playoffs: gold lights, a walkout for each game, and the champions.
   const pr = ev.rounds.filter(x => x.playoff && started(x)).pop(); show?.gold(!!pr);
   if (champs && !fin) { if (show?.once(`champ-${id}`)) show.champion({ names: team(champs), sub: ev.name }); }
-  else if (pr && !fin && playable(pr).some(m => !isDone(m)) && show?.once(`final-${pr.id}`)) show.final(Next.walkout(ev, pr, playable(pr).find(m => !m.bronze), nm));
+  else if (pr && !fin && playable(pr).some(m => !isDone(m)) && show?.once(`final-${pr.id}`)) show.final(Next.walkout(ev, pr, playable(pr).find(m => !m.bronze && !m.extra) || playable(pr)[0], nm));
   if (fin && played && celebrated !== id) { celebrated = id; if (show?.once("watch-" + id)) show.podium(champs ? rk.podium.map(team) : table.slice(0, 3).map(t => t.name), ev.name, you.replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&#39;/g, "'")); }
   tick();
 }
@@ -171,15 +176,17 @@ function tvPaint(x) {
   tvLast = x; const { r, begun, fin, rk, table, champs, played, card, byes } = x, all = begun ? playable(r).sort((a, b) => a.court - b.court) : [];
   const per = innerWidth < innerHeight ? 8 : 12, cp = Math.max(1, Math.ceil(all.length / per)), on = all.slice(page % cp * per, (page % cp + 1) * per), rows = innerWidth < innerHeight ? 7 : 10, tp = Math.max(1, Math.ceil(table.length / rows)), t0 = page % tp * rows;
   const left = begun && !fin, wide = on.length <= 1 ? 1 : on.length <= 6 ? 2 : 3;
+  // A bracket takes turns with the courts, and stays up between rounds and at the end.
+  const art = brk() && begun && !champs && (page % 2 === 1), lv = brk() ? Bracket.levels(ev) : 0, from = Math.max(1, Math.min(lv - 1, Math.max(lv - 3, 1), Bracket?.lastLevel?.(ev) || 1)), tall = 2 ** (lv - from);
   $("app").innerHTML = `<div class="tvtop"><div class="disp logo">PB<b>1</b></div><h1 class="disp">${esc(ev.name)}</h1><div class="cond live ${left ? "" : "off"}"><i></i>${fin ? "Final" : begun ? "Live" : "Starting soon"}</div></div>
     <div class="tvgrid"><section>${champs || fin && played ? `<div class="tvwin"><span class="disp">${champs ? "Champions" : "Winner"}</span><b class="disp">${esc(champs ? team(champs) : table[0].name)}</b></div>` : ""}
-      ${left ? `<div class="bar"><h2 class="disp">${esc(r.title)}</h2><div class="disp clock" id="clock"></div></div><div class="courts" style="--n:${wide};--r:${Math.ceil(on.length / wide)}">${on.map(card).join("")}</div>${byes.length ? `<p class="tvbye">Sitting out: ${esc(byes.map(nm).join(", "))}</p>` : ""}`
+      ${art && left ? `<div class="bar"><h2 class="disp">Bracket</h2><div class="disp clock" id="clock"></div></div><div style="flex:1;min-height:0;display:flex;--bf:${Math.min(2.7, 22 / tall).toFixed(2)}vmin">${picture(from)}</div>` : left ? `<div class="bar"><h2 class="disp">${esc(r.title)}</h2><div class="disp clock" id="clock"></div></div><div class="courts" style="--n:${wide};--r:${Math.ceil(on.length / wide)}">${on.map(card).join("")}</div>${byes.length ? `<p class="tvbye">${brk() ? "Byes" : "Sitting out"}: ${esc(byes.map(nm).join(", "))}</p>` : ""}`
         : !fin ? `<div class="tvsoon"><b class="disp">Games start soon</b><span>${ev.players.length} players. Courts show up here when Round 1 goes out.</span></div>` : ""}</section>
-      <aside>${played ? `<h2 class="disp">${fin ? "Final standings" : "Standings"}</h2><table id="table">${table.slice(t0, t0 + rows).map((t, j) => `<tr data-k="${esc(t.ids.join("+"))}"><td class="n disp">${rk ? rk.places[t0 + j] : t0 + j + 1}</td><td>${esc(t.name)}</td><td class="r">${t.w}–${t.l}</td></tr>`).join("")}</table>` : ""}
+      <aside>${played ? `<h2 class="disp">${fin ? "Final standings" : brk() ? "Where teams stand" : "Standings"}</h2><table id="table">${table.slice(t0, t0 + rows).map((t, j) => `<tr data-k="${esc(t.ids.join("+"))}"><td class="n disp">${rk ? rk.places[t0 + j] : t0 + j + 1}</td><td>${esc(t.name)}</td><td class="r">${t.w}–${t.l}</td></tr>`).join("")}</table>` : ""}
       <div class="tvqr">${qr}<div><b>Follow along</b><span>Scan to see scores on your phone</span><span id="stale"></span></div></div></aside></div>`;
 }
 if (TV) {
-  setInterval(() => { page++; if (tvLast && ev) { const y = tvLast; if (y.table.length > (innerWidth < innerHeight ? 7 : 10) || y.begun && playable(y.r).length > (innerWidth < innerHeight ? 8 : 12)) { tvPaint(y); tick(); } } }, 12000);
+  setInterval(() => { page++; if (tvLast && ev) { const y = tvLast; if (brk() || y.table.length > (innerWidth < innerHeight ? 7 : 10) || y.begun && playable(y.r).length > (innerWidth < innerHeight ? 8 : 12)) { tvPaint(y); tick(); } } }, 12000);
   const awake = async () => { try { await navigator.wakeLock?.request("screen"); } catch {} }; awake(); document.addEventListener("visibilitychange", () => { if (!document.hidden) awake(); });
   document.addEventListener("click", () => { awake(); if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); });
   const j = document.createElement("script"); j.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"; j.onload = () => { try { const q = qrcode(0, "M"); q.addData(`https://playpb1.com/watch.html?e=${code.slice(0, 8)}`); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); drawn = ""; if (ev) render(); } catch {} }; document.head.appendChild(j);

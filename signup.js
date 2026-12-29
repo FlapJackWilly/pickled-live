@@ -2,7 +2,7 @@
 // It switches itself on once the database has update 11. run.html works without this file.
 window.PB1Signup = ({ $, esc, uid, toast, ask, rpc, store, base, keep, setTabs, home, create, book, formats }) => {
 let on = null, at = null, timer = 0;
-const TEAM = f => f === "fixed" || f === "drop", link = id => `${base}join.html?e=${id.slice(0, 8).toLowerCase()}`;
+const TEAM = f => f === "fixed" || f === "drop" || f === "bracket", link = id => `${base}join.html?e=${id.slice(0, 8).toLowerCase()}`;
 const ready = async () => on ??= !!(await ask("pb1_join_page", { p_code: "00000000" }))?.none;
 const local = d => { d = new Date(d); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 const when = d => new Date(d).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
