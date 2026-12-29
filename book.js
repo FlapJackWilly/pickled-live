@@ -90,6 +90,7 @@ window.PB1Book = ({ $, esc, uid, store, sbGet, rpc, toast, first, openEvent, sta
   const backTo = fn => { $("bback").onclick = e => { e.preventDefault(); fn(); }; };
   const top = (title, sub = "") => `<div class="row" style="margin:4px 0 10px"><div><h1 class="disp" style="font-size:30px">${esc(title)}</h1>${sub ? `<div class="small muted">${esc(sub)}</div>` : ""}</div><a href="#" id="bback">Back</a></div>`;
   function screen(which = "people") {
+    if (window.PB1Account?.last?.locked && !/[?&]try=1/.test(location.search)) { location.href = "account.html?next=plan"; return; }
     const list = totals().sort((x, y) => (y.w + y.l > 0) - (x.w + x.l > 0) || pct(y) - pct(x) || y.w - x.w || x.name.localeCompare(y.name)), evs = events(), games = evs.reduce((n, e) => n + (e.s ? e.s.rounds.flatMap(r => r.matches).filter(done).length : 0), 0);
     page("Your book", `${top("Players and results", `${list.length} player${list.length === 1 ? "" : "s"} · ${evs.length} event${evs.length === 1 ? "" : "s"} · ${games} game${games === 1 ? "" : "s"}`)}
       <div class="seg" id="bseg"><button data-w="people" class="${which === "people" ? "on" : ""}">Players</button><button data-w="events" class="${which === "events" ? "on" : ""}">Events</button><button data-w="move" class="${which === "move" ? "on" : ""}">Move</button></div>

@@ -116,9 +116,9 @@
 <script src="next.js?v=4"></script>
 <script src="assist.js?v=2"></script>
 <script src="playoff.js?v=1"></script>
-<script src="account.js?v=3"></script>
+<script src="account.js?v=4"></script>
 <script src="show.js?v=3"></script>
-<script src="book.js?v=2"></script>
+<script src="book.js?v=3"></script>
 <script>
 (() => {
 // ── Setup ─────────────────────────────────────────────────────────────────────
@@ -456,6 +456,13 @@ function setTabs(visible) {
 
 // Running your own events needs an account. Helping with someone's event (their link and PIN) and practice don't.
 function gate() { if (practice || !window.PB1Account || PB1Account.on) return false; location.replace("account.html?next=run"); return true; }
+// Two events are free, then it takes a plan (or a promo code). When the answer can't be had, nobody is stopped.
+const plan = () => (!practice && window.PB1Account?.last) || null, toPlan = () => { location.href = "account.html?next=plan"; };
+const freeLine = () => { const p = plan(); if (!p?.charging || p.plan !== "free") return ""; const left = Math.max(0, p.free - p.used); return left ? `${left === p.free ? `Your first ${p.free} events are free` : left === 1 ? "You have 1 free event left" : `You have ${left} free events left`}. One counts when you send Round 1.` : `You've run your ${p.free} free events. Subscribe to run more.`; };
+async function firstSend() {
+  if (practice || ev.rounds.some(r => r.sent)) return true; const ok = await rpc("pb1_run_start", { p_event: EV.toLowerCase(), p_pin: PIN }); if (ok || lastError) { if (mine()) PB1Account.me(); return true; }
+  const me = window.PB1Account?.on ? await PB1Account.me() : null; if (me && !me.can_run && recent().some(x => x.id === EV)) toPlan(); else toast("The organizer needs a plan to start this event"); return false;
+}
 function startScreen() {
   if (gate()) return;
   setTabs(false);
@@ -466,6 +473,7 @@ function startScreen() {
       <h1 class="disp">Run an event</h1>
       <p class="muted" style="margin:6px 0 0">Run a round robin, league or ladder from any phone or laptop: pairings, courts, the game clock, scores, standings and the recap. Players check in with a QR code, on the PB1 app or in their browser.</p>
       <button class="btn" id="new">New event</button>
+      ${freeLine() ? `<p class="small" id="left" style="margin:8px 0 0;text-align:center">${freeLine()}</p>` : ""}
       <a class="btn ghost" id="try" href="run.html?try=1">Try it first</a>
       <p class="small muted" style="margin:8px 0 0;text-align:center">Run a pretend event and see what players see on their phones. Nothing is saved or sent.</p>
       <a class="btn ghost" id="guide" href="guide.html">Show me how</a>
@@ -485,7 +493,8 @@ function startScreen() {
       <div class="list" id="mine">${list.map(x => `<button data-id="${esc(x.id)}"><span>${esc(x.name)}</span><span class="small muted">${new Date(x.at).toLocaleDateString()}</span></button>`).join("")}</div>` : ""}
     <p class="small muted" style="text-align:center;margin-top:24px">Players: scan the organizer's check-in code instead.</p>`;
   $("new").onclick = () => createScreen();
-  if ($("book")) $("book").onclick = () => book.screen();
+  if (plan()?.locked && $("book")) { $("book").textContent = "Subscribe to open"; }
+  if ($("book")) $("book").onclick = () => plan()?.locked ? toPlan() : book.screen();
   $("open").onclick = () => {
     const v = $("link").value.trim();
     const m = v.match(/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/);
@@ -500,6 +509,7 @@ function startScreen() {
 
 function createScreen() {
   if (gate()) return;
+  if (plan()?.can_run === false) return toPlan();
   setTabs(false);
   $("tag").textContent = "New event";
   const today = new Date(); today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
@@ -606,6 +616,7 @@ function createScreen() {
       if (players.length < 4) return note("Add at least 4 players.");
     }
     $("go").disabled = true; $("go").textContent = "Creating…";
+    if (mine()) { const me = await PB1Account.me(); if (me && me.can_run === false) return toPlan(); }
     EV = uid(); PIN = pin;
     if (!(await rpc("pb1_claim", { p_event: EV.toLowerCase(), p_pin: PIN }))) {
       $("go").disabled = false; $("go").textContent = "Create event"; return note(`Couldn't create it (${lastError || "try again"}).`);
@@ -618,7 +629,7 @@ function createScreen() {
       : format === "league" ? leagueWeek(ev, players.map(p => p.id), rounds)
       : buildRounds({ format, ids: players.map(p => p.id), teams, courts, firstCourt, courtNums, rounds });
     if (!(await save())) { $("go").disabled = false; $("go").textContent = "Create event"; return note(`Couldn't save it (${lastError || "try again"}).`); }
-    remember(); book?.sync();
+    remember(); book?.sync(); if (mine()) PB1Account.rpc("pb1_run_new", { p_event: EV.toLowerCase(), p_pin: PIN });
     history.replaceState(null, "", here());
     tab = "players"; viewRound = null;
     dashboard();
@@ -843,8 +854,8 @@ function wire() {
   clearInterval(clockTimer);
   if ($("rounds")) $("rounds").onclick = e => { const b = e.target.closest("button"); if (b) { viewRound = +b.dataset.i; render(); } };
   const cur = currentRound(), r = ev.rounds[shownIndex()];
-  if ($("send")) $("send").onclick = () => isWeb()
-    ? change(s => { s.rounds[cur].sent = true; s.rounds[cur].sentAt = new Date().toISOString(); }, "Pairings sent to players").then(ok => ok && moment(ev.rounds[cur]))
+  if ($("send")) $("send").onclick = async () => isWeb()
+    ? (await firstSend()) && change(s => { s.rounds[cur].sent = true; s.rounds[cur].sentAt = new Date().toISOString(); }, "Pairings sent to players").then(ok => ok && moment(ev.rounds[cur]))
     : ask({ type: "send", round: ev.rounds[cur].id });
   if ($("auto")) $("auto").onclick = () => { const to = ev.auto === false; change(s => { s.auto = to; }, to ? "Rounds send by themselves" : "You'll send each round yourself"); };
   if ($("resend")) $("resend").onclick = () => isWeb()

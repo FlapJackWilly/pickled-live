@@ -73,7 +73,7 @@
 <header><div class="disp logo">PB<b>1</b></div><div class="cond tag">Your account</div><a href="run.html">Events</a></header>
 <div id="app"><div class="card"><p class="muted">One moment…</p></div></div>
 </main>
-<script src="account.js?v=3"></script>
+<script src="account.js?v=4"></script>
 <script>
 (() => {
 "use strict";
@@ -82,18 +82,18 @@ const toast = t => { const d = document.createElement("div"); d.className = "toa
 const day = d => new Date(d).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
 // A personal link carries the code after a #, so it never reaches a server log. It's kept while they sign in.
 let code = (location.hash.match(/code=([^&]+)/) || [])[1]; if (code) { code = decodeURIComponent(code).slice(0, 40); history.replaceState(null, "", location.pathname); try { sessionStorage.setItem("pb1.code", code); } catch {} } else { try { code = sessionStorage.getItem("pb1.code"); } catch {} }
-const RUN = new URLSearchParams(location.search).get("next") === "run", keepCode = v => { code = v || null; try { v ? sessionStorage.setItem("pb1.code", v) : sessionStorage.removeItem("pb1.code"); } catch {} };
+const NEXT = new URLSearchParams(location.search).get("next"), RUN = NEXT === "run" || NEXT === "plan", keepCode = v => { code = v || null; try { v ? sessionStorage.setItem("pb1.code", v) : sessionStorage.removeItem("pb1.code"); } catch {} };
 const forget = () => { code = null; try { sessionStorage.removeItem("pb1.code"); } catch {} };
-const PLAN = { free: ["Player", "Free", "Free forever", ["Join events and keep score", "Watch any event live", "Recaps with your stats", "Run up to 2 events a month"]],
-  organizer: ["Organizer", "Organizer", "$9.99 a month", ["Unlimited events", "Playoffs and the event assistant", "Players and results saved on every phone", "Leagues and ladders"]],
+const PLAN = { free: ["Player", "Free", "Free forever", ["Join events and keep score", "Watch any event live", "Recaps with your stats", "Run 2 events free"]],
+  organizer: ["Organizer", "Organizer", "$9.99 a month", ["Unlimited events", "Playoffs and the event assistant", "Everyone's stats and your homies list, on every phone", "Leagues and ladders"]],
   club: ["Club", "Full access", "Price coming later", ["Everything in Organizer", "Several organizers under one club <span class=\"muted\">(coming)</span>", "Your logo on the live page <span class=\"muted\">(coming)</span>"]] };
 const NO = { signin: "Sign in first, then use your code.", unknown: "That code isn't right. Check each letter and number.", used: "Someone already used that code. Each one works once.", yours: "You already used this code. You're all set.", off: "That code was turned off.", late: "That code ran out before it was used. Ask for a new one.", email: "That code is for a different email. Sign in with the email it was made for.", have: "You already have this, or something better. Save the code for later.", slow: "Too many tries. Wait an hour, then try again." };
-const busy = (b, on) => { b.disabled = on; }, plans = me => `<div class="card plain"><h2 class="disp">The plans</h2>${me?.charging ? "" : `<p class="muted">PB1 is still being tested, so <b style="color:#fff">everything is free right now</b> for everyone. Prices may change before launch.</p>`}<div class="plans">${Object.entries(PLAN).map(([k, [n, , pr, l]]) => `<div class="plan ${me && me.plan === k ? "on" : ""}"><div class="row"><h3 class="disp">${n}</h3>${me && me.plan === k ? `<span class="pill lime">Yours</span>` : ""}</div><div class="pr">${pr}</div><ul>${l.map(x => `<li>${x}</li>`).join("")}</ul></div>`).join("")}</div></div>`;
+const busy = (b, on) => { b.disabled = on; }, plans = me => `<div class="card plain"><h2 class="disp">The plans</h2>${`<p class="muted"><b style="color:#fff">Your first 2 events are free.</b> After that, subscribe to run more and keep your stats and homies list. Prices may change before launch.</p>`}<div class="plans">${Object.entries(PLAN).map(([k, [n, , pr, l]]) => `<div class="plan ${me && me.plan === k ? "on" : ""}"><div class="row"><h3 class="disp">${n}</h3>${me && me.plan === k ? `<span class="pill lime">Yours</span>` : ""}</div><div class="pr">${pr}</div><ul>${l.map(x => `<li>${x}</li>`).join("")}</ul></div>`).join("")}</div></div>`;
 
 const top_ = on => { const a = document.querySelector("header a"); a.href = on ? "run.html" : "./"; a.textContent = on ? "Events" : "Home"; };
 function signIn(email = "") {
   top_(false);
-  app.innerHTML = `<div class="card"><h1 class="disp">${RUN ? "Sign up to run an event" : code ? "You've got a code" : "Sign in"}</h1><p class="muted">${RUN ? "It takes about a minute, and it's free right now. Your events and players stay with you on every phone. " : code ? "Sign in to use it. " : "Your events, players and results on every phone. "}We'll email you 6 digits to type in. There's no password.</p>
+  app.innerHTML = `<div class="card"><h1 class="disp">${RUN ? "Sign up to run an event" : code ? "You've got a code" : "Sign in"}</h1><p class="muted">${RUN ? "It takes about a minute, and your first 2 events are free. Your events and players stay with you on every phone. " : code ? "Sign in to use it. " : "Your events, players and results on every phone. "}We'll email you 6 digits to type in. There's no password.</p>
     <form id="f"><label for="em">Your email</label><input id="em" type="email" inputmode="email" autocomplete="email" required maxlength="120" value="${esc(email)}"><label for="pc">Promo code (if you have one)</label><input id="pc" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="Like FRANKIE-7K4Q-M2XP" value="${esc((code || "").toUpperCase())}"><p class="err" id="er" role="alert" hidden></p><button class="btn" id="go">${RUN ? "Continue" : "Email me the digits"}</button></form>${RUN ? `<p class="small" style="margin:14px 0 0">Signed up before? Use the same email.</p>` : ""}
     <p class="small muted" style="margin:12px 0 0">By signing in you agree to the <a href="privacy.html">privacy policy</a>.</p></div>${plans()}<p class="small muted" style="text-align:center">Players never need an account. They just scan the code at the court.${RUN ? " Helping someone else run their event? Open the link they sent you and use their PIN." : ""}</p>`;
   $("#f").onsubmit = async e => { e.preventDefault(); const m = $("#em").value.trim().toLowerCase(); busy($("#go"), true); $("#go").textContent = "Sending…"; keepCode($("#pc").value.trim()); if (await A.send(m)) return enter(m); $("#er").hidden = false; $("#er").textContent = A.why; busy($("#go"), false); $("#go").textContent = "Try again"; };
@@ -110,21 +110,27 @@ function enter(m) {
 
 // Just signed in: use the promo code if there is one, then carry on to where they were going.
 async function welcome() {
-  if (code) { const r = await A.rpc("pb1_redeem", { p_code: code }); if (r?.ok) { forget(); return won(r); } await home(true); const e = $("#ce"); if (e) { e.hidden = false; e.textContent = (r ? NO[r.why] || "That code didn't work." : A.why || "The code didn't go through. Try it again.") + (RUN ? " You're signed up either way, so you can carry on without it." : ""); if (r && r.why !== "slow") forget(); if (RUN) { const b = document.createElement("a"); b.className = "btn"; b.href = "run.html"; b.textContent = "Run an event"; $("#cf").after(b); $("#cg").classList.add("ghost"); } e.scrollIntoView({ block: "center" }); } return; }
+  if (code) { const r = await A.rpc("pb1_redeem", { p_code: code }); if (r?.ok) { forget(); return won(r); } await home(true); const e = $("#ce"); if (e) { e.hidden = false; e.textContent = (r ? NO[r.why] || "That code didn't work." : A.why || "The code didn't go through. Try it again.") + (RUN && A.last?.can_run !== false ? " You're signed up either way, so you can carry on without it." : ""); if (r && r.why !== "slow") forget(); if (RUN && A.last?.can_run !== false) { const b = document.createElement("a"); b.className = "btn"; b.href = "run.html"; b.textContent = "Run an event"; $("#cf").after(b); $("#cg").classList.add("ghost"); } e.scrollIntoView({ block: "center" }); } return; }
   if (RUN) return location.replace("run.html"); home(true);
 }
+// Out of free events: what they get by subscribing, and what happens to what they have.
+const wall = me => me.owner || !me.charging || me.plan !== "free" || me.used < me.free ? "" : `<div class="card" id="wall"><h1 class="disp">Keep it going</h1><p>You've run your ${me.free} free events. Subscribe to run more events and keep everyone's stats and your homies list.</p>
+  <p class="muted">${me.locked ? "Your stats and homies list are locked, but nothing is deleted. They open again as soon as you subscribe." : `Your stats and homies list stay open until ${new Date(me.locks_at).toLocaleString([], { weekday: "long", hour: "numeric", minute: "2-digit" })}. After that they lock, but nothing is deleted.`} Your two events' pages and recaps keep working.</p>
+  <div class="now" style="margin-bottom:0"><span class="cond">Organizer</span><b class="disp">$9.99 a month</b><span>Subscriptions open soon</span></div><button class="btn" id="want" ${me.want ? "disabled" : ""}>${me.want ? "We'll email you" : "Email me when it opens"}</button><p class="small muted" style="margin:10px 0 0">Have a promo code? Use it below and carry on now.</p></div>`;
 async function home(fresh) {
   if (!A.on) return signIn(); const me = await A.me();
   if (!me?.id) { if (!A.on) return signIn(); app.innerHTML = `<div class="card"><h1 class="disp">Couldn't open your account</h1><p class="muted">${esc(A.why || "Try again in a moment.")}</p><button class="btn" id="re">Try again</button><button class="btn ghost" id="so">Sign out</button></div>`; $("#re").onclick = () => home(); $("#so").onclick = async () => { await A.out(false); signIn(); }; return; }
   top_(true);
   const p = PLAN[me.plan], ends = me.until ? `Until ${day(me.until)}` : "Doesn't end";
-  app.innerHTML = `<div class="now"><span class="cond">${me.owner ? "PB1 owner" : "Your plan"}</span><b class="disp">${me.plan === "club" ? "Full access" : p[0]}</b><span>${me.plan === "free" ? (me.charging ? "Free forever" : "Everything is free while PB1 is being tested") : ends}</span></div>
+  app.innerHTML = `<div class="now"><span class="cond">${me.owner ? "PB1 owner" : "Your plan"}</span><b class="disp">${me.plan === "club" ? "Full access" : p[0]}</b><span>${me.plan === "free" ? (!me.charging ? "Everything is free while PB1 is being tested" : me.used >= me.free ? `You've run your ${me.free} free events` : me.used ? `${me.free - me.used} free event${me.free - me.used === 1 ? "" : "s"} left` : `Your first ${me.free} events are free`) : ends}</span></div>
     ${me.ended ? `<p class="err" style="margin-bottom:12px">Your access ended. Use a new code below to get it back.</p>` : ""}
+    ${wall(me)}
     ${me.owner ? `<div id="own"></div>` : `<div class="card codebox"><h2 class="disp">Have a code?</h2><p class="muted">Each code is personal and works once.</p><form id="cf"><input id="cd" aria-label="Your code" placeholder="Like FRANKIE-7K4Q-M2XP" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" required value="${esc((code || "").toUpperCase())}"><p class="err" id="ce" role="alert" hidden></p><button class="btn" id="cg">Use my code</button></form></div>`}
     <div class="card plain"><h2 class="disp">Your events</h2><p class="muted">${(me.events || []).length ? `${me.events.length} event${me.events.length === 1 ? "" : "s"} saved to your account, along with your players and results.` : "Events you run while signed in are saved here, with your players and results."}</p><a class="btn" href="run.html">Open my events</a></div>
     ${plans(me)}
     <div class="card plain"><h2 class="disp">Signed in</h2><p style="overflow-wrap:anywhere">${esc(me.email)}</p><button class="btn ghost" id="so">Sign out</button><p class="small muted" style="margin:10px 0 0">Signing out clears your events from this browser. They stay in your account.</p><button id="del" style="background:none;color:#ffb08a;padding:14px 0 0;font-weight:600">Delete my account</button></div>`;
   if (fresh) toast("You're signed in");
+  if ($("#want")) $("#want").onclick = async e => { busy(e.target, true); if (await A.rpc("pb1_want")) { e.target.textContent = "We'll email you"; } else { busy(e.target, false); toast(A.why || "That didn't work. Try again."); } };
   $("#so").onclick = async e => { busy(e.target, true); await A.out(); signIn(); toast("Signed out"); };
   $("#del").onclick = async e => { const b = e.target; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap again to delete your account for good. Your plan, player list and saved events go with it."; b.style.textAlign = "left"; return; } busy(b, true); if (await A.rpc("pb1_delete_me")) { await A.out(); signIn(); toast("Account deleted"); } else { busy(b, false); toast(A.why || "That didn't work. Try again."); } };
   if (me.owner) { forget(); return owner(); }
@@ -140,7 +146,8 @@ async function owner() {
   const state = c => c.off ? `<span class="pill">Turned off</span>` : c.used_at ? `<span class="pill lime">Used</span>` : new Date(c.enter_by) < new Date() ? `<span class="pill">Ran out</span>` : `<span class="pill">Waiting</span>`;
   async function draw() {
     const l = await A.rpc("pb1_codes_list"); if (!l) { box.innerHTML = `<div class="card"><p class="err">${esc(A.why || "Couldn't get your codes.")}</p></div>`; return; }
-    box.innerHTML = `<div class="card"><h2 class="disp">Make a code</h2><p class="muted">One person, one use. Only you can see this.</p><form id="mf"><label for="mn">Who's it for?</label><input id="mn" required maxlength="40" placeholder="Frankie" autocomplete="off">
+    const wants = await A.rpc("pb1_wants") || [];
+    box.innerHTML = `${wants.length ? `<div class="card"><h2 class="disp">Want to subscribe</h2><p class="muted">${wants.length} ${wants.length === 1 ? "person has" : "people have"} used their free events and asked to hear when it opens.</p>${wants.map(w => `<div class="it" style="overflow-wrap:anywhere">${esc(w.email)}<div class="small muted">${day(w.at)}</div></div>`).join("")}</div>` : ""}<div class="card"><h2 class="disp">Make a code</h2><p class="muted">One person, one use. Only you can see this.</p><form id="mf"><label for="mn">Who's it for?</label><input id="mn" required maxlength="40" placeholder="Frankie" autocomplete="off">
         <div class="grid2"><div><label for="mp">Gives them</label><select id="mp"><option value="club">Full access</option><option value="organizer">Organizer</option></select></div><div><label for="md">For</label><select id="md"><option value="30">30 days</option><option value="90" selected>90 days</option><option value="365">1 year</option><option value="">No end date</option></select></div></div>
         <label for="me">Only this email (optional)</label><input id="me" type="email" maxlength="120" placeholder="Leave empty for anyone with the code" autocomplete="off"><button class="btn" id="mg">Make the code</button></form>
         ${made ? `<div class="code disp">${esc(made.code)}</div><button class="btn" id="ms">Send to ${esc(made.label.split(" ")[0])}</button><button class="btn ghost" id="mc">Copy just the code</button>` : ""}</div>
@@ -151,7 +158,7 @@ async function owner() {
   }
   draw();
 }
-if (RUN && A.on && !code) location.replace("run.html"); else home();
+if (NEXT === "run" && A.on && !code) location.replace("run.html"); else home();
 })();
 </script>
 </body>
