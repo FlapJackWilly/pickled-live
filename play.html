@@ -92,6 +92,7 @@
   <p class="small muted" style="text-align:center;margin-top:28px">PB1 on the web · <a href="#" id="getapp">Get the iPhone app</a> · <a href="run.html">Run an event</a><br><a href="#" id="showset"></a></p>
 </main>
 <script src="try.js?v=1"></script>
+<script src="next.js?v=1"></script>
 <script src="show.js?v=2"></script>
 <script>
 (() => {
@@ -201,6 +202,7 @@ async function loadWebState() {
   const up = x => String(x).toUpperCase();
   st.players.forEach(p => p.id = up(p.id));
   st.rounds.forEach(r => r.matches.forEach(m => { m.id = up(m.id); m.a = m.a.map(up); m.b = m.b.map(up); }));
+  if (window.Next?.on(st)) { Next.fill(st, await sbGet(`event=eq.${EVENT.toLowerCase()}&kind=eq.score&select=player,match,payload,created_at&order=created_at.asc`)); Next.send(st); }
   return webState = st;
 }
 function webCalls(pid) {

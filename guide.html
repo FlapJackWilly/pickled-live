@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PB1 · How to run an event</title>
+<meta name="theme-color" content="#0b0b0e">
+<meta name="description" content="An animated guide to running a pickleball event with PB1.">
+<meta property="og:title" content="How to run an event · PB1">
+<meta property="og:description" content="An animated guide to every tap, from setup to the recap.">
+<meta property="og:image" content="https://flapjackwilly.github.io/pickled-live/preview.png">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Condensed:ital,wght@0,700;0,800;1,800;1,900&display=swap" rel="stylesheet">
+<style>
+  :root { --lime:#d4f53d; --ink:#0b0b0e; --panel:#16161c; --steel:#24242e; --dim:#a9a9b6; --who:var(--lime); }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  html, body { margin:0; height:100%; background:var(--ink); color:#fff; font:17px/1.4 "Barlow", system-ui, sans-serif; overscroll-behavior:none; }
+  body { background:radial-gradient(120% 60% at 50% 0,#1d2a5e 0,#0b0b0e 70%) fixed; }
+  .disp { font-family:"Barlow Condensed",sans-serif; font-weight:900; font-style:italic; text-transform:uppercase; line-height:1; }
+  .cond { font-family:"Barlow Condensed",sans-serif; font-weight:800; text-transform:uppercase; letter-spacing:.04em; }
+  button, .btn { font:inherit; border:0; cursor:pointer; color:inherit; }
+  :focus-visible { outline:3px solid #fff; outline-offset:2px; }
+  #app { height:100dvh; max-width:560px; margin:0 auto; display:flex; flex-direction:column; gap:10px; padding:calc(12px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom)); }
+  .top { display:flex; align-items:center; gap:10px; }
+  .logo { font-size:28px; } .logo b { color:var(--lime); }
+  .tag { background:var(--lime); color:#000; padding:2px 10px; font-size:14px; clip-path:polygon(6% 0,100% 0,94% 100%,0 100%); }
+  .top a { margin-left:auto; color:#fff; font-weight:600; font-size:15px; padding:8px 0; }
+  .btn { display:flex; align-items:center; justify-content:center; min-height:52px; padding:10px 16px; border-radius:4px; background:var(--lime); color:#000; text-decoration:none; font-family:"Barlow Condensed",sans-serif; font-weight:800; font-size:20px; text-transform:uppercase; letter-spacing:.04em; }
+  .btn.ghost { background:var(--steel); color:#fff; }
+
+  .chs { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; flex:none; } .chs::-webkit-scrollbar { display:none; }
+  .chs button { flex:none; background:var(--panel); padding:8px 13px; min-height:40px; border-radius:20px; font-weight:700; font-size:15px; color:#d5d5de; }
+  .chs button.on { background:var(--lime); color:#000; }
+  .bars { display:flex; gap:3px; flex:none; } .bars i { flex:1; height:4px; border-radius:2px; background:#34343f; overflow:hidden; } .bars b { display:block; height:100%; width:0; background:var(--lime); }
+
+  .stage { flex:1; min-height:0; display:flex; justify-content:center; perspective:1200px; }
+  .phone { position:relative; height:100%; width:min(100%,430px); border-radius:26px; border:3px solid var(--who); background:#000; overflow:hidden; box-shadow:0 18px 50px rgba(0,0,0,.6); transition:border-color .3s; touch-action:pan-y; }
+  .phone.in { animation:in .5s cubic-bezier(.2,.9,.3,1); }
+  @keyframes in { from { transform:translateX(60px) rotateY(-28deg); opacity:0; } }
+  .who { position:absolute; left:0; top:0; z-index:4; background:var(--who); color:#000; padding:5px 16px 5px 14px; font-size:15px; border-bottom-right-radius:14px; }
+  .cam { position:absolute; left:0; top:0; width:390px; height:844px; transform-origin:0 0; transition:transform .75s cubic-bezier(.4,0,.2,1); will-change:transform; }
+  .cam img { position:absolute; inset:0; width:390px; height:844px; display:block; transition:opacity .28s; }
+  .ring { position:absolute; border-radius:10px; box-shadow:0 0 0 3px var(--who),0 0 0 2000px rgba(4,4,10,.62); opacity:0; transition:opacity .35s; }
+  .ring.on { opacity:1; } .ring.on::after { content:""; position:absolute; inset:-3px; border-radius:12px; border:3px solid var(--who); animation:pulse 1.4s infinite; }
+  @keyframes pulse { to { inset:-15px; opacity:0; } }
+  .finger { position:absolute; width:74px; height:92px; margin:-9px 0 0 -26px; opacity:0; transition:transform .65s cubic-bezier(.3,.8,.3,1),opacity .25s; z-index:3; filter:drop-shadow(0 5px 8px rgba(0,0,0,.6)); }
+  .finger.on { opacity:1; } .finger.up svg { transform:scaleY(-1); } .finger svg { width:100%; height:100%; display:block; transform-origin:26px 9px; }
+  .finger.tap svg { animation:tap .42s; } .finger.up.tap svg { animation:none; } @keyframes tap { 45% { transform:scale(.82); } }
+  .rip { position:absolute; width:20px; height:20px; margin:-10px; border-radius:50%; background:rgba(255,255,255,.8); z-index:2; animation:rip .6s forwards; pointer-events:none; }
+  @keyframes rip { to { transform:scale(6); opacity:0; } }
+
+  .loop { position:absolute; inset:0; padding:44px 20px 18px; display:flex; flex-direction:column; justify-content:center; gap:10px; background:linear-gradient(#1b2450,#0b0b0e 70%); }
+  .loop h3 { margin:0 0 4px; font-size:34px; }
+  .lp { display:flex; align-items:center; gap:14px; background:#1d1d26; border-radius:8px; padding:11px 14px; font-weight:600; font-size:17px; }
+  .lp b { font-size:30px; color:var(--lime); width:24px; text-align:center; flex:none; } .lp strong { display:block; font-size:21px; line-height:1.1; }
+  .anim .lp { animation:lp .45s backwards; } .lp:nth-of-type(2) { animation-delay:.5s !important; } .lp:nth-of-type(3) { animation-delay:1s !important; } .lp:nth-of-type(4) { animation-delay:1.5s !important; }
+  @keyframes lp { from { transform:translateX(-30px); opacity:0; } }
+  .lp.key { background:var(--lime); color:#000; } .lp.key b { color:#000; }
+
+  .cap { flex:none; min-height:118px; } .cap h2 { margin:2px 0 4px; font-size:31px; } .cap p { margin:0; font-size:18px; color:#e6e6ee; }
+  .ctl { display:grid; grid-template-columns:1fr 64px 1.5fr; gap:8px; flex:none; } .ctl svg { width:22px; height:22px; fill:currentColor; }
+
+  .page { overflow-y:auto; display:flex; flex-direction:column; gap:12px; flex:1; } .page > div { margin:auto 0; }
+  .page h1 { font-size:50px; margin:6px 0 10px; } .page p { font-size:18px; color:#e6e6ee; margin:0 0 16px; }
+  .page .btn { margin-top:10px; } .page .loop { position:static; padding:0; background:none; margin:6px 0 18px; } .page .loop h3 { font-size:26px; }
+  .page .note { font-size:16px; color:var(--dim); margin:14px 0 0; }
+
+  @media (min-width:900px) and (min-height:560px) {
+    #app { max-width:1060px; display:grid; grid-template-columns:430px 1fr; grid-template-rows:auto auto auto 1fr auto; gap:14px 56px; padding:28px; }
+    .top { grid-column:1/-1; } .page { grid-column:1/-1; grid-row:2/-1; max-width:560px; width:100%; margin:0 auto; }
+    .stage { grid-column:1; grid-row:2/6; } .chs { grid-column:2; grid-row:2; flex-wrap:wrap; } .bars { grid-column:2; grid-row:3; }
+    .cap { grid-column:2; grid-row:4; align-self:center; } .cap h2 { font-size:58px; margin-bottom:12px; } .cap p { font-size:24px; } .ctl { grid-column:2; grid-row:5; }
+  }
+  @media (max-height:640px) and (max-width:899px) { .cap { min-height:96px; } .cap h2 { font-size:25px; } .cap p { font-size:16px; } #app { gap:7px; } }
+  @media (prefers-reduced-motion:reduce) { *, *::after { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(() => {
+"use strict";
+const CH = ["Set up", "Check in", "Run a round", "Fixes and help", "Live link", "Finish"];
+const LOOP = { ch:2, who:"org", loop:true, t:"It's this simple", d:"Send Round 1 and get the scores. PB1 sends every round after that." };
+const S = [{"ch":0,"who":"org","t":"Tap New event","d":"Open the event page on your phone or laptop. No app needed.","a":"01","r":[32,253,326,55],"act":"tap","b":"02","top":1},{"ch":0,"who":"org","t":"Name your event","d":"Players see this name when they check in.","a":"03","r":[32,144,326,50],"act":"type","b":"04"},{"ch":0,"who":"org","t":"Pick Round robin","d":"Everyone gets new partners each round. The app makes the pairings for you.","a":"05","r":[35,401,105,42],"act":"tap","b":"06"},{"ch":0,"who":"org","t":"Add your players","d":"Type one name on each line. PB1 counts them for you.","a":"07","r":[32,337,326,170],"act":"type","b":"08"},{"ch":0,"who":"org","t":"Use your real court numbers","d":"Tap a number and type the one painted on your court.","a":"09","r":[32,386,326,71],"act":"type","b":"10"},{"ch":0,"who":"org","t":"Want a game clock?","d":"Set Timed games now. You can't add it after the event is made. Leave it off to just play to 11.","a":"11","r":[256,441,102,48],"act":"tap","b":"12"},{"ch":0,"who":"org","t":"Choose a PIN","d":"Any 4 to 8 numbers. You need it to run the event from another phone, so remember it.","a":"13","r":[32,523,326,50],"act":"type","b":"14"},{"ch":0,"who":"org","t":"Tap Create event","d":"That's the setup done.","a":"15","r":[32,627,326,55],"act":"tap","b":"16","top":1},{"ch":1,"who":"org","t":"Open Check-in","d":"It's in the bar along the bottom.","a":"17","r":[101,801,95,37],"act":"tap","b":"18","top":1},{"ch":1,"who":"org","t":"Show this code to everyone","d":"Players scan it with their camera. Not there yet? Tap Share and text them the link.","a":"19","r":[65,174,260,260],"act":null},{"ch":1,"who":"player","t":"They tap their name","d":"No app and no sign-up. It opens in their browser.","a":"20","r":[16,559,358,53],"act":"tap","b":"21"},{"ch":1,"who":"player","t":"Then tap Check in","d":"Ask them to keep this page open. Their courts show up here.","a":"22","r":[16,685,358,60],"act":"tap","b":"23","top":1},{"ch":1,"who":"org","t":"See who's here","d":"Names turn to Here as people check in. When everyone's in, you're ready.","a":"24","r":[16,369,358,373],"act":null},{"ch":2,"who":"org","t":"Go to Courts","d":"You'll run the whole event from here.","a":"25","r":[6,801,95,37],"act":"tap","b":"26","top":1},{"ch":2,"who":"org","t":"Send Round 1","d":"The most important tap. It puts everyone's court on their phone. You only do this for Round 1.","a":"27","r":[32,220,326,55],"act":"tap","b":"28","top":1},{"ch":2,"who":"player","t":"Every phone shows a court","d":"Players see their court, partner and opponents. No calling out names.","a":"29","r":[16,72,358,227],"act":null},{"ch":2,"who":"org","t":"Start the clock","d":"Tap it once everyone is on their court. No timed games? Skip this one.","a":"30","r":[32,239,326,55],"act":"tap","b":"31","top":1},{"ch":2,"who":"player","t":"One player keeps score","d":"Ask one person on each court to tap Keep score.","a":"32","r":[32,295,326,60],"act":"tap","b":"33","top":1},{"ch":2,"who":"player","t":"Tap +1 for each point","d":"Everyone watching sees it live.","a":"34","r":[42,400,139,78],"act":"tap","b":"35"},{"ch":2,"who":"player","t":"Save the final score","d":"It goes straight to you. You don't have to type it.","a":"36","r":[32,566,326,60],"act":"tap","b":"37","top":1},{"ch":2,"who":"org","t":"The score shows up by itself","d":"You'll see who sent it under the game.","a":"38","r":[16,336,358,173],"act":null},{"ch":2,"who":"org","t":"Or type it yourself","d":"Someone tells you the score? Type both numbers in the boxes.","a":"39","r":[16,438,358,173],"act":"type","b":"40"},{"ch":2,"who":"org","t":"Then tap Save","d":"That's the last score of the round, so watch what happens.","a":"41","r":[304,559,58,39],"act":"tap","b":"42","top":1},{"ch":2,"who":"org","t":"The next round sends itself","d":"When every game has a score, PB1 sends the next round to every phone. You don't have to tap anything.","a":"43","r":[16,167,358,276],"act":null},{"ch":2,"who":"player","t":"Players see their next court","d":"New court, new partner. If games are timed, start the clock when they're ready.","a":"44","r":[16,72,358,299],"act":null},{"ch":3,"who":"org","t":"Wrong court?","d":"Tap the number and type the right one. Players' phones update too.","a":"45","r":[28,387,62,70],"act":"type","b":"46"},{"ch":3,"who":"org","t":"Wrong score?","d":"Tap the round at the top, type the right score, then tap Fix.","a":"47","r":[16,303,358,173],"act":"type","b":"48"},{"ch":3,"who":"org","t":"Time for one more?","d":"Scroll down in Courts and tap Add a round. It goes to every phone too.","a":"49","r":[267,715,107,39],"act":null},{"ch":3,"who":"org","t":"Open More for the extras","d":"A helper, the live link and photos are all here.","a":"50","r":[290,801,95,37],"act":"tap","b":"51","top":1},{"ch":3,"who":"org","t":"Playing too? Get a helper","d":"Send them this link and tell them your PIN. They can send rounds and scores from their own phone.","a":"52","r":[16,123,358,226],"act":null},{"ch":4,"who":"org","t":"Share the live link","d":"Tap Share in Watch live. Send it to family, friends or the group chat.","a":"53","r":[200,403,158,39],"act":null},{"ch":4,"who":"watch","t":"They follow every point","d":"Courts, scores and standings, live. They can't change anything.","a":"54","r":[16,247,358,264],"act":null},{"ch":5,"who":"org","t":"All done? Mark it finished","d":"Once every game has a score, this button shows up at the bottom of Courts.","a":"55","r":[32,671,326,55],"act":"tap","b":"56","top":1},{"ch":5,"who":"player","t":"Everyone gets a recap","d":"Their place, record and games, plus a PDF to keep.","a":"57","r":[16,303,358,338],"act":null}];
+S.splice(S.findIndex(s => s.ch === 2), 0, LOOP);
+const WHO = { org:["Your phone", "#d4f53d"], player:["A player's phone", "#6ea8ff"], watch:["Someone watching", "#ff9a5c"] };
+const $ = id => document.getElementById(id), calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+const src = f => `guide/${f}.webp`, HAND = `<svg viewBox="0 0 74 92"><path d="M26 4c5 0 8 4 8 9v25l3-1c3-1 7 0 9 3l1 1c3-1 7 0 9 3l1 1c6-1 11 3 11 9v14c0 13-8 21-20 21h-6c-8 0-13-3-18-10L9 63c-3-5-1-9 3-11 3-1 6 0 8 2V13c0-5 2-9 6-9z" fill="#fff" stroke="#111" stroke-width="3" stroke-linejoin="round"/><path d="M37 38v11M47 42v9M57 46v7" stroke="#111" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg>`;
+const loopHTML = `<h3 class="disp">How it goes</h3>
+  <div class="lp key"><b class="disp">1</b><span><strong>Send Round 1</strong>One tap, before anyone plays</span></div>
+  <div class="lp"><b class="disp">2</b><span><strong>Start the clock</strong>Only if your games are timed</span></div>
+  <div class="lp"><b class="disp">3</b><span><strong>Get the scores</strong>From players, or type them</span></div>
+  <div class="lp"><b class="disp">4</b><span><strong>The next round sends itself</strong>Right after the last score</span></div>`;
+const top = `<div class="top"><div class="disp logo">PB<b>1</b></div><div class="cond tag">Event guide</div><a href="run.html">Open PB1 events</a></div>`;
+let at = -1, playing = !calm, timers = [], raf = 0, end = S.length, prevWho = null;
+
+const words = s => (s.t + " " + s.d).split(" ").length;
+const time = s => s.loop ? 6000 : (s.act ? 2300 : 1200) + Math.max(2600, words(s) * 270);
+const mins = l => { const m = l.reduce((n, s) => n + time(s), 0) / 60000; const n = Math.max(1, Math.round(m)); return `about ${n} minute${n > 1 ? "s" : ""}`; };
+const later = (f, ms) => timers.push(setTimeout(f, calm ? 0 : ms));
+const stop = () => { timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(raf); };
+
+function home() {
+  stop(); at = -1;
+  $("app").innerHTML = `${top}<div class="page"><div><h1 class="disp">Run an event like a pro</h1>
+    <p>Watch every tap, from setup to the recap. You'll see your phone and what your players see too.</p>
+    <button class="btn" id="all" style="width:100%">Play the full guide · ${mins(S)}</button>
+    <button class="btn ghost" id="quick" style="width:100%">Just show me the rounds · ${mins(S.filter(s => s.ch === 2))}</button>
+    <p class="note">Playing right now? Pick the short one. It covers sending Round 1 and getting scores.</p></div></div>`;
+  $("all").onclick = () => begin(0, S.length); $("quick").onclick = () => { const a = S.findIndex(s => s.ch === 2); begin(a, S.findLastIndex ? S.findLastIndex(s => s.ch === 2) + 1 : a + S.filter(s => s.ch === 2).length); };
+}
+function done() {
+  stop(); at = S.length;
+  $("app").innerHTML = `${top}<div class="page"><div><h1 class="disp">You're ready</h1><div class="loop">${loopHTML}</div>
+    <a class="btn" href="run.html?try=1">Practice with a pretend event</a><a class="btn ghost" href="run.html">Create my event</a>
+    <button class="btn ghost" id="again" style="width:100%">Watch again</button><p class="note">In the practice event, nothing is saved or sent.</p></div></div>`;
+  $("again").onclick = home;
+}
+function begin(i, e) {
+  end = e; prevWho = null; if (!calm) playing = true;
+  $("app").innerHTML = `${top}<div class="chs" id="chs">${CH.map((c, i) => `<button data-c="${i}">${c}</button>`).join("")}</div><div class="bars" id="bars"></div>
+    <div class="stage"><div class="phone" id="phone"><div class="who cond" id="who"></div><div class="cam" id="cam"><img id="ia" alt=""><img id="ib" alt=""><div class="ring" id="ring"></div><div class="finger" id="finger">${HAND}</div></div><div class="loop" id="loop" hidden></div></div></div>
+    <div class="cap" id="cap" aria-live="polite"></div>
+    <div class="ctl"><button class="btn ghost" id="back">Back</button><button class="btn ghost" id="pp"></button><button class="btn" id="next">Next</button></div>`;
+  $("chs").onclick = e => { const b = e.target.closest("button"); if (b) { end = S.length; go(S.findIndex(s => s.ch === +b.dataset.c)); } };
+  $("back").onclick = () => at > 0 ? go(at - 1) : home(); $("next").onclick = () => go(at + 1);
+  $("pp").onclick = () => { playing = !playing; go(at); };
+  let x0 = null; const ph = $("phone"); ph.addEventListener("touchstart", e => x0 = e.touches[0].clientX, { passive:true });
+  ph.addEventListener("touchend", e => { const d = e.changedTouches[0].clientX - x0; if (Math.abs(d) > 50) d < 0 ? go(at + 1) : at > 0 && go(at - 1); });
+  go(i);
+}
+// Moves the picture so the part that matters is in the middle, a little closer.
+function aim(r, z = 1) {
+  const p = $("phone"), w = p.clientWidth, h = p.clientHeight, s = w / 390 * z, cx = r ? r[0] + r[2] / 2 : 195, cy = r ? r[1] + r[3] / 2 : 0;
+  const x = Math.min(0, Math.max(w - 390 * s, w / 2 - cx * s)), y = 844 * s < h ? (h - 844 * s) / 2 : Math.min(r ? 0 : 28, Math.max(h - 844 * s, r ? h / 2 - cy * s : 28));
+  $("cam").style.transform = `translate(${x}px,${y}px) scale(${s})`;
+}
+const zoom = r => Math.max(1, Math.min(1.3, 390 / (r[2] + 44), $("phone").clientHeight / (r[3] + 90) / ($("phone").clientWidth / 390)));
+function tap(x, y) { const f = $("finger"); f.classList.remove("tap"); void f.offsetWidth; f.classList.add("tap"); const r = document.createElement("div"); r.className = "rip"; r.style.left = x + "px"; r.style.top = y + "px"; $("cam").append(r); setTimeout(() => r.remove(), 700); }
+
+function go(i) {
+  if (i >= end || i >= S.length) return done();
+  stop(); at = Math.max(0, i); const s = S[at], [who, col] = WHO[s.who], ph = $("phone"), ring = $("ring"), f = $("finger");
+  document.querySelectorAll("#chs button").forEach((b, j) => { b.classList.toggle("on", j === s.ch); b.setAttribute("aria-pressed", j === s.ch); if (j === s.ch) $("chs").scrollTo({ left:b.offsetLeft - 90, behavior:calm ? "auto" : "smooth" }); });
+  const mine = S.map((x, j) => j).filter(j => S[j].ch === s.ch), k = mine.indexOf(at);
+  $("bars").innerHTML = mine.map((_, j) => `<i><b style="width:${j < k ? 100 : 0}%"></b></i>`).join("");
+  $("cap").innerHTML = `<h2 class="disp">${s.t}</h2><p>${s.d}</p>`;
+  $("pp").innerHTML = playing ? `<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>` : `<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>`; $("pp").setAttribute("aria-label", playing ? "Pause" : "Play");
+  document.documentElement.style.setProperty("--who", col); $("who").textContent = who;
+  if (prevWho !== s.who) { ph.classList.remove("in"); void ph.offsetWidth; ph.classList.add("in"); } prevWho = s.who;
+  ring.classList.remove("on"); f.classList.remove("on", "tap"); $("loop").hidden = !s.loop; $("cam").hidden = !!s.loop;
+  if (s.loop) { const l = $("loop"); l.innerHTML = loopHTML; l.classList.remove("anim"); void l.offsetWidth; l.classList.add("anim"); }
+  else {
+    const a = $("ia"), b = $("ib"), r = s.r, last = calm && s.b;
+    a.src = src(s.a); a.alt = `${who}: ${s.t}`; b.style.transition = "none"; b.style.opacity = 0; if (s.b) b.src = src(s.b); void b.offsetWidth; b.style.transition = "";
+    const pad = 5; Object.assign(ring.style, { left:r[0] - pad + "px", top:r[1] - pad + "px", width:r[2] + pad * 2 + "px", height:r[3] + pad * 2 + "px" });
+    aim(r, zoom(r)); later(() => ring.classList.add("on"), 450);
+    if (s.act && !calm) {
+      const x = r[0] + r[2] * (s.act === "type" ? .4 : .5), y = r[1] + r[3] * .55, rep = /\+1/.test(s.t) ? 3 : 1;
+      f.style.transition = "none"; f.style.transform = `translate(${x + 60}px,${y + 170}px)`; void f.offsetWidth; f.style.transition = "";
+      f.classList.toggle("up", r[1] > 770);
+      later(() => { f.classList.add("on"); f.style.transform = `translate(${x}px,${y}px)`; }, 750);
+      for (let n = 0; n < rep; n++) later(() => tap(x, y), 1500 + n * 380);
+      later(() => { b.style.opacity = 1; ring.classList.remove("on"); f.classList.remove("on"); if (s.top) aim(null); }, 1950 + (rep - 1) * 380);
+    }
+  }
+  [at + 1, at + 2].forEach(n => S[n] && [S[n].a, S[n].b].forEach(x => { if (x) new Image().src = src(x); }));
+  const T = time(s), bar = $("bars").children[k]?.firstChild, t0 = performance.now();
+  if (playing) { const step = t => { const p = Math.min(1, (t - t0) / T); if (bar) bar.style.width = p * 100 + "%"; p < 1 ? raf = requestAnimationFrame(step) : go(at + 1); }; raf = requestAnimationFrame(step); } else if (bar) bar.style.width = "100%";
+}
+addEventListener("keydown", e => { if (at < 0 || at >= S.length || e.target.closest("a,button") && e.key === " ") return; if (e.key === "ArrowRight") go(at + 1); if (e.key === "ArrowLeft") at > 0 ? go(at - 1) : home(); if (e.key === " ") { e.preventDefault(); $("pp").click(); } });
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (at >= 0 && at < S.length) go(at); }, 200); });
+document.addEventListener("visibilitychange", () => { if (at >= 0 && at < S.length) document.hidden ? stop() : go(at); });
+const c = +new URLSearchParams(location.search).get("c");
+c >= 1 && c <= CH.length ? begin(S.findIndex(s => s.ch === c - 1), S.length) : home();
+})();
+</script>
+</body>
+</html>

@@ -39,7 +39,7 @@
   input:focus, select:focus, textarea:focus { outline:none; border-color:var(--lime); }
   textarea { min-height:170px; resize:vertical; }
   .row { display:flex; gap:10px; align-items:center; justify-content:space-between; }
-  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+  .grid2 > *, .grid3 > * { min-width:0; } .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
   .seg { display:flex; background:var(--panel); border-radius:4px; padding:3px; gap:3px; }
   .seg button { flex:1; background:transparent; color:var(--dim); padding:10px 6px; border-radius:3px; font-weight:700; }
   .seg button.on { background:var(--lime); color:#000; }
@@ -111,6 +111,7 @@
 <nav class="tabs" id="tabs" style="display:none"></nav>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="try.js?v=1"></script>
+<script src="next.js?v=1"></script>
 <script src="show.js?v=2"></script>
 <script src="book.js?v=1"></script>
 <script>
@@ -218,12 +219,17 @@ async function save(note) {
   try { book?.file(ev); } catch (e) { console.warn("book:", e); }
   return ok;
 }
+// The last score of a round sends the next one to everyone's phone.
+const goNext = () => { const r = window.Next?.send(ev); if (r) viewRound = null; return r; };
+const sentNote = r => `${r.title} sent to every phone ✓`;
 // Web events: change the event (fresh copy first, so two organizers don't undo each other).
 async function change(fn, note) {
   await loadState();
   fn(ev);
-  const ok = await save(note);
+  const next = goNext();
+  const ok = await save(next ? sentNote(next) : note);
   render();
+  if (ok && next) show?.served();
   return ok;
 }
 // Co-organizer of an iPhone event: ask the organizer's phone to do it.
@@ -442,6 +448,8 @@ function startScreen() {
       <button class="btn" id="new">New event</button>
       <a class="btn ghost" id="try" href="run.html?try=1">Try it first</a>
       <p class="small muted" style="margin:8px 0 0;text-align:center">Run a pretend event and see what players see on their phones. Nothing is saved or sent.</p>
+      <a class="btn ghost" id="guide" href="guide.html">Show me how</a>
+      <p class="small muted" style="margin:8px 0 0;text-align:center">A quick animated guide to every tap.</p>
     </div>
     ${book ? `<div class="card plain"><div class="cond">Players and results</div>
       <p class="muted small" style="margin:4px 0 0">${book.size() ? "Everyone's stats and every event you've run. Kept here, and ready to move to the PB1 app." : "Run an event and everyone's stats are kept here. You can move them to the PB1 app later."}</p>
@@ -664,14 +672,15 @@ async function refresh() {
       const m = ev.rounds.flatMap(r => r.matches).find(x => x.id === mid);
       if (m && !isDone(m) && row.payload) {
         const onA = m.a.includes(pid);
-        pending.push({ k, mid, a: onA ? row.payload.mine : row.payload.theirs, b: onA ? row.payload.theirs : row.payload.mine, by: row.payload.by });
+        pending.push({ k, mid, at: row.created_at, a: onA ? row.payload.mine : row.payload.theirs, b: onA ? row.payload.theirs : row.payload.mine, by: row.payload.by });
       } else seenScores[k] = 1;
     }
     if (pending.length) {
       await loadState();
       pending.forEach(p => { const m = ev.rounds.flatMap(r => r.matches).find(x => x.id === p.mid);
-        if (m && !isDone(m)) { m.sa = +p.a; m.sb = +p.b; m.by = p.by; } seenScores[p.k] = 1; });
-      if (await save(`${pending.length} score${pending.length > 1 ? "s" : ""} came in from ${[...new Set(pending.map(p => p.by))].slice(0, 2).join(", ")}`)) store.set("pb1.run.seen", seenScores);
+        if (m && !isDone(m)) { m.sa = +p.a; m.sb = +p.b; m.by = p.by; m.scored = p.at; } seenScores[p.k] = 1; });
+      const next = goNext();
+      if (await save(next ? sentNote(next) : `${pending.length} score${pending.length > 1 ? "s" : ""} came in from ${[...new Set(pending.map(p => p.by))].slice(0, 2).join(", ")}`)) { store.set("pb1.run.seen", seenScores); if (next) show?.served(); }
     } else store.set("pb1.run.seen", seenScores);
   }
 }
@@ -726,7 +735,8 @@ function courtsTab() {
   const allDone = ev.rounds.every(x => playable(x).every(isDone));
   return `${chips}<div class="card"><div class="row"><h2 class="disp" style="margin:0">${esc(r.title)}</h2>
       ${done ? `<span class="pill lime">Done</span>` : i === cur ? `<span class="pill">Now</span>` : `<span class="pill">${i < cur ? "Earlier" : "Up next"}</span>`}</div>
-      ${control}</div>
+      ${control}
+      ${isWeb() && !ev.finished && window.Next && ev.rounds.length > 1 ? `<div class="row small" style="margin-top:12px;gap:12px"><span class="muted">${ev.auto === false ? "You send each round yourself." : "After the last score, the next round goes to every phone by itself."}</span><button class="btn ghost sm" id="auto" style="flex:none" aria-pressed="${ev.auto !== false}">Auto-send: ${ev.auto === false ? "Off" : "On"}</button></div>` : ""}</div>
     ${games}
     <p class="small muted" style="margin:4px 2px 10px">Wrong court? Tap its number and type the right one.</p>
     ${byes.length ? `<p class="small muted">Sitting out: ${esc(byes.map(nm).join(", "))}</p>` : ""}
@@ -802,6 +812,7 @@ function wire() {
   if ($("send")) $("send").onclick = () => isWeb()
     ? change(s => { s.rounds[cur].sent = true; s.rounds[cur].sentAt = new Date().toISOString(); }, "Pairings sent to players").then(ok => ok && show?.served())
     : ask({ type: "send", round: ev.rounds[cur].id });
+  if ($("auto")) $("auto").onclick = () => { const to = ev.auto === false; change(s => { s.auto = to; }, to ? "Rounds send by themselves" : "You'll send each round yourself"); };
   if ($("resend")) $("resend").onclick = () => isWeb()
     ? change(s => { s.rounds[cur].sentAt = new Date().toISOString(); }, "Pairings sent again")
     : ask({ type: "send", round: ev.rounds[cur].id });
@@ -830,7 +841,7 @@ function wire() {
     if (!/^\d+$/.test(a) || !/^\d+$/.test(bb)) return toast("Type both scores");
     if (+a === +bb) return toast("Games can't end in a tie");
     b.disabled = true;
-    if (isWeb()) change(s => { const m = s.rounds.flatMap(x => x.matches).find(x => x.id === id); m.sa = +a; m.sb = +bb; m.by = store.get("pb1.run.name") || "Organizer"; }, `Saved ${a}–${bb}`).then(ok => { const el = ok && $(`${+a > +bb ? "a" : "b"}-${id}`); if (el) show?.hit(el, el); });
+    if (isWeb()) change(s => { const m = s.rounds.flatMap(x => x.matches).find(x => x.id === id); m.sa = +a; m.sb = +bb; m.scored = new Date().toISOString(); m.by = store.get("pb1.run.name") || "Organizer"; }, `Saved ${a}–${bb}`).then(ok => { const el = ok && $(`${+a > +bb ? "a" : "b"}-${id}`); if (el) show?.hit(el, el); });
     else ask({ type: "score", match: id, a: +a, b: +bb }, `Sent ${a}–${bb} to the organizer's iPhone`);
   });
   document.querySelectorAll("[data-court]").forEach(el => el.onchange = () => setCourt(el.dataset.court, +el.value));
@@ -838,7 +849,7 @@ function wire() {
   if ($("nextladder")) $("nextladder").onclick = () => change(s => {
     const next = ladderNext(s);
     if (next) { s.rounds.push(next); viewRound = null; }
-  }, "Next round is ready. Send the pairings when everyone's set.");
+  }, "Next round is ready");
   if ($("nextweek")) $("nextweek").onclick = () => weekSheet();
   if ($("more")) $("more").onclick = () => change(s => {
     const n = s.rounds.length;
@@ -1069,7 +1080,7 @@ function tryIt() {
     if (!ev.rounds[0].sent) return { n: 3, on: "org", say: "People are checking in. Open Courts at the bottom, then tap Send Round 1 pairings.", wait: "Players wait here until you send the round. Go back and send it." };
     if (!sentIn()) return { n: 4, on: "phone", say: "Here's your court and who you're with. Tap Keep score, add points with +1, then save and send the score.", wait: "The round is on everyone's phone. See what they got." };
     if (!looked) return { n: 5, on: "org", tab: "courts", say: "There's the score, straight from the player's phone. Wrong court? Tap a court number and type a new one.", wait: "Your score went to the organizer. See it come in.", acts: [["Next", () => { looked = true; }]] };
-    if (!ev.rounds.every(r => playable(r).every(isDone))) return { n: 6, on: "org", say: "You can type scores in too, then send each round. Look around as long as you like, or skip to the end.", wait: "Go back to the organizer to finish the event.", acts: [["Fill in the rest", fill]] };
+    if (!ev.rounds.every(r => playable(r).every(isDone))) return { n: 6, on: "org", say: "You can type scores in too. After the last score, the next round goes to every phone by itself. Look around as long as you like, or skip to the end.", wait: "Go back to the organizer to finish the event.", acts: [["Fill in the rest", fill]] };
     if (!ev.finished) return { n: 7, on: "org", tab: "courts", say: "Every game has a score. Scroll down and tap Mark finished and send the recap.", wait: "Go back to the organizer to finish the event." };
     return { n: 8, on: "phone", say: "Every player gets this recap with their games, the standings and a PDF. That's the whole event!", wait: "That's it! The recap went to every player. See what they got.", acts: [["Start a real event", () => { location.href = "run.html?new=1"; }]] };
   };
