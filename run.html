@@ -116,7 +116,7 @@
 <script src="next.js?v=4"></script>
 <script src="assist.js?v=2"></script>
 <script src="playoff.js?v=1"></script>
-<script src="account.js?v=2"></script>
+<script src="account.js?v=3"></script>
 <script src="show.js?v=3"></script>
 <script src="book.js?v=2"></script>
 <script>
@@ -454,7 +454,10 @@ function setTabs(visible) {
   t.onclick = e => { const b = e.target.closest("button"); if (b) { if (tab !== b.dataset.k) show?.wipe(); tab = b.dataset.k; render(); window.scrollTo(0, 0); } };
 }
 
+// Running your own events needs an account. Helping with someone's event (their link and PIN) and practice don't.
+function gate() { if (practice || !window.PB1Account || PB1Account.on) return false; location.replace("account.html?next=run"); return true; }
 function startScreen() {
+  if (gate()) return;
   setTabs(false);
   $("tag").textContent = "Run an event";
   const list = recent().slice(0, 30);
@@ -496,6 +499,7 @@ function startScreen() {
 }
 
 function createScreen() {
+  if (gate()) return;
   setTabs(false);
   $("tag").textContent = "New event";
   const today = new Date(); today.setMinutes(today.getMinutes() - today.getTimezoneOffset());

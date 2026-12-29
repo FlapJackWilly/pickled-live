@@ -73,7 +73,7 @@
 <header><div class="disp logo">PB<b>1</b></div><div class="cond tag">Your account</div><a href="run.html">Events</a></header>
 <div id="app"><div class="card"><p class="muted">One moment…</p></div></div>
 </main>
-<script src="account.js?v=2"></script>
+<script src="account.js?v=3"></script>
 <script>
 (() => {
 "use strict";
@@ -82,6 +82,7 @@ const toast = t => { const d = document.createElement("div"); d.className = "toa
 const day = d => new Date(d).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
 // A personal link carries the code after a #, so it never reaches a server log. It's kept while they sign in.
 let code = (location.hash.match(/code=([^&]+)/) || [])[1]; if (code) { code = decodeURIComponent(code).slice(0, 40); history.replaceState(null, "", location.pathname); try { sessionStorage.setItem("pb1.code", code); } catch {} } else { try { code = sessionStorage.getItem("pb1.code"); } catch {} }
+const RUN = new URLSearchParams(location.search).get("next") === "run", keepCode = v => { code = v || null; try { v ? sessionStorage.setItem("pb1.code", v) : sessionStorage.removeItem("pb1.code"); } catch {} };
 const forget = () => { code = null; try { sessionStorage.removeItem("pb1.code"); } catch {} };
 const PLAN = { free: ["Player", "Free", "Free forever", ["Join events and keep score", "Watch any event live", "Recaps with your stats", "Run up to 2 events a month"]],
   organizer: ["Organizer", "Organizer", "$9.99 a month", ["Unlimited events", "Playoffs and the event assistant", "Players and results saved on every phone", "Leagues and ladders"]],
@@ -89,25 +90,33 @@ const PLAN = { free: ["Player", "Free", "Free forever", ["Join events and keep s
 const NO = { signin: "Sign in first, then use your code.", unknown: "That code isn't right. Check each letter and number.", used: "Someone already used that code. Each one works once.", yours: "You already used this code. You're all set.", off: "That code was turned off.", late: "That code ran out before it was used. Ask for a new one.", email: "That code is for a different email. Sign in with the email it was made for.", have: "You already have this, or something better. Save the code for later.", slow: "Too many tries. Wait an hour, then try again." };
 const busy = (b, on) => { b.disabled = on; }, plans = me => `<div class="card plain"><h2 class="disp">The plans</h2>${me?.charging ? "" : `<p class="muted">PB1 is still being tested, so <b style="color:#fff">everything is free right now</b> for everyone. Prices may change before launch.</p>`}<div class="plans">${Object.entries(PLAN).map(([k, [n, , pr, l]]) => `<div class="plan ${me && me.plan === k ? "on" : ""}"><div class="row"><h3 class="disp">${n}</h3>${me && me.plan === k ? `<span class="pill lime">Yours</span>` : ""}</div><div class="pr">${pr}</div><ul>${l.map(x => `<li>${x}</li>`).join("")}</ul></div>`).join("")}</div></div>`;
 
+const top_ = on => { const a = document.querySelector("header a"); a.href = on ? "run.html" : "./"; a.textContent = on ? "Events" : "Home"; };
 function signIn(email = "") {
-  app.innerHTML = `<div class="card"><h1 class="disp">${code ? "You've got a code" : "Sign in"}</h1><p class="muted">${code ? `Sign in to use <b style="color:#fff">${esc(code.toUpperCase())}</b>. ` : "Your events, players and results on every phone. "}We'll email you a 6-digit code. There's no password.</p>
-    <form id="f"><label for="em">Your email</label><input id="em" type="email" inputmode="email" autocomplete="email" required maxlength="120" value="${esc(email)}"><p class="err" id="er" role="alert" hidden></p><button class="btn" id="go">Email me a code</button></form>
-    <p class="small muted" style="margin:12px 0 0">By signing in you agree to the <a href="privacy.html">privacy policy</a>.</p></div>${plans()}<p class="small muted" style="text-align:center">Players never need an account. They just scan the code at the court.</p>`;
-  $("#f").onsubmit = async e => { e.preventDefault(); const m = $("#em").value.trim().toLowerCase(); busy($("#go"), true); $("#go").textContent = "Sending…"; if (await A.send(m)) return enter(m); $("#er").hidden = false; $("#er").textContent = A.why; busy($("#go"), false); $("#go").textContent = "Email me a code"; };
+  top_(false);
+  app.innerHTML = `<div class="card"><h1 class="disp">${RUN ? "Sign up to run an event" : code ? "You've got a code" : "Sign in"}</h1><p class="muted">${RUN ? "It takes about a minute, and it's free right now. Your events and players stay with you on every phone. " : code ? "Sign in to use it. " : "Your events, players and results on every phone. "}We'll email you 6 digits to type in. There's no password.</p>
+    <form id="f"><label for="em">Your email</label><input id="em" type="email" inputmode="email" autocomplete="email" required maxlength="120" value="${esc(email)}"><label for="pc">Promo code (if you have one)</label><input id="pc" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="Like FRANKIE-7K4Q-M2XP" value="${esc((code || "").toUpperCase())}"><p class="err" id="er" role="alert" hidden></p><button class="btn" id="go">${RUN ? "Continue" : "Email me the digits"}</button></form>${RUN ? `<p class="small" style="margin:14px 0 0">Signed up before? Use the same email.</p>` : ""}
+    <p class="small muted" style="margin:12px 0 0">By signing in you agree to the <a href="privacy.html">privacy policy</a>.</p></div>${plans()}<p class="small muted" style="text-align:center">Players never need an account. They just scan the code at the court.${RUN ? " Helping someone else run their event? Open the link they sent you and use their PIN." : ""}</p>`;
+  $("#f").onsubmit = async e => { e.preventDefault(); const m = $("#em").value.trim().toLowerCase(); busy($("#go"), true); $("#go").textContent = "Sending…"; keepCode($("#pc").value.trim()); if (await A.send(m)) return enter(m); $("#er").hidden = false; $("#er").textContent = A.why; busy($("#go"), false); $("#go").textContent = "Try again"; };
 }
 function enter(m) {
-  app.innerHTML = `<div class="card"><h1 class="disp">Check your email</h1><p class="muted">We sent a 6-digit code to <b style="color:#fff">${esc(m)}</b>. It can take a minute. Look in spam too.</p>
-    <form id="f" class="big"><label for="ot">6-digit code</label><input id="ot" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required><p class="err" id="er" role="alert" hidden></p><button class="btn" id="go">Sign in</button></form>
+  app.innerHTML = `<div class="card"><h1 class="disp">Check your email</h1><p class="muted">We sent 6 digits to <b style="color:#fff">${esc(m)}</b>. It can take a minute. Look in spam too.</p>
+    <form id="f" class="big"><label for="ot">The 6 digits from your email</label><input id="ot" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required><p class="err" id="er" role="alert" hidden></p><button class="btn" id="go">Sign in</button></form>
     <div class="grid2" style="margin-top:10px"><button class="btn ghost" id="again" disabled>Send again (60)</button><button class="btn ghost" id="other">Other email</button></div></div>`;
   const box = $("#ot"); box.focus(); let left = 60; const t = setInterval(() => { const b = $("#again"); if (!b) return clearInterval(t); b.textContent = --left > 0 ? `Send again (${left})` : "Send again"; b.disabled = left > 0; }, 1000);
   box.oninput = () => { box.value = box.value.replace(/\D/g, "").slice(0, 6); if (box.value.length === 6) $("#f").requestSubmit(); };
-  $("#f").onsubmit = async e => { e.preventDefault(); if ($("#go").disabled) return; busy($("#go"), true); if (await A.verify(m, box.value)) return home(true); $("#er").hidden = false; $("#er").textContent = A.why; busy($("#go"), false); box.select(); };
+  $("#f").onsubmit = async e => { e.preventDefault(); if ($("#go").disabled) return; busy($("#go"), true); if (await A.verify(m, box.value)) return welcome(); $("#er").hidden = false; $("#er").textContent = A.why; busy($("#go"), false); box.select(); };
   $("#again").onclick = async () => { if (await A.send(m)) { toast("Sent another code"); enter(m); } else { $("#er").hidden = false; $("#er").textContent = A.why; } }; $("#other").onclick = () => signIn(m);
 }
 
+// Just signed in: use the promo code if there is one, then carry on to where they were going.
+async function welcome() {
+  if (code) { const r = await A.rpc("pb1_redeem", { p_code: code }); if (r?.ok) { forget(); return won(r); } await home(true); const e = $("#ce"); if (e) { e.hidden = false; e.textContent = (r ? NO[r.why] || "That code didn't work." : A.why || "The code didn't go through. Try it again.") + (RUN ? " You're signed up either way, so you can carry on without it." : ""); if (r && r.why !== "slow") forget(); if (RUN) { const b = document.createElement("a"); b.className = "btn"; b.href = "run.html"; b.textContent = "Run an event"; $("#cf").after(b); $("#cg").classList.add("ghost"); } e.scrollIntoView({ block: "center" }); } return; }
+  if (RUN) return location.replace("run.html"); home(true);
+}
 async function home(fresh) {
   if (!A.on) return signIn(); const me = await A.me();
   if (!me?.id) { if (!A.on) return signIn(); app.innerHTML = `<div class="card"><h1 class="disp">Couldn't open your account</h1><p class="muted">${esc(A.why || "Try again in a moment.")}</p><button class="btn" id="re">Try again</button><button class="btn ghost" id="so">Sign out</button></div>`; $("#re").onclick = () => home(); $("#so").onclick = async () => { await A.out(false); signIn(); }; return; }
+  top_(true);
   const p = PLAN[me.plan], ends = me.until ? `Until ${day(me.until)}` : "Doesn't end";
   app.innerHTML = `<div class="now"><span class="cond">${me.owner ? "PB1 owner" : "Your plan"}</span><b class="disp">${me.plan === "club" ? "Full access" : p[0]}</b><span>${me.plan === "free" ? (me.charging ? "Free forever" : "Everything is free while PB1 is being tested") : ends}</span></div>
     ${me.ended ? `<p class="err" style="margin-bottom:12px">Your access ended. Use a new code below to get it back.</p>` : ""}
@@ -142,7 +151,7 @@ async function owner() {
   }
   draw();
 }
-home();
+if (RUN && A.on && !code) location.replace("run.html"); else home();
 })();
 </script>
 </body>
