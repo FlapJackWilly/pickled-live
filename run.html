@@ -8,7 +8,7 @@
 <meta name="description" content="Run a pickleball round robin from any browser: pairings, courts, the game clock, scores, standings and recaps.">
 <meta property="og:title" content="Run an event · PB1">
 <meta property="og:description" content="Run a round robin from any phone or laptop, or help run one as a co-organizer.">
-<meta property="og:image" content="https://flapjackwilly.github.io/pickled-live/preview.png">
+<meta property="og:image" content="https://playpb1.com/preview.png">
 <meta name="robots" content="noindex">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -632,11 +632,13 @@ function pinScreen(why) {
     const pin = $("pin").value.trim();
     store.set("pb1.run.name", $("who").value.trim());
     $("go").disabled = true;
-    if (await rpc("pb1_check", { p_event: EV.toLowerCase(), p_pin: pin })) { PIN = pin; remember(); dashboard(); }
+    if (await rpc("pb1_check", { p_event: EV.toLowerCase(), p_pin: pin })) { PIN = pin; remember(); keepInBook(); dashboard(); }
     else { $("go").disabled = false; toast(lastError ? `Couldn't check (${lastError})` : "That PIN isn't right"); }
   };
 }
 
+// Opening an event with its PIN puts its players and results in this browser's list, so a new phone or address catches up.
+function keepInBook() { try { if (isWeb()) { book?.file(ev); book?.sync(); } } catch (e) { console.warn("book:", e); } }
 async function openEvent(id, pin) {
   EV = id.toUpperCase(); ev = null;
   history.replaceState(null, "", here());
@@ -646,7 +648,7 @@ async function openEvent(id, pin) {
     $("app").innerHTML = `<div class="card"><p>Couldn't find this event yet.</p><p class="small muted">If it's run from the PB1 iPhone app, ask the organizer to open Co-organizer in the event's menu and keep it on. ${esc(lastError)}</p><a class="btn ghost" href="run.html">Back</a></div>`;
     return;
   }
-  if (pin && await rpc("pb1_check", { p_event: EV.toLowerCase(), p_pin: pin })) { PIN = pin; remember(); dashboard(); }
+  if (pin && await rpc("pb1_check", { p_event: EV.toLowerCase(), p_pin: pin })) { PIN = pin; remember(); keepInBook(); dashboard(); }
   else pinScreen(pin ? "That link's PIN didn't work. Ask the organizer for the current one." : null);
 }
 
