@@ -51,7 +51,8 @@ footer{color:var(--dim);font-size:13px;text-align:center;margin-top:30px}
 <script>
 {
 const CONTAINER = "iCloud.com.ed.picklED";
-const API_TOKEN = "068b2efb7f38c1ecd8f0068699d6b964844dbf5b700072c0e5a09ef9e9467e1a";
+// One key for each place. These are made to be public; the live one only works from playpb1.com.
+const API_TOKEN = { production: "5c5d1be1286cc30cf083b7c7131e9c4e8f495157a9b2c49e1eedac98c1e776d8", development: "068b2efb7f38c1ecd8f0068699d6b964844dbf5b700072c0e5a09ef9e9467e1a" };
 // Paste PB1's public TestFlight link here once it's approved; the "Get PB1" button appears.
 const GET_APP_URL = "";
 const ENVIRONMENTS = ["production", "development"];
@@ -63,7 +64,7 @@ let env = null;
 
 async function ck(path, body) {
   for (const e of env ? [env] : ENVIRONMENTS) {
-    const r = await fetch(`https://api.apple-cloudkit.com/database/1/${CONTAINER}/${e}/public/records/${path}?ckAPIToken=${encodeURIComponent(API_TOKEN)}`,
+    const r = await fetch(`https://api.apple-cloudkit.com/database/1/${CONTAINER}/${e}/public/records/${path}?ckAPIToken=${encodeURIComponent(API_TOKEN[e])}`,
       {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
     const j = await r.json().catch(() => ({}));
     const ok = path === "lookup" ? (j.records && j.records[0] && !j.records[0].serverErrorCode) : Array.isArray(j.records);

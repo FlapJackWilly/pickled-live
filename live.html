@@ -63,7 +63,8 @@ footer a{color:var(--lime)}
 {
 // ---- Set these once (see the setup notes) ----
 const CONTAINER = "iCloud.com.ed.picklED";
-const API_TOKEN = "068b2efb7f38c1ecd8f0068699d6b964844dbf5b700072c0e5a09ef9e9467e1a";
+// One key for each place. These are made to be public; the live one only works from playpb1.com.
+const API_TOKEN = { production: "5c5d1be1286cc30cf083b7c7131e9c4e8f495157a9b2c49e1eedac98c1e776d8", development: "068b2efb7f38c1ecd8f0068699d6b964844dbf5b700072c0e5a09ef9e9467e1a" };
 // TestFlight / App Store copies post to "production"; copies installed from Xcode post to "development".
 // The page looks in production first, then development, and remembers where it found the game.
 const ENVIRONMENTS = ["production", "development"];
@@ -137,7 +138,7 @@ async function tick() {
     let rec = null;
     for (let tries = 0; tries < ENVIRONMENTS.length && !rec; tries++) {
       const env = ENVIRONMENTS[envIndex];
-      const r = await fetch(`https://api.apple-cloudkit.com/database/1/${CONTAINER}/${env}/public/records/lookup?ckAPIToken=${encodeURIComponent(API_TOKEN)}`, {
+      const r = await fetch(`https://api.apple-cloudkit.com/database/1/${CONTAINER}/${env}/public/records/lookup?ckAPIToken=${encodeURIComponent(API_TOKEN[env])}`, {
         method: "POST", cache: "no-store", headers: {"Content-Type": "application/json"},
         body: JSON.stringify({records: [{recordName: code}]})
       });
