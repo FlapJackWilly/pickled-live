@@ -116,7 +116,7 @@
 <script src="next.js?v=4"></script>
 <script src="assist.js?v=2"></script>
 <script src="playoff.js?v=1"></script>
-<script src="account.js?v=5"></script>
+<script src="account.js?v=6"></script>
 <script src="show.js?v=3"></script>
 <script src="book.js?v=3"></script>
 <script>
@@ -458,7 +458,7 @@ function setTabs(visible) {
 function gate() { if (practice || !window.PB1Account || PB1Account.on) return false; location.replace("account.html?next=run"); return true; }
 // Two events are free, then it takes a plan (or a promo code). When the answer can't be had, nobody is stopped.
 const plan = () => (!practice && window.PB1Account?.last) || null, toPlan = () => { location.href = "account.html?next=plan"; };
-const freeLine = () => { const p = plan(); if (!p?.charging || p.plan !== "free") return ""; const left = Math.max(0, p.free - p.used); return left ? `${left === p.free ? `Your first ${p.free} events are free` : left === 1 ? "You have 1 free event left" : `You have ${left} free events left`}. One counts when you send Round 1.` : `You've run your ${p.free} free events. Subscribe to run more.`; };
+const freeLine = () => { const p = plan(); if (!p?.charging || p.plan !== "free") return ""; if (p.monthly) { const n = Math.max(0, p.free - p.month_used), on = new Date(p.resets).toLocaleDateString([], { month: "long", day: "numeric", timeZone: "America/Phoenix" }), ps = p.passes ? `${p.passes} event pass${p.passes === 1 ? "" : "es"}` : ""; return n ? `${n} free event${n === 1 ? "" : "s"} left this month${ps ? `, plus ${ps}` : ""}. One counts when you send Round 1.` : ps ? `You have ${ps}. One is used when you send Round 1.` : `You've run your ${p.free} free events this month. You get ${p.free} more on ${on}.`; } const left = Math.max(0, p.free - p.used); return left ? `${left === p.free ? `Your first ${p.free} events are free` : left === 1 ? "You have 1 free event left" : `You have ${left} free events left`}. One counts when you send Round 1.` : `You've run your ${p.free} free events. Subscribe to run more.`; };
 async function firstSend() {
   if (practice || ev.rounds.some(r => r.sent)) return true; const ok = await rpc("pb1_run_start", { p_event: EV.toLowerCase(), p_pin: PIN }); if (ok || lastError) { if (mine()) PB1Account.me(); return true; }
   const me = window.PB1Account?.on ? await PB1Account.me() : null; if (me && !me.can_run && recent().some(x => x.id === EV)) toPlan(); else toast("The organizer needs a plan to start this event"); return false;
@@ -493,7 +493,7 @@ function startScreen() {
       <div class="list" id="mine">${list.map(x => `<button data-id="${esc(x.id)}"><span>${esc(x.name)}</span><span class="small muted">${new Date(x.at).toLocaleDateString()}</span></button>`).join("")}</div>` : ""}
     <p class="small muted" style="text-align:center;margin-top:24px">Players: scan the organizer's check-in code instead.</p>`;
   $("new").onclick = () => createScreen();
-  if (plan()?.locked && $("book")) { $("book").textContent = "Subscribe to open"; }
+  if (plan()?.locked && $("book")) { $("book").textContent = "See how to open"; }
   if ($("book")) $("book").onclick = () => plan()?.locked ? toPlan() : book.screen();
   $("open").onclick = () => {
     const v = $("link").value.trim();
@@ -837,7 +837,7 @@ function moreTab() {
       <p class="muted small">Anyone with this link can follow every court, the scores and the standings. They can't change anything. It shows first names only.</p>
       <p class="small" style="word-break:break-all">${practice ? "Your live link shows here." : esc(WATCH(EV))}</p>
       <div class="grid2"><button class="btn ghost sm" id="copywatch">Copy link</button><button class="btn ghost sm" id="sharewatch">Share</button></div>
-      ${practice ? "" : `<a class="btn ghost" href="${esc(WATCH(EV))}" target="_blank">See it</a>`}</div>
+      ${practice ? "" : `<a class="btn ghost" href="${esc(WATCH(EV))}" target="_blank">See it</a><a class="btn ghost" id="tv" href="${esc(WATCH(EV))}&tv=1" target="_blank">TV scoreboard</a><p class="small muted" style="margin:8px 0 0">Open it on a computer or tablet that's connected to a TV. Courts, scores, the clock and standings fill the screen and update by themselves.</p>`}</div>
     <div class="card plain"><div class="cond">Photos for the recap</div>
       <p class="muted small">Add event photos. They go out with everyone's recap and PDF.</p>
       <input type="file" id="pics" accept="image/*" multiple>

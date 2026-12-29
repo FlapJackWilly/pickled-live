@@ -36,9 +36,11 @@ const A = window.PB1Account = {
   },
   // Asks the database something as this person. Gives back null when it can't.
   async rpc(fn, args) { const t = await pass(); if (!t) return null; const r = await call("/rest/v1/rpc/" + fn, args, t); if (r.status === 401) { if (ses) ses.exp = 0; } why = r.ok ? "" : !r.status ? "No connection. Try again." : r.status === 404 ? "Accounts aren't switched on yet." : "Something went wrong. Try again."; return r.ok ? r.j : null; },
+  // Asks something anyone may ask, signed in or not.
+  async ask(fn, args) { const r = await call("/rest/v1/rpc/" + fn, args); return r.ok ? r.j : null; },
   // What they can do, remembered so the page can show it right away.
   get last() { const m = ses && mem.get("pb1.plan"); return m && m.id === ses.id ? m : null; },
-  async me() { const m = await A.rpc("pb1_me"); if (m?.id) mem.set("pb1.plan", { id: m.id, plan: m.plan, used: m.used, free: m.free, can_run: m.can_run, locked: m.locked, locks_at: m.locks_at, charging: m.charging }); return m; }, save(p) { return A.rpc("pb1_save_me", { p }); },
+  async me() { const m = await A.rpc("pb1_me"); if (m?.id) mem.set("pb1.plan", { id: m.id, plan: m.plan, used: m.used, free: m.free, can_run: m.can_run, locked: m.locked, locks_at: m.locks_at, charging: m.charging, monthly: m.monthly, month_used: m.month_used, passes: m.passes, resets: m.resets }); return m; }, save(p) { return A.rpc("pb1_save_me", { p }); },
   // Signing out also clears the events and players kept in this browser, once they're safe in the account.
   token: () => pass(), get id() { return ses?.id || ""; },
   async out(clear = true) {

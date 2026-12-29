@@ -49,6 +49,15 @@
   a { color:var(--lime); }
   @media (prefers-reduced-motion:reduce) { .live i, .state i { animation:none; } }
   .champ { background:linear-gradient(120deg,#ffe99a,#ffc933 50%,#d9930c); color:#000; padding:12px 16px; margin:12px 0; border-radius:6px; } .champ b { display:block; font-size:34px; line-height:1; } .champ .cond { font-size:14px; }
+  /* TV scoreboard (?tv=1): sizes follow the screen, so it reads the same on any TV. */
+  .tv { padding:0; overflow:hidden; background:radial-gradient(90% 70% at 15% 0,#13307c,transparent),#07112c; cursor:none; } .tv main { max-width:none; height:100dvh; padding:2.2vmin 2.6vmin; display:flex; flex-direction:column; }
+  .tvtop { display:flex; align-items:center; gap:2.4vmin; } .tvtop .logo { font-size:6vmin; } .tvtop h1 { font-size:6vmin; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-right:.1em; } .tvtop .live { font-size:3.4vmin; margin:0; } .tvtop .live i { width:2vmin; height:2vmin; }
+  .tvgrid { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,2.3fr) minmax(0,1fr); gap:2.6vmin; margin-top:1.6vmin; } .tvgrid section, .tvgrid aside { min-height:0; display:flex; flex-direction:column; } .tv h2 { font-size:4.4vmin; } .tv .bar { min-height:6.4vmin; } .tv .clock { font-size:7.4vmin; }
+  .tv .courts { flex:1; min-height:0; margin-top:1vmin; gap:1.5vmin; grid-template-columns:repeat(var(--n),minmax(0,1fr)); grid-template-rows:repeat(var(--r),minmax(0,1fr)); --u:calc(min(74dvh / var(--r), 64vw / var(--n) * .62)); } .tv .court { grid-template-columns:calc(var(--u) * .34) minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; border-radius:1vmin; min-height:0; } .tv .court > div:nth-child(2) { display:flex; flex-direction:column; min-height:0; } .tv .side { flex:1; min-height:0; padding:0 calc(var(--u) * .07); } .tv .side span { font-size:clamp(14px,calc(var(--u) * .125),6vmin); line-height:1.1; } .tv .side b { font-size:clamp(20px,calc(var(--u) * .34),17vmin); min-width:1.15em; } .tv .court .n small { font-size:max(11px,calc(var(--u) * .055)); } .tv .court .n b { font-size:calc(var(--u) * .27); } .tv .state { font-size:max(12px,calc(var(--u) * .065)); }
+  .tvbye { font-size:2.7vmin; margin:1.2vmin 0 0; color:#c4cbe4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .tv table { margin-top:1vmin; } .tv td { font-size:3vmin; padding:.95vmin .6vmin; font-weight:700; line-height:1.15; border-color:#22356f; } .tv td.n { width:2em; font-size:3.4vmin; color:var(--lime); }
+  .tvqr { margin-top:auto; padding-top:1.4vmin; display:flex; gap:1.8vmin; align-items:center; font-size:2.4vmin; line-height:1.25; } .tvqr svg { background:#fff; border-radius:.8vmin; width:15vmin; height:15vmin; flex:none; } .tvqr b { display:block; font-size:3vmin; } .tvqr span { display:block; color:#c4cbe4; }
+  .tvsoon, .tvwin { flex:1; display:flex; flex-direction:column; justify-content:center; gap:2vmin; } .tvsoon b { font-size:13vmin; } .tvsoon span { font-size:3.6vmin; color:#c4cbe4; } .tvwin { background:linear-gradient(120deg,#ffe99a,#ffc933 50%,#d9930c); color:#000; border-radius:1.4vmin; padding:4vmin; text-align:center; } .tvwin span { font-size:6vmin; } .tvwin b { font-size:12vmin; overflow-wrap:anywhere; }
+  @media (orientation:portrait) { .tvgrid { grid-template-columns:none; grid-template-rows:minmax(0,1.5fr) minmax(0,1fr); } .tv .courts { --u:calc(min(48dvh / var(--r), 94vw / var(--n) * .62)); } }
 </style>
 </head>
 <body>
@@ -64,6 +73,7 @@ const $ = s => document.getElementById(s), esc = s => String(s ?? "").replace(/[
 const show = window.Show && new Proxy(window.Show, { get: (o, k) => o[k] || (() => {}) }), up = x => String(x).toUpperCase();
 const params = new URLSearchParams(location.search), code = (params.get("e") || "").toLowerCase().replace(/[^0-9a-f-]/g, "");
 const mem = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} } };
+const TV = params.get("tv") === "1"; if (TV) document.body.classList.add("tv");
 let id = null, ev = null, live = {}, before = {}, round = null, follow = null, failed = 0, drawn = "", celebrated = null, clockTimer = null;
 
 async function get(q) {
@@ -120,6 +130,7 @@ function render() {
     const t = table[rank], f = esc(nm(follow)), where = rank >= 0 && t.w + t.l ? ` ${f} is ${t.w}–${t.l}, number ${rank + 1} of ${table.length}.` : "";
     you = fin ? `${f} finished number ${rank + 1} of ${table.length}, ${t.w}–${t.l}.` : !begun || i !== cur ? `Following ${f}.${where}` : mine?.bye ? `${f} is sitting out this round.${where}` : mine ? `${f} ${isDone(mine) ? "played" : "is"} on court ${esc(mine.court)} ${isDone(mine) ? "" : "now "}with ${esc(team((mine.a.includes(follow) ? mine.a : mine.b).filter(x => x !== follow)) || "nobody")}.${where}` : `Following ${f}.${where}`;
   }
+  if (TV) tvPaint({ cur, r, begun, fin, rk, table, champs, played, card, byes }); else {
   $("app").innerHTML = `<div class="top"><div class="disp logo">PB<b>1</b></div><div class="cond live ${fin || !begun ? "off" : ""}" id="badge"><i></i>${fin ? "Final" : begun ? "Live" : "Starting soon"}</div><button class="btn" id="share">Share</button></div>
     <h1 class="disp">${esc(ev.name)}</h1><div class="muted">${esc([ev.location, ev.host && `Run by ${ev.host}`].filter(Boolean).join(" · "))} <span id="stale"></span></div>
     ${you ? `<div class="you">${you}</div>` : ""}
@@ -139,6 +150,7 @@ function render() {
   $("who").onchange = e => { follow = e.target.value || null; mem.set("pb1.follow." + id, follow); render(); };
   $("share").onclick = async () => { const u = location.href.split("?")[0] + `?e=${id.slice(0, 8)}${follow ? "&p=" + follow.slice(0, 8).toLowerCase() : ""}`; try { if (navigator.share) return await navigator.share({ url: u, title: `Watch ${ev.name} live` }); await navigator.clipboard.writeText(u); $("share").textContent = "Copied"; setTimeout(() => { if ($("share")) $("share").textContent = "Share"; }, 1800); } catch (e) { if (e?.name !== "AbortError") prompt("Copy this link:", u); } };
   if ($("showset")) $("showset").onclick = e => { e.preventDefault(); show.set(!show.on()); drawn = ""; render(); };
+  }
   // What moved since last time.
   const now = {}; ev.rounds.forEach(x => playable(x).forEach(m => { const p = points(m), a = isDone(m) ? m.sa : p?.a, b = isDone(m) ? m.sb : p?.b; if (a != null) now[m.id] = [a, b]; }));
   let hits = 0; for (const k in now) { const w = before[k] || (before.ready ? [0, 0] : null); if (w) [["a", 0], ["b", 1]].forEach(([s, n]) => { if (now[k][n] > w[n] && hits < 3) { const el = $(`${s}-${k}`); if (el) { hits++; show?.hit(el, el); } } }); }
@@ -150,6 +162,25 @@ function render() {
   else if (pr && !fin && playable(pr).some(m => !isDone(m)) && show?.once(`final-${pr.id}`)) show.final(Next.walkout(ev, pr, playable(pr).find(m => !m.bronze), nm));
   if (fin && played && celebrated !== id) { celebrated = id; if (show?.once("watch-" + id)) show.podium(champs ? rk.podium.map(team) : table.slice(0, 3).map(t => t.name), ev.name, you.replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&#39;/g, "'")); }
   tick();
+}
+// ── The TV: no buttons, big enough to read across the courts. Long lists take turns. ──
+let page = 0, qr = "", tvLast = null;
+function tvPaint(x) {
+  tvLast = x; const { r, begun, fin, rk, table, champs, played, card, byes } = x, all = begun ? playable(r).sort((a, b) => a.court - b.court) : [];
+  const per = innerWidth < innerHeight ? 8 : 12, cp = Math.max(1, Math.ceil(all.length / per)), on = all.slice(page % cp * per, (page % cp + 1) * per), rows = innerWidth < innerHeight ? 7 : 10, tp = Math.max(1, Math.ceil(table.length / rows)), t0 = page % tp * rows;
+  const left = begun && !fin, wide = on.length <= 1 ? 1 : on.length <= 6 ? 2 : 3;
+  $("app").innerHTML = `<div class="tvtop"><div class="disp logo">PB<b>1</b></div><h1 class="disp">${esc(ev.name)}</h1><div class="cond live ${left ? "" : "off"}"><i></i>${fin ? "Final" : begun ? "Live" : "Starting soon"}</div></div>
+    <div class="tvgrid"><section>${champs || fin && played ? `<div class="tvwin"><span class="disp">${champs ? "Champions" : "Winner"}</span><b class="disp">${esc(champs ? team(champs) : table[0].name)}</b></div>` : ""}
+      ${left ? `<div class="bar"><h2 class="disp">${esc(r.title)}</h2><div class="disp clock" id="clock"></div></div><div class="courts" style="--n:${wide};--r:${Math.ceil(on.length / wide)}">${on.map(card).join("")}</div>${byes.length ? `<p class="tvbye">Sitting out: ${esc(byes.map(nm).join(", "))}</p>` : ""}`
+        : !fin ? `<div class="tvsoon"><b class="disp">Games start soon</b><span>${ev.players.length} players. Courts show up here when Round 1 goes out.</span></div>` : ""}</section>
+      <aside>${played ? `<h2 class="disp">${fin ? "Final standings" : "Standings"}</h2><table id="table">${table.slice(t0, t0 + rows).map((t, j) => `<tr data-k="${esc(t.ids.join("+"))}"><td class="n disp">${rk ? rk.places[t0 + j] : t0 + j + 1}</td><td>${esc(t.name)}</td><td class="r">${t.w}–${t.l}</td></tr>`).join("")}</table>` : ""}
+      <div class="tvqr">${qr}<div><b>Follow along</b><span>Scan to see scores on your phone</span><span id="stale"></span></div></div></aside></div>`;
+}
+if (TV) {
+  setInterval(() => { page++; if (tvLast && ev) { const y = tvLast; if (y.table.length > (innerWidth < innerHeight ? 7 : 10) || y.begun && playable(y.r).length > (innerWidth < innerHeight ? 8 : 12)) { tvPaint(y); tick(); } } }, 12000);
+  const awake = async () => { try { await navigator.wakeLock?.request("screen"); } catch {} }; awake(); document.addEventListener("visibilitychange", () => { if (!document.hidden) awake(); });
+  document.addEventListener("click", () => { awake(); if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); });
+  const j = document.createElement("script"); j.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"; j.onload = () => { try { const q = qrcode(0, "M"); q.addData(`https://playpb1.com/watch.html?e=${code.slice(0, 8)}`); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); drawn = ""; if (ev) render(); } catch {} }; document.head.appendChild(j);
 }
 function tick() {
   const r = ev && ev.rounds[round ?? nowRound()], c = $("clock");

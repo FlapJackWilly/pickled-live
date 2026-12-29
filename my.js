@@ -60,7 +60,7 @@ function homie() { const d = sheet(`<h2 class="disp">Add a homie</h2><form id="h
 
 (async () => {
   home(true); const [me, ok] = await Promise.all([A.me(), fetchNew()]); if (!A.on) return location.reload();
-  if (me?.locked) { app.innerHTML = `<div class="card"><h1 class="disp">Your stats are safe</h1><p>You've run your free events, so stats and homies need a plan or a promo code on the web. Nothing is deleted, and the app still has everything.</p><a class="btn" href="account.html?next=plan">See how to get them back</a></div>${links()}`; return; }
+  if (me?.locked) { app.innerHTML = `<div class="card"><h1 class="disp">Your stats are safe</h1><p>You've run your free events${me.monthly ? " for this month" : ""}, so stats and homies need a plan or a promo code on the web${me.monthly ? " until your next ones" : ""}. Nothing is deleted, and the app still has everything.</p><a class="btn" href="account.html?next=plan">See how to get them back</a></div>${links()}`; return; }
   if (me?.events) mem.set("pb1.my.events", me.events); home(); if (!ok) toast(A.why || "Couldn't get the latest");
 })();
 })();
