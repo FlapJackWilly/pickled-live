@@ -30,6 +30,7 @@ html[data-look=championship] .nm { text-decoration-color:#8795ad; } html[data-lo
 html[data-look=championship] .champ { box-shadow:0 4px 14px rgba(140,95,0,.25); }
 
 /* Next Gen */
+html[data-look=nextGen] ::placeholder { color:#a99ed6; opacity:1; }
 html[data-look=nextGen] body:not(.in) { background:transparent!important; } html[data-look=nextGen]::before { content:""; position:fixed; inset:0; z-index:-2; pointer-events:none; background:radial-gradient(60vmax 50vmax at 0 0,rgba(255,61,153,.36),transparent 70%),radial-gradient(60vmax 50vmax at 105% 35%,rgba(54,224,255,.24),transparent 70%),radial-gradient(60vmax 45vmax at 40% 108%,rgba(199,255,61,.13),transparent 70%),#140b33; }
 html[data-look=nextGen] :is(.card,.panel) { border:1px solid rgba(255,255,255,.14); border-radius:24px; background:linear-gradient(rgba(48,31,102,.94),rgba(31,18,71,.94)); }
 html[data-look=nextGen] :is(.btn:not(.ghost,.red),.btn.lime,.seg button.on,.chips button.on,.pick button.on,.tag,.pill.lime,.now,.ct,.court .num,.court:not(.done) .n) { background:linear-gradient(95deg,#c7ff3d,#36e0ff); color:#140b33; }

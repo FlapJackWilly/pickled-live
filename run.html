@@ -102,8 +102,10 @@
     #phone.nudge { border-color:var(--lime) !important; }
   }
   .list button { display:flex; width:100%; justify-content:space-between; align-items:center; background:var(--panel); color:var(--tx,#fff); padding:14px 16px; margin:6px 0; border-radius:var(--r4,4px); font-size:17px; font-weight:600; text-align:left; }
+  .sheetd { width:min(520px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow-y:auto; border:0; border-radius:var(--r8,14px); padding:18px 16px; background:var(--p1,#1d1d25); color:var(--tx,#fff); } .sheetd::backdrop { background:rgba(0,0,0,.7); }
+  [hidden] { display:none !important; }
 </style>
-<link rel="stylesheet" href="looks.css?v=1">
+<link rel="stylesheet" href="looks.css?v=2">
 <script src="looks.js?v=1"></script>
 </head>
 <body>
@@ -120,7 +122,10 @@
 <script src="playoff.js?v=2"></script>
 <script src="account.js?v=6"></script>
 <script src="show.js?v=3"></script>
-<script src="book.js?v=4"></script>
+<script src="book.js?v=5"></script>
+<script src="names.js?v=1"></script>
+<script src="signup.js?v=1"></script>
+<script src="dupr.js?v=1"></script>
 <script>
 (() => {
 // ── Setup ─────────────────────────────────────────────────────────────────────
@@ -194,9 +199,9 @@ let EV = null, PIN = null, ev = null, checkins = [], scoreRows = [], tab = "cour
 const params = new URLSearchParams(location.search);
 const recent = () => store.get("pb1.run.events") || [];
 const mine = () => !practice && window.PB1Account?.on;
-function remember() {
-  const list = recent().filter(x => x.id !== EV);
-  list.unshift({ id: EV, name: ev?.name || "Event", pin: PIN, at: Date.now() });
+function remember(id = EV, pin = PIN, name = ev?.name || "Event") {
+  const list = recent().filter(x => x.id !== id);
+  list.unshift({ id, name, pin, at: Date.now() });
   store.set("pb1.run.events", list.slice(0, mine() ? 200 : 12)); if (!practice) window.PB1Account?.note(list);
 }
 const isWeb = () => ev?.source === "web";
@@ -476,6 +481,7 @@ function startScreen() {
       <p class="muted" style="margin:6px 0 0">Run a round robin, league or ladder from any phone or laptop: pairings, courts, the game clock, scores, standings and the recap. Players check in with a QR code, on the PB1 app or in their browser.</p>
       <button class="btn" id="new">New event</button>
       ${freeLine() ? `<p class="small" id="left" style="margin:8px 0 0;text-align:center">${freeLine()}</p>` : ""}
+      <button class="btn ghost" id="signup" hidden>Take sign-ups first</button>
       <a class="btn ghost" id="try" href="run.html?try=1">Try it first</a>
       <p class="small muted" style="margin:8px 0 0;text-align:center">Run a pretend event and see what players see on their phones. Nothing is saved or sent.</p>
       <a class="btn ghost" id="guide" href="guide.html">Show me how</a>
@@ -495,6 +501,8 @@ function startScreen() {
       <div class="list" id="mine">${list.map(x => `<button data-id="${esc(x.id)}"><span>${esc(x.name)}</span><span class="small muted">${new Date(x.at).toLocaleDateString()}</span></button>`).join("")}</div>` : ""}
     <p class="small muted" style="text-align:center;margin-top:24px">Players: scan the organizer's check-in code instead.</p>`;
   $("new").onclick = () => createScreen();
+  signup?.ready().then(ok => { if (ok && $("signup")) { $("signup").hidden = false; $("signup").onclick = () => signup.form(); } });
+  const pasted = store.get("pb1.paste"); if (pasted) $("new").textContent = `New event with your ${pasted.split("\n").length} players`;
   if (plan()?.locked && $("book")) { $("book").textContent = "See how to open"; }
   if ($("book")) $("book").onclick = () => plan()?.locked ? toPlan() : book.screen();
   $("open").onclick = () => {
@@ -509,24 +517,23 @@ function startScreen() {
   if ($("mine")) $("mine").onclick = e => { const b = e.target.closest("button"); if (!b) return; const x = list.find(y => y.id === b.dataset.id); openEvent(x.id, x.pin); };
 }
 
-function createScreen() {
+// `pre` is what sign-ups already know about the event.
+function createScreen(pre) {
   if (gate()) return;
   if (plan()?.can_run === false) return toPlan();
   setTabs(false);
   $("tag").textContent = "New event";
   const today = new Date(); today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
-  let format = "rotating";
+  let format = pre?.format || "rotating";
   $("app").innerHTML = `
     <div class="card">
       <h2 class="disp">New event</h2>
       <label>Event name</label><input id="name" placeholder="Thursday Round Robin" maxlength="60">
-      <div class="grid2">
         <div><label>Date & time</label><input id="date" type="datetime-local" value="${today.toISOString().slice(0, 16)}"></div>
         <div><label>Where</label><input id="loc" placeholder="Pecos Park" maxlength="60"></div>
-      </div>
       <label>Your name</label><input id="host" placeholder="Organizer" maxlength="40" value="${esc(store.get("pb1.run.name") || "")}">
       <label>Format</label>
-      <div class="seg" id="fmt" style="flex-wrap:wrap">${Object.entries(FORMATS).map(([k, f]) => `<button data-f="${k}" class="${k === "rotating" ? "on" : ""}" style="flex:1 1 30%">${f.label}</button>`).join("")}</div>
+      <div class="seg" id="fmt" style="flex-wrap:wrap">${Object.entries(FORMATS).map(([k, f]) => `<button data-f="${k}" class="${k === format ? "on" : ""}" style="flex:1 1 30%">${f.label}</button>`).join("")}</div>
       <p class="small muted" id="fabout" style="margin:6px 0 0">${FORMATS.rotating.about}</p>
       <div id="pickbox"></div>
       <label id="plabel">Players (one per line)</label>
@@ -581,8 +588,8 @@ function createScreen() {
   };
   $("players").oninput = count;
   let redraw; try { redraw = book?.picker($("pickbox"), $("players"), () => FORMATS[format].teams); } catch (e) { console.warn("book:", e); }
-  $("fmt").onclick = e => {
-    const b = e.target.closest("button"); if (!b) return;
+  const setFormat = b => {
+    if (!b) return;
     format = b.dataset.f;
     [...$("fmt").children].forEach(x => x.classList.toggle("on", x === b));
     const f = FORMATS[format];
@@ -594,7 +601,21 @@ function createScreen() {
     $("rlabel").textContent = format === "league" ? "Rounds a week" : "Rounds";
     count(); redraw?.();
   };
-  $("cancel").onclick = e => { e.preventDefault(); startScreen(); };
+  $("fmt").onclick = e => setFormat(e.target.closest("button"));
+  // Paste a spreadsheet, a numbered text or a list from another app: only the names go in.
+  $("players").addEventListener("paste", e => {
+    const t = e.clipboardData?.getData("text"), N = window.PB1Names; if (!t || !N) return; const list = N.read(t); if (!list.length || !/[\n,;\t]/.test(t.trim())) return;
+    e.preventDefault(); const area = $("players"), was = area.value, put = v => { area.value = v; area.dispatchEvent(new Event("input", { bubbles: true })); };
+    const clean = N.text(list), have = new Set(was.split("\n").map(x => x.trim().toLowerCase())); put([...was.split("\n").map(x => x.trim()).filter(Boolean), ...clean.split("\n").filter(x => !have.has(x.toLowerCase()))].join("\n"));
+    list.forEach(p => p.dupr && book?.setDupr?.(p.name, p.dupr));
+    if (clean !== t.trim().replace(/\r/g, "")) offer(`Added ${list.length} name${list.length === 1 ? "" : "s"}`, "Undo", () => put([was, t].filter(Boolean).join("\n")));
+  });
+  const fill = v => { $("players").value = v; const n = v.split("\n").filter(Boolean).length, c = Math.max(1, Math.min(20, Math.floor(n / (FORMATS[format].teams ? 2 : 4)))); $("courts").value = c; $("courts").oninput(); $("players").dispatchEvent(new Event("input", { bubbles: true })); };
+  if (pre) {
+    setFormat([...$("fmt").children].find(x => x.dataset.f === format)); $("name").value = pre.name; $("date").value = pre.date; $("loc").value = pre.loc || ""; if (pre.host) $("host").value = pre.host;
+    $("pin").value = pre.pin; $("pin").readOnly = true; $("pin").nextElementSibling.textContent = "Same PIN as your sign-up page."; fill(pre.players);
+  } else if (store.get("pb1.paste")) { const v = store.get("pb1.paste"); if (/ & /.test(v)) setFormat([...$("fmt").children].find(x => x.dataset.f === "fixed")); fill(v); }
+  $("cancel").onclick = e => { e.preventDefault(); if (!pre) store.set("pb1.paste", null); pre ? pre.back() : startScreen(); };
   $("go").onclick = async () => {
     const name = $("name").value.trim() || FORMATS[format].label;
     const lines = $("players").value.split("\n").map(s => s.trim()).filter(Boolean);
@@ -619,7 +640,7 @@ function createScreen() {
     }
     $("go").disabled = true; $("go").textContent = "Creating…";
     if (mine()) { const me = await PB1Account.me(); if (me && me.can_run === false) return toPlan(); }
-    EV = uid(); PIN = pin;
+    EV = pre?.id || uid(); PIN = pin;
     if (!(await rpc("pb1_claim", { p_event: EV.toLowerCase(), p_pin: PIN }))) {
       $("go").disabled = false; $("go").textContent = "Create event"; return note(`Couldn't create it (${lastError || "try again"}).`);
     }
@@ -631,6 +652,7 @@ function createScreen() {
       : format === "league" ? leagueWeek(ev, players.map(p => p.id), rounds)
       : buildRounds({ format, ids: players.map(p => p.id), teams, courts, firstCourt, courtNums, rounds });
     if (!(await save())) { $("go").disabled = false; $("go").textContent = "Create event"; return note(`Couldn't save it (${lastError || "try again"}).`); }
+    if (!pre) store.set("pb1.paste", null); pre?.after?.();
     remember(); book?.sync(); if (mine()) PB1Account.rpc("pb1_run_new", { p_event: EV.toLowerCase(), p_pin: PIN });
     history.replaceState(null, "", here());
     tab = "players"; viewRound = null;
@@ -667,6 +689,7 @@ async function openEvent(id, pin) {
   history.replaceState(null, "", here());
   $("app").innerHTML = `<div class="card"><span class="spin"></span> <span class="muted">Opening the event…</span></div>`;
   await loadState();
+  if (!ev && await signup?.find(EV, pin)) { EV = null; return; }
   if (!ev) {
     $("app").innerHTML = `<div class="card"><p>Couldn't find this event yet.</p><p class="small muted">If it's run from the PB1 iPhone app, ask the organizer to open Co-organizer in the event's menu and keep it on. ${esc(lastError)}</p><a class="btn ghost" href="run.html">Back</a></div>`;
     return;
@@ -844,6 +867,7 @@ function moreTab() {
       <p class="muted small">Add event photos. They go out with everyone's recap and PDF.</p>
       <input type="file" id="pics" accept="image/*" multiple>
       <p class="small muted" id="picnote">${photos.length ? `${photos.length} photo${photos.length > 1 ? "s" : ""} ready` : "No photos yet"}</p></div>
+    ${dupr ? `<div class="card plain"><div class="cond">DUPR file</div><p class="muted small">Rated games? Download every score in the layout DUPR clubs upload.</p><button class="btn ghost sm" id="dupr">Get the file</button></div>` : ""}
     <div class="card"><div class="cond">${ev.finished ? "Finished ✓" : "Finish the event"}</div>
       <p class="muted small">Sends every player their recap: final standings, their own stats and games, and the photos, with a Download PDF button.</p>
       <button class="btn" id="finish">${ev.finished ? "Send the recap again" : "Mark finished and send the recap"}</button>
@@ -930,6 +954,7 @@ function wire() {
     $("picnote").textContent = `${photos.length} photo${photos.length === 1 ? "" : "s"} ready`;
   };
   if ($("finish") || $("finish2")) [$("finish"), $("finish2")].filter(Boolean).forEach(b => b.onclick = () => finish(b));
+  if ($("dupr")) $("dupr").onclick = () => dupr.open(ev);
   if ($("reopen")) $("reopen").onclick = () => change(s => { s.finished = false; }, "Event reopened");
   if ($("showset")) $("showset").onclick = e => { e.preventDefault(); show.set(!show.on()); render(); };
   if ($("leave")) $("leave").onclick = e => { if (practice) return; e.preventDefault(); EV = null; PIN = null; ev = null; history.replaceState(null, "", "run.html"); startScreen(); };
@@ -1079,6 +1104,10 @@ async function finish(btn) {
 // Everyone's results from every event (book.js). Not in a practice event.
 let book = null;
 try { if (!practice && window.PB1Book) book = window.PB1Book({ $, esc, uid, store, sbGet, rpc, toast, first, openEvent, startScreen, setTabs, standings, recent, sign, show, ask: ask1 }); } catch (err) { console.warn("book:", err); }
+// Sign-up pages (signup.js) and the DUPR file (dupr.js). Both are extras: nothing here needs them.
+let signup = null, dupr = null;
+try { if (!practice && window.PB1Signup) signup = PB1Signup({ $, esc, uid, toast, ask: ask1, rpc, store, base: BASE, keep: remember, setTabs, home: startScreen, create: createScreen, book, formats: FORMATS }); } catch (err) { console.warn("signup:", err); }
+try { if (!practice && window.PB1Dupr) dupr = PB1Dupr({ esc, toast, book }); } catch (err) { console.warn("dupr:", err); }
 const myBook = (params.get("book") || "").match(/^[0-9a-fA-F-]{36}$/);
 const e = (params.get("e") || "").match(/[0-9a-fA-F-]{36}/);
 const short = (params.get("e") || "").match(/^[0-9a-fA-F]{8}$/);
@@ -1087,7 +1116,8 @@ else if (short) (async () => {
   $("app").innerHTML = `<div class="card"><span class="spin"></span> <span class="muted">Finding the event…</span></div>`;
   const lo = short[0].toLowerCase();
   const rows = await sbGet(`event=gte.${lo}-0000-0000-0000-000000000000&event=lte.${lo}-ffff-ffff-ffff-ffffffffffff&kind=eq.event&select=event&order=created_at.desc&limit=1`);
-  const id = rows[0]?.event ? String(rows[0].event).toUpperCase() : null;
+  let id = rows[0]?.event ? String(rows[0].event).toUpperCase() : null;
+  if (!id && signup) { const j = await ask1("pb1_join_page", { p_code: lo }); if (j?.event) id = j.event.toUpperCase(); }
   if (!id) { $("app").innerHTML = `<div class="card"><p>Couldn't find this event.</p><p class="small muted">If it's run from the PB1 iPhone app, ask the organizer to turn on Co-organizer. ${esc(lastError)}</p><a class="btn ghost" href="run.html">Back</a></div>`; return; }
   openEvent(id, params.get("pin") || (recent().find(x => x.id === id)?.pin));
 })();
