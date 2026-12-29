@@ -2,7 +2,7 @@
 //
 // It fills itself in as events are run. A copy stays in this browser, and one is kept online behind a private link, so
 // it can be opened on another phone or brought into the PB1 app. run.html works without this file.
-window.PB1Book = ({ $, esc, uid, store, sbGet, rpc, toast, first, openEvent, startScreen, setTabs, standings, recent, sign, show }) => {
+window.PB1Book = ({ $, esc, uid, store, sbGet, rpc, toast, first, openEvent, startScreen, setTabs, standings, recent, sign, show, ask }) => {
   const APP_READY = false;      // true once the build that opens pickled://webbook is out
   const KEY = "pb1.book", EV = id => "pb1.ev." + id, up = x => String(x).toUpperCase(), low = s => String(s).trim().toLowerCase();
   const fresh = () => ({ id: uid(), key: Array.from(crypto.getRandomValues(new Uint8Array(8)), n => n % 10).join(""), people: [], events: [], gone: [], dirty: false });
@@ -28,6 +28,8 @@ window.PB1Book = ({ $, esc, uid, store, sbGet, rpc, toast, first, openEvent, sta
   }
 
   // ── The copy online ─────────────────────────────────────────────────────────
+  // The list itself needs its key. (The direct read is for a database that hasn't had update 4.)
+  const readBook = async (id, key) => (await ask?.("pb1_book", { p_event: id.toLowerCase(), p_pin: key })) || read(id);
   const read = async id => { const s = (await sbGet(`event=eq.${id.toLowerCase()}&kind=eq.event&select=payload&order=created_at.desc&limit=1`))[0]?.payload; return s || null; };
   function merge(o) {
     if (!o) return;
@@ -39,7 +41,7 @@ window.PB1Book = ({ $, esc, uid, store, sbGet, rpc, toast, first, openEvent, sta
     if (busy || !b.dirty || !b.events.length && !b.people.length) return busy || Promise.resolve(!b.dirty);
     return busy = (async () => {
       const ev = b.id.toLowerCase(); if (!(await rpc("pb1_claim", { p_event: ev, p_pin: b.key }))) return false;
-      merge(await read(b.id));                                  // another phone may have added some
+      merge(await readBook(b.id, b.key));                                  // another phone may have added some
       const sent = JSON.stringify([b.people, b.events, b.gone]);
       const ok = await rpc("pb1_org_post", { p_event: ev, p_pin: b.key, p_kind: "event", p_player: null, p_match: null,
         p_payload: { v: 1, source: "book", id: b.id, name: "PB1 events", players: [], rounds: [], people: b.people, events: b.events, gone: b.gone } });
@@ -59,7 +61,7 @@ window.PB1Book = ({ $, esc, uid, store, sbGet, rpc, toast, first, openEvent, sta
     if (!(await rpc("pb1_check", { p_event: id.toLowerCase(), p_pin: key }))) {
       $("app").innerHTML = `<div class="card"><p>This link didn't open. Check your connection, or copy the link again from the other phone.</p><a class="btn ghost" href="run.html">Back</a></div>`; return;
     }
-    const had = b.events.length || b.people.length; b.id = id; b.key = key; merge(await read(id)); b.dirty = !!had; keep();
+    const had = b.events.length || b.people.length; b.id = id; b.key = key; merge(await readBook(id, key)); b.dirty = !!had; keep();
     await fetchAll((n, of) => { const el = $("bk"); if (el) el.textContent = `Getting your events… ${n} of ${of}`; });
     sync(); screen("people");
   }
@@ -105,7 +107,7 @@ window.PB1Book = ({ $, esc, uid, store, sbGet, rpc, toast, first, openEvent, sta
   }
   function move() {
     let qr = ""; try { const q = qrcode(0, "M"); q.addData(link()); q.make(); qr = q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); } catch {}
-    return `${ios ? `<div class="card"><div class="cond" style="font-size:20px">Bring it into the PB1 app</div><p class="muted small" style="margin:4px 0 0">Every event, player and result goes into the app on this phone.</p>${APP_READY ? `<a class="btn" href="pickled://webbook/${esc(b.id)}">Open in PB1</a><p class="small muted" style="margin:8px 0 0">Don't have it? <a href="https://testflight.apple.com/join/75KEvdhB" target="_blank" rel="noopener">Get the app</a>, then come back and tap this.</p>` : `<p style="margin:10px 0 0">This comes with the next PB1 update. Everything stays saved here until then.</p>`}</div>` : ""}
+    return `${ios ? `<div class="card"><div class="cond" style="font-size:20px">Bring it into the PB1 app</div><p class="muted small" style="margin:4px 0 0">Every event, player and result goes into the app on this phone.</p>${APP_READY ? `<a class="btn" href="pickled://webbook/${esc(b.id)}?key=${esc(b.key)}">Open in PB1</a><p class="small muted" style="margin:8px 0 0">Don't have it? <a href="https://testflight.apple.com/join/75KEvdhB" target="_blank" rel="noopener">Get the app</a>, then come back and tap this.</p>` : `<p style="margin:10px 0 0">This comes with the next PB1 update. Everything stays saved here until then.</p>`}</div>` : ""}
       <div class="card" style="text-align:center"><div class="cond" style="font-size:20px">${ios ? "Or open it on another phone" : "Move to an iPhone, or any other phone"}</div>
       ${qr ? `<div class="qr">${qr}</div>` : ""}<p class="small muted" style="margin:4px 0 0">Scan this with the other phone's camera. It opens your players, events and results there too.</p>
       <div class="grid2" style="margin-top:12px"><button class="btn ghost sm" id="bcopy">Copy link</button><button class="btn ghost sm" id="bshare">Share</button></div></div>
@@ -166,5 +168,10 @@ window.PB1Book = ({ $, esc, uid, store, sbGet, rpc, toast, first, openEvent, sta
   // Events run before there was a book: bring them in once, quietly.
   const old = recent().filter(x => !b.events.some(e => e.id === up(x.id)));
   if (old.length) (async () => { for (const x of old) { const s = await read(up(x.id)); if (s?.source === "web") file(s); } sync(); })().catch(() => {}); else sync();
-  return { file, sync, open, screen, picker, idFor: n => person(n)?.id, size: () => b.events.length + b.people.length };
+  // Signed in: use the list from the account, with whatever was already here added to it (unless it was someone else's).
+  async function adopt(id, key, alone) {
+    id = up(id); if (alone) b = fresh(); if (b.id !== id) { if (!(await rpc("pb1_check", { p_event: id.toLowerCase(), p_pin: key }))) return false; b.dirty = b.events.length + b.people.length > 0; b.id = id; b.key = key; }
+    const n = b.events.length + b.people.length; merge(await readBook(id, key)); keep(); if (b.events.length + b.people.length !== n || b.dirty) await sync(); return true;
+  }
+  return { adopt, where: () => ({ id: b.id, key: b.key }), fresh: () => { b = fresh(); keep(); }, file, sync, open, screen, picker, idFor: n => person(n)?.id, size: () => b.events.length + b.people.length };
 };

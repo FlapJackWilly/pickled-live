@@ -116,8 +116,9 @@
 <script src="next.js?v=4"></script>
 <script src="assist.js?v=2"></script>
 <script src="playoff.js?v=1"></script>
+<script src="account.js?v=1"></script>
 <script src="show.js?v=3"></script>
-<script src="book.js?v=1"></script>
+<script src="book.js?v=2"></script>
 <script>
 (() => {
 // ── Setup ─────────────────────────────────────────────────────────────────────
@@ -181,6 +182,8 @@ async function rpc(fn, args) {
     return (await r.json()) === true;
   } catch { lastError = "no connection"; return false; }
 }
+// Same, for a function that answers with more than yes or no.
+async function ask1(fn, args) { if (practice) return null; try { const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: "POST", headers: sbHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(args) }); return r.ok ? await r.json() : null; } catch { return null; } }
 const post = (kind, payload, extra = {}) => rpc("pb1_org_post", { p_event: EV.toLowerCase(), p_pin: PIN, p_kind: kind, p_payload: payload,
                                                                  p_player: extra.player || null, p_match: extra.match || null });
 
@@ -188,10 +191,11 @@ const post = (kind, payload, extra = {}) => rpc("pb1_org_post", { p_event: EV.to
 let EV = null, PIN = null, ev = null, checkins = [], scoreRows = [], tab = "courts", viewRound = null, photos = [];
 const params = new URLSearchParams(location.search);
 const recent = () => store.get("pb1.run.events") || [];
+const mine = () => !practice && window.PB1Account?.on;
 function remember() {
   const list = recent().filter(x => x.id !== EV);
   list.unshift({ id: EV, name: ev?.name || "Event", pin: PIN, at: Date.now() });
-  store.set("pb1.run.events", list.slice(0, 12));
+  store.set("pb1.run.events", list.slice(0, mine() ? 200 : 12)); if (!practice) window.PB1Account?.note(list);
 }
 const isWeb = () => ev?.source === "web";
 const P = id => ev.players.find(p => p.id === id);
@@ -453,7 +457,7 @@ function setTabs(visible) {
 function startScreen() {
   setTabs(false);
   $("tag").textContent = "Run an event";
-  const list = recent();
+  const list = recent().slice(0, 30);
   $("app").innerHTML = `
     <div class="card">
       <h1 class="disp">Run an event</h1>
@@ -464,6 +468,7 @@ function startScreen() {
       <a class="btn ghost" id="guide" href="guide.html">Show me how</a>
       <p class="small muted" style="margin:8px 0 0;text-align:center">A quick animated guide to every tap.</p>
     </div>
+    ${window.PB1Account?.open || mine() ? `<a class="card plain" id="acct" href="account.html" style="display:flex;align-items:center;gap:12px;color:#fff;text-decoration:none"><span style="flex:1"><b class="cond" style="display:block">${mine() ? "Your account" : "Sign in"}</b><span class="small muted">${mine() ? esc(PB1Account.email) : "Keep your events and players on every phone. No password."}</span></span><span class="cond" style="color:var(--lime)">${mine() ? "Open" : "Sign in"}</span></a>` : ""}
     ${book ? `<div class="card plain"><div class="cond">Players and results</div>
       <p class="muted small" style="margin:4px 0 0">${book.size() ? "Everyone's stats and every event you've run. Kept here, and ready to move to the PB1 app." : "Run an event and everyone's stats are kept here. You can move them to the PB1 app later."}</p>
       <button class="btn ghost" id="book">Open</button></div>` : ""}
@@ -1056,7 +1061,7 @@ async function finish(btn) {
 // ── Start ─────────────────────────────────────────────────────────────────────
 // Everyone's results from every event (book.js). Not in a practice event.
 let book = null;
-try { if (!practice && window.PB1Book) book = window.PB1Book({ $, esc, uid, store, sbGet, rpc, toast, first, openEvent, startScreen, setTabs, standings, recent, sign, show }); } catch (err) { console.warn("book:", err); }
+try { if (!practice && window.PB1Book) book = window.PB1Book({ $, esc, uid, store, sbGet, rpc, toast, first, openEvent, startScreen, setTabs, standings, recent, sign, show, ask: ask1 }); } catch (err) { console.warn("book:", err); }
 const myBook = (params.get("book") || "").match(/^[0-9a-fA-F-]{36}$/);
 const e = (params.get("e") || "").match(/[0-9a-fA-F-]{36}/);
 const short = (params.get("e") || "").match(/^[0-9a-fA-F]{8}$/);
@@ -1073,6 +1078,8 @@ else if (practice) tryIt();
 else if (myBook && book) { const key = params.get("key") || ""; history.replaceState(null, "", "run.html"); book.open(myBook[0], key); }
 else if (params.get("new")) { history.replaceState(null, "", "run.html"); createScreen(); }
 else startScreen();
+// Signed in: bring in the events and players from the account.
+if (mine()) PB1Account.together({ recent, setRecent: l => store.set("pb1.run.events", l), book }).then(me => { if (me && !EV && $("new") && $("acct")) startScreen(); }).catch(e => console.warn("account:", e));
 
 // ── Try it first ──────────────────────────────────────────────────────────────
 // One step at a time: what to look at, and what to tap. Nothing's locked, so people can wander.
