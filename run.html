@@ -112,7 +112,7 @@
 <nav class="tabs" id="tabs" style="display:none"></nav>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="try.js?v=1"></script>
-<script src="next.js?v=3"></script>
+<script src="next.js?v=4"></script>
 <script src="assist.js?v=2"></script>
 <script src="playoff.js?v=1"></script>
 <script src="show.js?v=3"></script>
@@ -863,7 +863,7 @@ function wire() {
     if (!/^\d+$/.test(a) || !/^\d+$/.test(bb)) return toast("Type both scores");
     if (+a === +bb) return toast("Games can't end in a tie");
     b.disabled = true;
-    if (isWeb()) change(s => { const m = s.rounds.flatMap(x => x.matches).find(x => x.id === id); m.sa = +a; m.sb = +bb; m.scored = new Date().toISOString(); m.by = store.get("pb1.run.name") || "Organizer"; }, `Saved ${a}–${bb}`).then(ok => { const el = ok && $(`${+a > +bb ? "a" : "b"}-${id}`); if (el) show?.hit(el, el); });
+    if (isWeb()) change(s => { const m = s.rounds.flatMap(x => x.matches).find(x => x.id === id), was = isDone(m) ? +m.sa > +m.sb : null; m.sa = +a; m.sb = +bb; window.Next?.redo?.(s, id, was); m.scored = new Date().toISOString(); m.by = store.get("pb1.run.name") || "Organizer"; }, `Saved ${a}–${bb}`).then(ok => { const el = ok && $(`${+a > +bb ? "a" : "b"}-${id}`); if (el) show?.hit(el, el); });
     else ask({ type: "score", match: id, a: +a, b: +bb }, `Sent ${a}–${bb} to the organizer's iPhone`);
   });
   document.querySelectorAll("[data-court]").forEach(el => el.onchange = () => setCourt(el.dataset.court, +el.value));

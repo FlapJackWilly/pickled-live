@@ -27,13 +27,18 @@ window.Next = {
     if (!st || st.source !== "web" || st.finished) return null;
     const last = st.rounds[st.rounds.length - 1], p = last?.playoff; if (!p || !games(last).length || !games(last).every(done)) return null;
     const win = m => (+m.sa > +m.sb ? m.a : m.b), lose = m => (+m.sa > +m.sb ? m.b : m.a), step = (id, n) => id.slice(0, -2) + ((parseInt(id.slice(-2), 16) + n) % 256).toString(16).padStart(2, "0").toUpperCase();
-    const make = (title, plan, list) => { const r = { id:step(last.id, 1), title, sent:false, startedAt:null, extra:0, playoff:plan, matches:list.map(([court, a, b, x], i) => ({ id:step(games(last)[0].id, 3 + i), court, a:[...a], b:[...b], sa:null, sb:null, ...(x || {}) })) }; if (last.session) r.session = last.session; st.rounds.push(r); return r; };
+    const redo = (last.redo || 0) * 16, make = (title, plan, list) => { const r = { id:step(last.id, 1 + redo), title, sent:false, startedAt:null, extra:0, playoff:plan, matches:list.map(([court, a, b, x], i) => ({ id:step(games(last)[0].id, 3 + i + redo), court, a:[...a], b:[...b], sa:null, sb:null, ...(x || {}) })) }; if (last.session) r.session = last.session; st.rounds.push(r); return r; };
     if (p.stage === "semi") {
       const [x, y] = games(last).filter(m => !m.bronze); if (!y) return null; const other = [x.court, y.court].find(c => c !== p.court) ?? p.court;
       return make(p.best > 1 ? "Final · Game 1" : "Final", { ...p, stage:"final", game:1 }, [[p.court, win(x), win(y)], ...(p.bronze ? [[other, lose(x), lose(y), { bronze:true, game:"3rd place" }]] : [])]);
     }
     const s = Next.series(st); if (s.winner || p.best < 2) return null;
     const m = games(last).find(m => !m.bronze); return make(`Final · Game ${p.game + 1}`, { ...p, game:p.game + 1, bronze:false }, [[m.court, m.a, m.b]]);
+  },
+  // A score was fixed and someone else won: the playoff games after it are set up again.
+  redo(st, id, before) {
+    const i = st.rounds.findIndex(r => r.playoff && r.matches.some(m => m.id === id)), m = i >= 0 && st.rounds[i].matches.find(m => m.id === id); if (!m || before == null || i === st.rounds.length - 1 || before === (+m.sa > +m.sb)) return;
+    st.rounds = st.rounds.slice(0, i + 1); st.rounds[i].redo = (st.rounds[i].redo || 0) + 1;
   },
   // Where the final stands: games won by each side, and who took it.
   series(st) {
