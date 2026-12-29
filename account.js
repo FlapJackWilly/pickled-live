@@ -23,7 +23,7 @@ async function pass() {
   })().finally(() => { renewing = null; });
 }
 const A = window.PB1Account = {
-  open: false,      // true once sign-in emails work: shows "Sign in" on the events page
+  open: true,       // shows "Sign in" on the events page
   get on() { return !!ses; }, get email() { return ses?.email || ""; }, get why() { return why; },
   async send(email) {
     const r = await call("/auth/v1/otp", { email, create_user: true }); if (r.ok) return true;
