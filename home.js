@@ -143,5 +143,5 @@ const io = new IntersectionObserver(e => { if (e[0].isIntersecting) { io.disconn
 // ── The real final entrance, from the live pages ────────────────────────────
 $("#walk").onclick = async e => { const b = e.currentTarget, go = () => window.Show.final({ title: "The final", sub: "Winner takes the day", us: "You & Maya", them: "Luis & Kim", court: 1, small: "To 11, win by 2" }); if (window.Show) return go(); b.disabled = true; const s = document.createElement("script"); s.src = "show.js?v=3"; s.onload = () => { b.disabled = false; go(); }; s.onerror = () => { b.disabled = false; b.textContent = "That didn't load. Try again"; s.remove(); }; document.head.appendChild(s); };
 if (calm) $("#walk").hidden = true;
-try { if ((JSON.parse(localStorage.getItem("pb1.run.events")) || []).length) $("#run").textContent = "Open my events"; if (localStorage.getItem("pb1.account")) $("#acct").textContent = "My account"; } catch {}
+try { if ((JSON.parse(localStorage.getItem("pb1.run.events")) || []).length) $("#run").textContent = "Open my events"; if (localStorage.getItem("pb1.account")) { const READY = false; $("#acct").textContent = READY ? "My PB1" : "My account"; if (READY) $("#acct").href = "my.html"; }; } catch {}
 })();

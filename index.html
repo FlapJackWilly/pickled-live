@@ -49,6 +49,7 @@
   .side { text-align:center; } .side .btn { margin-top:26px; }
   /* One event, start to finish: real screens. */
   #how { background:var(--court); padding-right:0; padding-left:0; } #how > div { padding:0 var(--pad); max-width:calc(1120px + 2*var(--pad)); } #how ol { list-style:none; margin:36px 0 0; padding:0 var(--pad) 12px; display:grid; grid-auto-flow:column; grid-auto-columns:min(270px,70vw); gap:22px; overflow-x:auto; scroll-snap-type:x mandatory; scroll-padding:0 var(--pad); scrollbar-width:none; } #how ol::-webkit-scrollbar { display:none; } #how li { scroll-snap-align:start; } #how img { display:block; width:100%; height:auto; aspect-ratio:390/600; object-fit:cover; object-position:top; border:3px solid #fff; border-radius:26px; background:#0b0b0e; } #how b { display:block; font-size:30px; margin:16px 0 6px; line-height:1; } #how li p { font-size:17px; line-height:1.4; }
+  #film { background:#050507; } #film svg { display:block; width:100%; max-width:860px; margin-top:32px; border-radius:10px; } #film .cap { max-width:860px; margin-top:10px; padding:10px 14px; border-left:6px solid var(--ball); background:#1b1b22; border-radius:4px; } #film .btn { margin-top:24px; } .ink { stroke-dasharray:1; } @media (prefers-reduced-motion:no-preference) { .ink { animation:ink 5s ease-in-out infinite; } .ink.two { animation-delay:.7s; } } @keyframes ink { 0% { stroke-dashoffset:1; } 25%,88% { stroke-dashoffset:0; opacity:1; } 96%,100% { stroke-dashoffset:0; opacity:0; } }
   /* The final: the lights go down. */
   #final { background:#0a0703; color:#fff3d0; position:relative; overflow:hidden; } #final::before,#final::after { content:""; position:absolute; top:-10%; width:70%; height:120%; background:linear-gradient(rgba(255,211,77,.34),transparent 78%); clip-path:polygon(46% 0,54% 0,100% 100%,0 100%); transform-origin:50% 0; } #final::before { left:-28%; transform:rotate(-24deg); } #final::after { right:-28%; transform:rotate(24deg); } #final > div { position:relative; z-index:1; text-align:center; } #final h2 { color:#ffd34d; } #final .lead { margin-left:auto; margin-right:auto; } #final .btn { margin-top:30px; background:#ffd34d; }
   @media (prefers-reduced-motion:no-preference) { #final::before { animation:hunt 7s ease-in-out infinite alternate; } #final::after { animation:hunt2 6s ease-in-out infinite alternate; } } @keyframes hunt { to { transform:rotate(-46deg); } } @keyframes hunt2 { to { transform:rotate(44deg); } }
@@ -96,6 +97,14 @@
   </ol>
 </section>
 
+<section id="film" hidden><div>
+  <h2>Watch the film together</h2>
+  <p class="lead">Put up a clip and send one link. Everyone sees the same playback, anyone can stop it, and you all draw on the same frame.</p>
+  <svg viewBox="0 0 640 360" role="img" aria-label="A stopped video of a pickleball game with an arrow and a circle drawn on it"><rect width="640" height="360" fill="#0f7a63"/><path d="M205 70H435L590 350H50Z" fill="#1c57cf"/><path d="M168 137H472L506 199H134Z" fill="#123f9f"/><g fill="none" stroke="#fff" stroke-width="4"><path d="M205 70H435L590 350H50Z"/><path d="M168 137H472M134 199H506M320 70V137M320 199V350"/></g><path d="M136 168H504V140H136Z" fill="rgba(6,18,51,.55)"/><path d="M136 140H504" stroke="#fff" stroke-width="5"/><g fill="#fff"><circle cx="250" cy="98" r="13"/><circle cx="392" cy="104" r="13"/></g><g fill="#ff7a3d"><circle cx="212" cy="224" r="19"/><circle cx="446" cy="316" r="21"/></g><circle cx="330" cy="120" r="8" fill="#d4f53d"/><g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="8"><path class="ink" pathLength="1" d="M438 290C424 262 412 246 398 222M398 222L396 246M398 222L420 234" stroke="#d4f53d"/><ellipse class="ink two" pathLength="1" cx="378" cy="206" rx="56" ry="24" stroke="#ff5fa8"/></g></svg>
+  <p class="cap"><b>Bo:</b> get up to the kitchen line here</p>
+  <a class="btn" href="film.html">Open Film Room</a>
+</div></section>
+
 <section id="final"><div>
   <h2>Then the lights go down</h2>
   <p class="lead">Finish with one big final, a best of 3 or 5, or semifinals first. Every phone gets the entrance.</p>
@@ -108,9 +117,9 @@
   <p class="fine">Round robins, set teams, leagues and ladders. Your first two events are free.</p>
 </div></section>
 </main>
-<footer><a href="guide.html">Step-by-step guide</a><a href="account.html">Plans and account</a><a href="support.html">Support</a><a href="privacy.html">Privacy</a></footer>
+<footer><a href="my.html" hidden>My PB1</a><a href="quick.html">Quick game</a><a href="film.html" hidden>Film Room</a><a href="learn.html">Rules and drills</a><a href="guide.html">Step-by-step guide</a><a href="account.html">Plans and account</a><a href="support.html">Support</a><a href="privacy.html">Privacy</a></footer>
 
 <dialog id="join" aria-labelledby="jt"><div class="d" id="jt">Join an event</div><p>At the courts? Scan the organizer's code with your camera. Or put in the link or code they sent you.</p><form id="jf"><label for="jc">Link or code</label><input id="jc" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" placeholder="Like 3f9a2c1b" required><p id="je" role="alert" hidden></p><button class="btn">Join</button></form><button id="jx">Cancel</button></dialog>
-<script src="home.js?v=1"></script>
+<script src="home.js?v=2"></script>
 </body>
 </html>

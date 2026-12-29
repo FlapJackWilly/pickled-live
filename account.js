@@ -40,6 +40,7 @@ const A = window.PB1Account = {
   get last() { const m = ses && mem.get("pb1.plan"); return m && m.id === ses.id ? m : null; },
   async me() { const m = await A.rpc("pb1_me"); if (m?.id) mem.set("pb1.plan", { id: m.id, plan: m.plan, used: m.used, free: m.free, can_run: m.can_run, locked: m.locked, locks_at: m.locks_at, charging: m.charging }); return m; }, save(p) { return A.rpc("pb1_save_me", { p }); },
   // Signing out also clears the events and players kept in this browser, once they're safe in the account.
+  token: () => pass(), get id() { return ses?.id || ""; },
   async out(clear = true) {
     const t = await pass(); if (t) await call("/auth/v1/logout?scope=local", {}, t); keep(null); mem.set("pb1.mine", null); mem.set("pb1.plan", null);
     if (clear) { try { Object.keys(localStorage).filter(k => k === "pb1.book" || k === "pb1.run.events" || k.startsWith("pb1.ev.") || k.startsWith("pb1.rules.")).forEach(k => localStorage.removeItem(k)); } catch {} }
