@@ -13,7 +13,7 @@ const go = () => { clearTimeout(timer); document.getElementById("tag").textConte
 function form(j) {
   go(); const d = new Date(Date.now() + 2 * 864e5); d.setHours(18, 0, 0, 0); let f = j?.format || "rotating";
   $("app").innerHTML = `<div class="card"><h2 class="disp">${j ? "Change the details" : "Take sign-ups"}</h2>
-    <p class="muted" style="margin:0">${j ? "The page updates for everyone right away." : "Share one link. People add themselves, and when it's full they join a waitlist. They don't need an account."}</p>
+    <p class="muted" style="margin:0">${j ? "The page updates for everyone right away." : "Share one link. People add themselves, and when it's full they join a waitlist. They don't need an account."}</p>${j ? "" : `<p class="small" style="margin:6px 0 0"><a href="guide.html?c=8">Show me how it works</a></p>`}
     <label for="sn">Event name</label><input id="sn" maxlength="60" placeholder="Thursday Round Robin" value="${esc(j?.name || "")}">
     <div><label for="sd">Date & time</label><input id="sd" type="datetime-local" value="${local(j?.starts_at || d)}"></div><div><label for="sl">Where</label><input id="sl" maxlength="80" placeholder="Pecos Park" value="${esc(j?.location || "")}"></div>
     <label>Format</label><div class="seg" id="sf" style="flex-wrap:wrap">${Object.entries(formats).map(([k, x]) => `<button type="button" data-f="${k}" class="${k === f ? "on" : ""}" style="flex:1 1 30%">${x.label}</button>`).join("")}</div>
