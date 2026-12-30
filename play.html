@@ -85,6 +85,7 @@
   .lightbox { position:fixed; inset:0; background:rgba(0,0,0,.92); display:flex; align-items:center; justify-content:center; z-index:9; padding:16px; }
   .lightbox img { max-width:100%; max-height:100%; border-radius:var(--r4,4px); }
   #appask { position:fixed; inset:0; z-index:40; background:rgba(3,5,14,.74); display:flex; align-items:flex-end; justify-content:center; } #appask > div { width:100%; max-width:560px; background:var(--panel,#101a4a); color:var(--tx,#fff); border-radius:26px 26px 0 0; padding:24px 20px calc(18px + env(safe-area-inset-bottom)); } #appask h2 { margin:0 0 6px; font-size:32px; line-height:1; outline:none; } #appask p { margin:0 0 14px; font-size:17px; } #appask .btn { margin:0 0 10px; } #appask #noapp { margin:6px 0 0; text-align:center; } @media(min-width:700px) { #appask { align-items:center; } #appask > div { border-radius:26px; } }
+  .join h2 { margin:0; font-size:32px; line-height:1.02; } .join p { margin:8px 0 0; } .join ul { list-style:none; margin:16px 0 4px; padding:0; display:grid; gap:12px; } .join li { display:flex; gap:12px; align-items:flex-start; font-size:17px; } .join li svg { flex:none; margin-top:1px; color:var(--lime); } .join li b { display:block; } .join .c { text-align:center; } .join .lnk { display:block; margin:4px auto 0; min-height:44px; padding:0 14px; background:none; border:0; color:inherit; font:inherit; font-size:16px; text-decoration:underline; cursor:pointer; }
 </style>
 <link rel="stylesheet" href="looks.css?v=2">
 <link rel="stylesheet" href="skin.css?v=2">
@@ -610,6 +611,21 @@ const ord = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? "th" : (["th","st","nd"
 const findPlayer = id => (report?.players || []).find(p => String(p.id).toUpperCase() === id);
 const fmtDate = d => appDate(d)?.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" }) || "";
 
+// After the last game: an invitation to join, and the games from today to start them off. Signed in already? One tap saves them.
+const TICK = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg>`;
+const myGames = p => p ? (report.allGames || []).filter(g => [...g.a, ...g.b].some(i => String(i).toUpperCase() === String(p.id).toUpperCase()) && g.sa !== g.sb) : [];
+function joinCard(p) {
+  if (practice || window.PB1App?.on) return ""; const n = myGames(p).length, on = !!store.get("pb1.account"), these = n === 1 ? "this game" : `these ${n} games`;
+  if (on) return !n ? "" : store.get(`pb1.kept.${report.batch}`) ? `<div class="card join" id="join"><p style="margin:0"><b>Saved to your locker.</b> <a href="my.html">See it</a></p></div>` : `<div class="card join" id="join"><h2 class="disp">Keep ${these}</h2><p>Add ${n === 1 ? "it" : "them"} to your record in your locker.</p><button class="btn" id="joingo">Save to my locker</button></div>`;
+  if (store.get("pb1.nojoin") === report.batch) return "";
+  return `<div class="card join" id="join"><h2 class="disp">${p ? `${esc(p.name.split(" ")[0])}, become a PB1 homie` : "Become a PB1 homie"}</h2><p>${n ? `It's free, and ${these} ${n === 1 ? "goes" : "go"} on your record right away.` : "It's free, and your games start counting."}</p>
+    <ul>${[["Your record", "Wins, streaks and every game you play"], ["Your homies", "See who you win with, and who's got your number"], ["Your own scoreboard", "Keep score of any game and share it live"], ["Film Room (beta)", "Watch clips together and draw on them"], ["Your own events", "Run 2 free every month"]].map(([a, b]) => `<li>${TICK}<span><b>${a}</b>${b}</span></li>`).join("")}</ul>
+    <button class="btn" id="joingo">${n ? `Join free and save ${n === 1 ? "my game" : "my games"}` : "Join free"}</button><p class="small muted c">Just your email. No password. Been here before? Use the same email to sign in.</p><button class="lnk" id="joinno">Not now</button></div>`;
+}
+function keepGames(p) {
+  const nm = i => [...(report.people || []), ...report.players].find(x => String(x.id).toUpperCase() === String(i).toUpperCase())?.name || "Player", at = +appDate(report.date), G = myGames(p);
+  if (G.length) store.set("pb1.recap.keep", { made: Date.now(), batch: report.batch, event: report.name, you: { id: String(p.id).toUpperCase(), name: p.name }, court: report.location || null, games: G.map((g, i) => ({ id: String(g.id).toLowerCase(), at: at + i * 60000, a: g.a.map(x => ({ id: String(x).toUpperCase(), name: nm(x) })), b: g.b.map(x => ({ id: String(x).toUpperCase(), name: nm(x) })), s: [[g.sa, g.sb]] })) });
+}
 function recap(pickId) {
   document.body.classList.remove("scoring");
   const r = report; if (!r) return;
@@ -651,6 +667,7 @@ function recap(pickId) {
       <p class="small muted" id="pdfnote" style="margin-bottom:0">Your stats, the standings and the photos, to keep.</p>
     </div>
     ${you}
+    ${joinCard(p)}
     ${apple ? `<div class="card" id="tryapp"><h2 class="disp" style="margin:0;font-size:26px">Try PB1 on your iPhone</h2>
       <p class="muted" style="margin:6px 0 0">Keep score, track your stats, and get your own trading card to swap. It's free while we're testing.</p>
       <a class="btn" href="${APP_LINK}" target="_blank" rel="noopener">Get the app</a>
@@ -670,6 +687,8 @@ function recap(pickId) {
   show?.count(document.querySelectorAll(".tiles b"));
   if (show?.once(`recap-${r.batch}`)) show.podium(r.podium?.length ? r.podium : r.standings.slice(0, 3).map(x => x.names), r.name, p?.place ? `You finished ${ord(p.place)} of ${p.of}` : "");
   $("pdf").onclick = () => downloadPDF(p);
+  if ($("joingo")) $("joingo").onclick = () => { keepGames(p); location.href = store.get("pb1.account") ? "my.html" : "account.html?next=recap"; };
+  if ($("joinno")) $("joinno").onclick = () => { store.set("pb1.nojoin", report.batch); $("join").remove(); };
   if ($("who")) $("who").onclick = e => { const b = e.target.closest("button"); if (b) recap(b.dataset.id); };
   if ($("photos")) $("photos").onclick = e => { const im = e.target.closest("img"); if (!im) return;
     const lb = document.createElement("div"); lb.className = "lightbox"; lb.innerHTML = `<img src="${im.src}" alt="">`; lb.onclick = () => lb.remove(); document.body.appendChild(lb); };

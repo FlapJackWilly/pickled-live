@@ -63,9 +63,18 @@ function result() {
 }
 function homie() { const d = sheet(`<h2 class="disp">Add a homie</h2><form id="hf"><label for="hn">Name</label><input id="hn" required maxlength="40" autocomplete="off"><label for="hr">Skill level, your best guess</label><select id="hr"><option value="">Not set</option>${[2, 2.5, 3, 3.5, 4, 4.5, 5].map(v => `<option value="${v}">${lvl(v)}</option>`).join("")}</select><button class="btn">Add</button></form>`); $("hf").onsubmit = async e => { e.preventDefault(); const name = $("hn").value.trim(), r = parseFloat($("hr").value); if (of("homie").some(h => h.data.name.toLowerCase() === name.toLowerCase())) return toast("Already on your list"); if (await push([{ kind: "homie", id: uid(), data: { name, ...(r >= 1 && r <= 8 ? { rating: r } : {}) } }])) { d.close(); home(); toast(`Added ${first(name)}`); } }; }
 
+// Came from an event's recap: put that event's games on the record, once.
+async function fromRecap() {
+  const k = mem.get("pb1.recap.keep"); if (!k?.games?.length) return; if (Date.now() - k.made > 14 * 864e5) return mem.set("pb1.recap.keep", null);
+  const items = []; let m = who(); if (!m) { m = { kind: "me", id: uid(), data: { name: k.you.name } }; items.push(m); }
+  const fresh = [], per = p => p.id === k.you.id ? { id: m.id, name: m.data.name } : ref(p.name, fresh), sig = (a, b, s) => [[a, s[0][0]], [b, s[0][1]]].map(([t, n]) => t.map(p => first(p.name).toLowerCase()).sort().join("+") + n).sort().join("|"), have = games(), me1 = p => p.id === k.you.id ? { name: m.data.name } : p;
+  let n = 0; for (const g of k.games) { if (box.all[`game.${g.id}`] || have.some(h => h.s.length === 1 && Math.abs(h.date - g.at) < 36 * 3600e3 && sig(h.a, h.b, h.s) === sig(g.a.map(me1), g.b.map(me1), g.s))) continue; const d = { date: Math.round(g.at / 1000), a: g.a.map(per), b: g.b.map(per), s: g.s, type: "rec", court: k.court, to: 11, winBy: 2 }; if (new Set([...d.a, ...d.b].map(p => p.id)).size !== d.a.length + d.b.length) continue; items.push({ kind: "game", id: g.id, data: d }); n++; }
+  items.splice(items[0]?.kind === "me" ? 1 : 0, 0, ...fresh); if (items.length && !(await push(items))) return; mem.set("pb1.recap.keep", null); mem.set(`pb1.kept.${k.batch}`, true); return n ? `${n} game${n === 1 ? "" : "s"} from ${k.event} ${n === 1 ? "is" : "are"} on your record` : "Those games were already on your record";
+}
 (async () => {
   home(true); const [me, ok] = await Promise.all([A.me(), fetchNew()]); if (!A.on) return location.reload();
+  const kept = ok ? await fromRecap() : null;
   if (me?.locked) { app.innerHTML = `<div class="card"><h1 class="disp">Your stats are safe</h1><p>You've run your free events${me.monthly ? " for this month" : ""}, so stats and homies need a plan or a promo code on the web${me.monthly ? " until your next ones" : ""}. Nothing is deleted, and the app still has everything.</p><a class="btn" href="account.html?next=plan">See how to get them back</a></div>${links()}`; return; }
-  if (me?.events) mem.set("pb1.my.events", me.events); home(); if (!ok) toast(A.why || "Couldn't get the latest");
+  if (me?.events) mem.set("pb1.my.events", me.events); home(); if (kept) toast(kept); if (!ok) toast(A.why || "Couldn't get the latest");
 })();
 })();
