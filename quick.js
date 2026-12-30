@@ -36,7 +36,7 @@ function setup() {
 
 // ── Scoring ─────────────────────────────────────────────────────────────────
 async function awake() { try { lock = await navigator.wakeLock?.request("screen"); } catch {} } document.addEventListener("visibilitychange", () => { if (!document.hidden && S && !S.won) awake(); });
-const out = x => { if (!share) return; const p = { ...S, ...x }; wire?.say(p); clearTimeout(out.t); out.t = setTimeout(() => post(share, p), 700); };
+const out = x => { if (!share) return; const p = { ...S, ...x }; wire?.say(p); clearTimeout(out.t); const go = async n => { if (!(await post(share, p)) && n && share) out.t = setTimeout(() => go(n - 1), 4000); }; out.t = setTimeout(() => go(8), 700); };
 function board(was) {
   document.body.className = "on"; app.innerHTML = `<div class="bd"><div class="bar2"><b class="disp" aria-live="polite">${S.won ? "Game" : call(S)}</b><span class="small">To ${S.to}</span><button class="btn sm" id="sh" style="margin:0;width:auto">${share ? "Sharing live" : "Share live"}</button></div>${face(S, "a", "button")}${face(S, "b", "button")}<div class="ft">${S.won ? `<button class="btn" id="sv">Save it</button><button class="btn ghost" id="un">Undo</button><button class="btn ghost" id="ag">Again</button>` : `<button class="btn ghost" id="un" ${back.length ? "" : "disabled"}>Undo</button><button class="btn ghost" id="qt">End</button>`}</div></div>`; pop(was, S);
   app.querySelectorAll(".half").forEach(h => h.onclick = () => { if (S.won) return; const w = S; back.push(S); S = rally(S, h.dataset.t); navigator.vibrate?.(S.won ? [60, 40, 120] : 14); keep(); board(w); out(); if (S.n === 1) toast("Tap whoever won the rally. PB1 does the serving"); });
@@ -55,7 +55,7 @@ async function store(b) {
 }
 // The same shape My PB1 and the app use.
 async function saveGame(o) {
-  let box = mem.get("pb1.items"); if (box?.who !== A.id) box = { who: A.id, seq: 0, all: {} }; for (let n = 0; n < 15; n++) { const r = await A.rpc("pb1_items_since", { p_seq: box.seq }); if (!r) return false; r.items.forEach(i => { const k = `${i.kind}.${i.id}`; i.gone ? delete box.all[k] : box.all[k] = i; }); box.seq = r.seq; if (!r.more) break; } mem.set("pb1.items", box);
+  let box = mem.get("pb1.items"); if (box?.who !== A.id) box = { who: A.id, seq: 0, all: {} }; for (let n = 0; n < 15; n++) { const r = await A.rpc("pb1_items_since", { p_seq: box.seq }); if (!Array.isArray(r?.items)) return false; r.items.forEach(i => { const k = `${i.kind}.${i.id}`; i.gone ? delete box.all[k] : box.all[k] = i; }); box.seq = r.seq; if (!r.more) break; } mem.set("pb1.items", box);
   const all = Object.values(box.all), mes = all.filter(i => i.kind === "me"), items = []; let me = mes.find(i => i.src === "app") || mes[0]; if (!me) { me = { kind: "me", id: crypto.randomUUID(), data: { name: o.a[0] } }; items.push(me); }
   const ref = n => { const h = [...all, ...items].find(i => i.kind === "homie" && i.data.name?.toLowerCase() === n.toLowerCase()); if (h) return { id: h.id, name: h.data.name }; const x = { kind: "homie", id: crypto.randomUUID(), data: { name: n } }; items.push(x); return { id: x.id, name: n }; };
   items.push({ kind: "game", id: crypto.randomUUID(), data: { date: Math.round(o.at / 1000), a: o.a.map((n, i) => i ? ref(n) : { id: me.id, name: me.data.name }), b: o.b.map(ref), s: o.s, type: o.type, court: null, to: o.to, winBy: o.by } }); return await A.rpc("pb1_push", { p_items: items, p_src: "web" }) === true;

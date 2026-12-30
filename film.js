@@ -78,7 +78,7 @@ async function lobby() {
       <form id="jf"><label for="jc">Got a link or code?</label><div class="row"><input id="jc" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste it here" required><button class="btn sm">Join</button></div></form></div><div id="mine"></div>`;
   if ($("in")) $("in").onclick = signIn; if ($("new")) $("new").onclick = () => add(null);
   $("jf").onsubmit = e => { e.preventDefault(); const v = $("jc").value.trim(), c = (v.match(/[?&]r=([a-z0-9]{12})/i) || v.match(/^([a-z0-9]{12})$/i) || [])[1]; c ? leave(`film.html?r=${c.toLowerCase()}`) : toast("That isn't a Film Room link"); };
-  menuFace(); if (!A?.on) return; const r = await rpc("film_mine"); if (!r.v) { $("mine").innerHTML = `<p class="muted">Couldn't get your rooms. ${r.bad ? "Try again in a moment." : "Check your connection."}</p>`; return; }
+  menuFace(); if (!A?.on) return; const r = await rpc("film_mine"); if (!Array.isArray(r.v)) { $("mine").innerHTML = `<p class="muted">Couldn't get your rooms. ${r.bad ? "Try again in a moment." : "Check your connection."}</p>`; return; }
   tidy(r.v); const live = r.v.filter(x => !x.over);
   $("mine").innerHTML = live.length ? `<h2 class="disp">Your rooms</h2>${live.map(x => `<a class="room" href="film.html?r=${esc(x.code)}"><b class="disp">${esc(x.title || "Film room")}</b><span>${x.clips} clip${x.clips === 1 ? "" : "s"}, ${x.notes} note${x.notes === 1 ? "" : "s"}. Open until ${new Date(x.ends).toLocaleDateString([], { month: "short", day: "numeric" })}</span></a>`).join("")}` : "";
 }

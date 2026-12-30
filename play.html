@@ -89,6 +89,7 @@
 </style>
 <link rel="stylesheet" href="looks.css?v=2">
 <link rel="stylesheet" href="skin.css?v=3">
+<script src="net.js?v=1"></script>
 <script src="looks.js?v=1"></script>
 </head>
 <body>
@@ -192,14 +193,17 @@ function sbHeaders(extra) {
   return h;
 }
 // Read from the web database: newest first.
-async function sbGet(query) {
+const kept = new Map();
+async function sbGet(query, fresh) {
   if (practice) return practice.get(query);
   if (!SB_URL || !SB_KEY) return [];
+  // No answer? Then what it said last time, never "there's nothing": that would make people and scores vanish for a moment.
+  const old = () => !fresh && kept.has(query) ? JSON.parse(kept.get(query)) : [];
   try {
     const r = await fetch(`${SB_URL}/rest/v1/web_feed?${query}`, { headers: sbHeaders({}) });
-    if (!r.ok) { lastError = `web database ${r.status}`; return []; }
-    return await r.json();
-  } catch (e) { lastError = "no connection"; return []; }
+    if (!r.ok) { lastError = `web database ${r.status}`; return old(); }
+    const t = await r.text(), l = JSON.parse(t); if (t.length < 3e5) kept.set(query, t); return l;
+  } catch { lastError = "no connection"; return old(); }
 }
 let lastError = "";
 // Events run from the web (run.html): the event itself is the source of the player list, courts and clock.
@@ -301,9 +305,12 @@ function notify(title, body) {
   buzz();
   try { if (document.hidden && "Notification" in window && Notification.permission === "granted") new Notification(title, { body }); } catch {}
 }
-let wake = null;
+let wake = null, scoring = false;
+// The phone lets go of this by itself when you switch apps, so it's asked for again when you come back.
+document.addEventListener("visibilitychange", () => { if (!document.hidden && scoring) keepAwake(true); });
 async function keepAwake(on) {
-  try { if (on && "wakeLock" in navigator && !wake) wake = await navigator.wakeLock.request("screen");
+  scoring = on;
+  try { if (on && "wakeLock" in navigator && (!wake || wake.released)) wake = await navigator.wakeLock.request("screen");
         if (!on && wake) { await wake.release(); wake = null; } } catch {}
 }
 
@@ -568,6 +575,7 @@ const playoffKey = () => webState ? webState.rounds.filter(r => r.playoff || r.b
 async function poll() {
   if (polling || !me) return; polling = true;
   while (me) {
+   try {
     const calls = (await loadCalls(me.id))
       .filter(c => appDate(c.at) > Date.now() - 3 * 3600 * 1000)
       .sort((a, b) => appDate(a.at) - appDate(b.at));
@@ -599,7 +607,8 @@ async function poll() {
         if (!document.querySelector(".board")) recap();
       }
     }
-    await new Promise(r => setTimeout(r, practice ? 700 : document.hidden ? 15000 : 6000));
+   } catch (e) { console.warn("checking:", e); }                     // one bad moment never stops the page
+    await (practice ? new Promise(r => setTimeout(r, 700)) : PB1Nap(document.hidden ? 15000 : 6000));
     while (practice && !practice.seen()) await new Promise(r => setTimeout(r, 200));
   }
   polling = false;

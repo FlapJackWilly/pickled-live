@@ -10,7 +10,7 @@ function links() { return `<div class="nav"><a href="quick.html">Quick game<smal
 // ── What we have ────────────────────────────────────────────────────────────
 let box = mem.get("pb1.items"); if (box?.who !== A.id) box = { who: A.id, seq: 0, all: {} };
 const put = i => { const k = `${i.kind}.${i.id}`; i.gone ? delete box.all[k] : box.all[k] = i; }, of = k => Object.values(box.all).filter(i => i.kind === k), save = () => mem.set("pb1.items", box);
-async function fetchNew() { for (let n = 0; n < 15; n++) { const r = await A.rpc("pb1_items_since", { p_seq: box.seq }); if (!r) return false; r.items.forEach(put); box.seq = r.seq; save(); if (!r.more) return true; } return true; }
+async function fetchNew() { for (let n = 0; n < 15; n++) { const r = await A.rpc("pb1_items_since", { p_seq: box.seq }); if (!Array.isArray(r?.items)) return false; r.items.forEach(put); box.seq = r.seq; save(); if (!r.more) return true; } return true; }
 async function push(items) { const ok = await A.rpc("pb1_push", { p_items: items, p_src: "web" }); if (!ok) { toast(A.why || "That didn't save. Try again."); return false; } items.forEach(i => put({ ...i, src: "web" })); save(); return true; }
 const who = () => { const l = of("me"); return l.find(i => i.src === "app") || l[0] || null; }, mine = () => new Set(of("me").map(i => i.id));
 const lvl = v => { const h = Math.min(5, Math.max(2, Math.round(v * 2) / 2)); return h >= 5 ? "5.0+" : h.toFixed(1); };

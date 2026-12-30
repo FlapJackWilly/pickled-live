@@ -61,6 +61,7 @@
 </style>
 <link rel="stylesheet" href="looks.css?v=2">
 <link rel="stylesheet" href="skin.css?v=3">
+<script src="net.js?v=1"></script>
 <script src="looks.js?v=1"></script>
 </head>
 <body>
@@ -210,7 +211,7 @@ async function run() {
       if (await load()) { failed = 0; if (first) { first = false; const p = (params.get("p") || "").toUpperCase(); if (p.length >= 8) { const f = ev.players.find(x => x.id.startsWith(p)); if (f) follow = f.id; } } if (document.activeElement?.id !== "who") render(); }
       else if (first) $("app").innerHTML = `<p class="msg">This event isn't live yet.<br>Keep this page open. It starts by itself.</p>`;
     } catch (e) { failed++; if (first && failed > 1) $("app").innerHTML = `<p class="msg">Can't connect right now. Trying again…</p>`; }
-    await new Promise(r => setTimeout(r, document.hidden ? 20000 : ev?.finished ? 30000 : 4000));
+    await PB1Nap(document.hidden ? 20000 : ev?.finished ? 30000 : 4000);
   }
 }
 setInterval(() => ev && tick(), 1000); run();

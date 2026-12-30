@@ -110,6 +110,7 @@
 </style>
 <link rel="stylesheet" href="looks.css?v=2">
 <link rel="stylesheet" href="skin.css?v=3">
+<script src="net.js?v=1"></script>
 <script src="looks.js?v=1"></script>
 <script src="walk.js?v=4"></script>
 </head>
@@ -129,7 +130,7 @@
 <script src="assist.js?v=4"></script>
 <script src="playoff.js?v=5"></script>
 <script src="ready.js?v=1"></script>
-<script src="account.js?v=6"></script>
+<script src="account.js?v=7"></script>
 <script src="show.js?v=3"></script>
 <script src="arena.js?v=1"></script>
 <script src="book.js?v=7"></script>
@@ -184,16 +185,20 @@ function sbHeaders(extra) {
   return h;
 }
 let lastError = "";
-async function sbGet(query) {
+const kept = new Map();
+async function sbGet(query, fresh) {
   if (practice) return practice.get(query);
+  // No answer? Then what it said last time, never "there's nothing": that would make people and scores vanish for a moment.
+  const old = () => !fresh && kept.has(query) ? JSON.parse(kept.get(query)) : [];
   try {
     const r = await fetch(`${SB_URL}/rest/v1/web_feed?${query}`, { headers: sbHeaders({}) });
-    if (!r.ok) { lastError = `web database ${r.status}`; return []; }
-    return await r.json();
-  } catch { lastError = "no connection"; return []; }
+    if (!r.ok) { lastError = `web database ${r.status}`; return old(); }
+    const t = await r.text(), l = JSON.parse(t); if (t.length < 3e5) kept.set(query, t); return l;
+  } catch { lastError = "no connection"; return old(); }
 }
 async function rpc(fn, args) {
   if (practice) return practice.rpc(fn, args);
+  lastError = "";
   try {
     const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: "POST", headers: sbHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(args) });
     if (!r.ok) { lastError = `web database ${r.status}${r.status === 404 ? " (run update 3 in Supabase)" : ""}`; return false; }
@@ -226,9 +231,19 @@ const currentRound = () => ev.rounds.findIndex(r => playable(r).some(m => !isDon
 const shownIndex = () => { const c = currentRound(); return viewRound ?? (c >= 0 ? c : ev.rounds.length - 1); };
 const endsAt = r => (ev.timed && r.startedAt) ? new Date(new Date(r.startedAt).getTime() + (ev.timed + (r.extra || 0)) * 60000) : null;
 
-async function loadState() {
-  const rows = await sbGet(`event=eq.${EV.toLowerCase()}&kind=eq.event&select=payload,created_at&order=created_at.desc&limit=1`);
+// A change that couldn't go out yet. It stays on this screen, is kept in this browser, and is tried again every few seconds.
+let unsaved = false;
+const LATER = "pb1.run.unsaved", hold = on => { unsaved = on; if (!practice) store.set(LATER, on ? { id: EV, ev } : null); };
+async function sendLater() {
+  if (!unsaved || !ev || !PIN) return;
+  if (await post("event", ev)) { hold(false); store.set("pb1.run.seen", seenScores); toast("Back online. Everyone's up to date."); try { book?.file(ev); } catch {} }
+  else if (refused()) { hold(false); ev = null; await loadState(); toast("That last change didn't go through. Try it again."); }
+}
+const refused = () => !!lastError && !/no connection|database 5\d\d|database 429/.test(lastError) || !lastError;
+async function loadState(fresh) {
+  const rows = await sbGet(`event=eq.${EV.toLowerCase()}&kind=eq.event&select=payload,created_at&order=created_at.desc&limit=1`, fresh);
   const s = rows[0]?.payload;
+  if (s && ev && unsaved && (s.rev || 0) >= (ev.rev || 0)) { const landed = s.updated === ev.updated; hold(false); toast(landed ? "Saved. Everyone's up to date." : "Someone else changed the event first. Check your last change."); }
   if (s && (!ev || (s.rev || 0) >= (ev.rev || 0) || s.source === "app")) {
     s.players.forEach(p => p.id = String(p.id).toUpperCase());
     s.rounds.forEach(r => r.matches.forEach(m => { m.a = m.a.map(x => String(x).toUpperCase()); m.b = m.b.map(x => String(x).toUpperCase()); m.id = String(m.id).toUpperCase(); }));
@@ -240,7 +255,8 @@ async function save(note) {
   ev.rev = (ev.rev || 0) + 1;
   ev.updated = new Date().toISOString();
   const ok = await post("event", ev);
-  if (!ok) toast("Couldn't save. Check your connection.");
+  hold(!ok && !refused());
+  if (!ok) toast(unsaved ? "No signal. It goes out by itself when you're back online." : "Couldn't save. Try again.");
   else if (note) toast(note);
   try { book?.file(ev); } catch (e) { console.warn("book:", e); }
   return ok;
@@ -258,12 +274,14 @@ let crowned = null;
 // Web events: change the event (fresh copy first, so two organizers don't undo each other).
 async function change(fn, note) {
   await loadState();
+  const was = JSON.stringify(ev);
   fn(ev);
   const next = goNext();
   const ok = await save(next ? sentNote(next) : note);
+  if (!ok && !unsaved) ev = JSON.parse(was);
   render();
   if (ok) moment(next);
-  return ok;
+  return ok || unsaved;                    // waiting for signal counts as done: it's on this screen and it will go out
 }
 // Co-organizer of an iPhone event: ask the organizer's phone to do it.
 async function ask(cmd, note) {
@@ -678,7 +696,7 @@ function createScreen(pre) {
     ev.rounds = FORMATS[format].bracket ? Bracket.first(ev, uid) : FORMATS[format].ladder ? [ladderFirst(ev)]
       : format === "league" ? leagueWeek(ev, players.map(p => p.id), rounds)
       : buildRounds({ format, ids: players.map(p => p.id), teams, courts, firstCourt, courtNums, rounds });
-    if (!(await save())) { $("go").disabled = false; $("go").textContent = "Create event"; return note(`Couldn't save it (${lastError || "try again"}).`); }
+    if (!(await save())) { hold(false); $("go").disabled = false; $("go").textContent = "Create event"; return note(`Couldn't save it (${lastError || "try again"}).`); }
     if (!pre) store.set("pb1.paste", null); pre?.after?.();
     remember(); book?.sync(); if (mine()) PB1Account.rpc("pb1_run_new", { p_event: EV.toLowerCase(), p_pin: PIN });
     history.replaceState(null, "", here());
@@ -721,7 +739,9 @@ async function openEvent(id, pin) {
     $("app").innerHTML = `<div class="card"><p>Couldn't find this event yet.</p><p class="small muted">If it's run from the PB1 iPhone app, ask the organizer to open Co-organizer in the event's menu and keep it on. ${esc(lastError)}</p><a class="btn ghost" href="run.html">Back</a></div>`;
     return;
   }
-  if (pin && await rpc("pb1_check", { p_event: EV.toLowerCase(), p_pin: pin })) { PIN = pin; remember(); keepInBook(); dashboard(); }
+  const back = practice ? null : store.get(LATER);
+  if (pin && await rpc("pb1_check", { p_event: EV.toLowerCase(), p_pin: pin })) { PIN = pin; if (back?.id === EV && isWeb() && (back.ev?.rev || 0) > (ev.rev || 0)) { ev = back.ev; unsaved = true; } remember(); keepInBook(); dashboard(); }
+  else if (pin && lastError) { $("app").innerHTML = `<div class="card"><h2 class="disp">No signal</h2><p class="muted">Couldn't check the PIN. Your event is safe.</p><button class="btn" id="tryit">Try again</button></div>`; $("tryit").onclick = () => openEvent(id, pin); }
   else pinScreen(pin ? "That link's PIN didn't work. Ask the organizer for the current one." : null);
 }
 
@@ -733,9 +753,11 @@ function dashboard() {
 async function loop() {
   looping = true;
   while (EV && PIN) {
-    await refresh(); ready?.check();
-    if (!document.querySelector("input:focus, textarea:focus, select:focus") && !typing()) render();
-    await new Promise(r => setTimeout(r, practice ? 900 : document.hidden ? 15000 : 5000));
+    try {
+      await refresh(); if (!unsaved) ready?.check();
+      if (ev && !document.querySelector("input:focus, textarea:focus, select:focus") && !typing()) render();
+    } catch (e) { console.warn("refresh:", e); }                     // one bad moment never stops the page
+    await (practice ? new Promise(r => setTimeout(r, 900)) : PB1Nap(document.hidden ? 15000 : 5000));
   }
   looping = false;
 }
@@ -751,7 +773,7 @@ const phones = () => new Set(checkins.map(c => String(c.player).toUpperCase())),
 const noPhone = () => { const on = phones(); return ev.players.filter(p => (ev.here || []).includes(p.id) && !on.has(p.id)); };
 let seenScores = store.get("pb1.run.seen") || {};
 async function refresh() {
-  await loadState();
+  await loadState(); await sendLater(); if (!ev) return;
   checkins = (await sbGet(`event=eq.${EV.toLowerCase()}&kind=eq.checkin&select=player,payload,created_at&order=created_at.asc`)).filter(current);
   scoreRows = (await sbGet(`event=eq.${EV.toLowerCase()}&kind=eq.score&select=player,match,payload,created_at&order=created_at.asc`)).filter(current);
   // Web events: players' scores go straight into games that don't have one yet.
@@ -784,9 +806,10 @@ function render() {
   const head = `<div class="row" style="margin-top:4px"><div><h1 class="disp" style="font-size:28px">${esc(ev.name)}</h1>
       <div class="small muted">${esc(toDate(ev.date)?.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) || "")}${ev.location ? " · " + esc(ev.location) : ""}</div></div></div>
     ${!isWeb() ? `<div class="banner small">Helping run this event. ${esc(ev.host || "The organizer")}'s iPhone is in charge: your changes go to it and show up here in a few seconds.</div>` : ""}`;
+  const wait = unsaved ? `<div class="banner" id="waitnet" role="status"><b>Waiting for signal.</b> Your last change isn't on players' phones yet. Keep this page open and it goes out by itself.</div>` : "";
   const body = { courts: courtsTab, players: playersTab, standings: standingsTab, more: moreTab }[tab]();
   const keep = document.activeElement?.id;
-  $("app").innerHTML = head + (ready?.bar(tab) || "") + body;
+  $("app").innerHTML = head + wait + (ready?.bar(tab) || "") + body;
   if (tab === "more") foldMore();
   wire();
   if (keep && $(keep)) $(keep).focus();
@@ -926,7 +949,7 @@ function moreTab() {
 // More: each part folds away until you tap it, and stays the way you left it.
 const openParts = new Set();
 function foldMore() { document.querySelectorAll("#app > .card.plain").forEach(c => { const h = c.firstElementChild; if (!h?.classList.contains("cond") || c.children.length < 2) return; const d = document.createElement("details"), s = document.createElement("summary"), k = h.textContent; d.className = c.className; s.className = "cond"; s.textContent = k; d.append(s, ...[...c.childNodes].filter(x => x !== h)); d.open = openParts.has(k); d.ontoggle = () => d.open ? openParts.add(k) : openParts.delete(k); c.replaceWith(d); }); }
-async function sendRound(i) { if (!(await firstSend())) return false; const ok = await change(s => { s.rounds[i].sent = true; s.rounds[i].sentAt = new Date().toISOString(); }, "Pairings sent to players"); if (ok) moment(ev.rounds[i]); return ok; }
+async function sendRound(i) { if (!(await firstSend())) return false; const ok = await change(s => { s.rounds[i].sent = true; s.rounds[i].sentAt = new Date().toISOString(); }, "Pairings sent to players"); if (ok && !unsaved) moment(ev.rounds[i]); return ok; }
 function wire() {
   clearInterval(clockTimer);
   if ($("rounds")) $("rounds").onclick = e => { const b = e.target.closest("button"); if (b) { viewRound = +b.dataset.i; render(); } };
@@ -1100,10 +1123,10 @@ function restart() {
   PB1Restart.ask({ ev, esc, checked: hereIds().size,
     onCopy: () => { const s = ev; EV = null; PIN = null; ev = null; history.replaceState(null, "", "run.html"); createScreen({ again: true, name: s.name, date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16), loc: s.location, host: s.host, format: s.format, pin: "", players: (FORMATS[s.format]?.teams ? s.teams.map(t => t.map(i => s.players.find(p => p.id === i)?.name || "?").join(" & ")) : s.players.map(p => p.name)).join("\n"), back: startScreen }); window.scrollTo(0, 0); },
     onYes: async () => {
-      const mark = (await sbGet(`event=eq.${EV.toLowerCase()}&select=created_at&order=created_at.desc&limit=1`))[0]?.created_at; if (!mark) { toast("Couldn't restart. Check your connection."); return false; }
-      const old = await loadState(); if (!old) { toast("Couldn't restart. Check your connection."); return false; }
+      const mark = (await sbGet(`event=eq.${EV.toLowerCase()}&select=created_at&order=created_at.desc&limit=1`, true))[0]?.created_at; if (!mark) { toast("Couldn't restart. Check your connection."); return false; }
+      const old = await loadState(true); if (!old) { toast("Couldn't restart. Check your connection."); return false; }
       const was = JSON.parse(JSON.stringify(ev)); PB1Restart.apply(ev, mark, drawing);
-      if (!(await save())) { ev = was; render(); return false; }
+      if (!(await save())) { hold(false); ev = was; render(); return false; }
       checkins = []; scoreRows = []; photos = []; viewRound = null; crowned = null; tab = "players"; render(); window.scrollTo(0, 0);
       // Changed your mind? Put back the way it was, as long as nothing new has happened.
       const rev = ev.rev; offer("Restarted. Everyone checks in again.", "Undo", async () => { await loadState(); if (ev.rev !== rev) return toast("Too late to undo: the event has moved on"); const { rev: _, ...back } = was; Object.keys(ev).forEach(k => { if (k !== "rev") delete ev[k]; }); Object.assign(ev, back); await save("Put back the way it was"); await refresh(); render(); });
