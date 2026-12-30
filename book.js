@@ -17,9 +17,8 @@ window.PB1Book = ({ $, esc, uid, store, sbGet, rpc, toast, first, openEvent, sta
     let p = person(name); if (p) return p;
     p = { id: id || uid(), name }; b.people.push(p); b.gone = b.gone.filter(n => n !== low(name)); b.dirty = true; return p;
   }
-  // DUPR IDs, for the file a DUPR club uploads. They stay in this private list.
-  const duprOf = name => person(name)?.dupr || "";
-  function setDupr(name, id) { const p = addPerson(name); if (!p || (p.dupr || "") === id) return; if (id) p.dupr = id; else delete p.dupr; b.dirty = true; keep(); }
+  // An ID field that isn't used anymore comes off older lists.
+  if (b.people.some(p => p.dupr)) { b.people.forEach(p => { delete p.dupr; }); b.dirty = true; keep(); }
   // Called whenever an event is saved or opened. Small and quick: it only writes to this browser.
   function file(ev) {
     if (!ev || ev.source !== "web" || !ev.rounds) return;
@@ -36,7 +35,7 @@ window.PB1Book = ({ $, esc, uid, store, sbGet, rpc, toast, first, openEvent, sta
   const read = async id => { const s = (await sbGet(`event=eq.${id.toLowerCase()}&kind=eq.event&select=payload&order=created_at.desc&limit=1`))[0]?.payload; return s || null; };
   function merge(o) {
     if (!o) return;
-    const gone = new Set([...(b.gone || []), ...(o.gone || [])]); (o.people || []).forEach(p => { const have = person(p.name); if (have) { if (p.dupr && !have.dupr) have.dupr = p.dupr; } else if (!gone.has(low(p.name))) b.people.push({ id: up(p.id), name: p.name, ...(p.dupr ? { dupr: p.dupr } : {}) }); });
+    const gone = new Set([...(b.gone || []), ...(o.gone || [])]); (o.people || []).forEach(p => { if (p.dupr) b.dirty = true; if (!person(p.name) && !gone.has(low(p.name))) b.people.push({ id: up(p.id), name: p.name }); });
     (o.events || []).forEach(e => { if (!b.events.some(x => x.id === up(e.id))) b.events.push({ ...e, id: up(e.id) }); }); b.gone = [...gone];
   }
   let busy = null;
@@ -177,5 +176,5 @@ window.PB1Book = ({ $, esc, uid, store, sbGet, rpc, toast, first, openEvent, sta
     id = up(id); if (alone) b = fresh(); if (b.id !== id) { if (!(await rpc("pb1_check", { p_event: id.toLowerCase(), p_pin: key }))) return false; b.dirty = b.events.length + b.people.length > 0; b.id = id; b.key = key; }
     const n = b.events.length + b.people.length; merge(await readBook(id, key)); keep(); if (b.events.length + b.people.length !== n || b.dirty) await sync(); return true;
   }
-  return { duprOf, setDupr, adopt, where: () => ({ id: b.id, key: b.key }), fresh: () => { b = fresh(); keep(); }, file, sync, open, screen, picker, idFor: n => person(n)?.id, size: () => b.events.length + b.people.length };
+  return { adopt, where: () => ({ id: b.id, key: b.key }), fresh: () => { b = fresh(); keep(); }, file, sync, open, screen, picker, idFor: n => person(n)?.id, size: () => b.events.length + b.people.length };
 };

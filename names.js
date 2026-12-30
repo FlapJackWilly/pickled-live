@@ -19,7 +19,7 @@ function read(text) {
   const at = re => head ? head.findIndex(c => re.test(c)) : -1, F = at(/^first/), L = at(/^(last|surname)/), N = at(/^(full name|name|player|players|player name|team)$/), P = at(/^partner$/), seen = new Set(), out = [];
   for (const l of lines) {
     const c = cells(l), tab = /\t/.test(l); let name = "", partner = "";
-    const dupr = c.flatMap(x => x.split(/[\s()#:]+/)).find(x => ID.test(x)) || "", strip = s => s.split(/\s+/).filter(x => !ID.test(x.replace(/[()#:]/g, ""))).join(" ");
+    const strip = s => s.split(/\s+/).filter(x => !ID.test(x.replace(/[()#:]/g, ""))).join(" ");
     if (F >= 0 && L >= 0) name = `${c[F] || ""} ${c[L] || ""}`;
     else if (N >= 0) name = c[N] || "";
     else {
@@ -32,7 +32,7 @@ function read(text) {
     name = two[0] || ""; if (two[1]) partner = two[1];
     if (!name || HEAD.test(name) || seen.has(name.toLowerCase())) continue;
     seen.add(name.toLowerCase()); if (partner) seen.add(partner.toLowerCase());
-    out.push({ name, partner, dupr: partner ? "" : dupr });
+    out.push({ name, partner });
   }
   return out;
 }

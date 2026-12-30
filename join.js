@@ -32,8 +32,7 @@ function draw(force) {
     ${form ? `<form class="card" id="f" novalidate><h2 class="disp">${left ? (team() ? "Save your team's spot" : "Save your spot") : "Join the waitlist"}</h2>
       ${!free ? `<p class="muted" style="margin:0">${esc(page.price)}, paid to the organizer.</p>` : ""}
       <label for="nm">Your name</label><input id="nm" maxlength="40" autocomplete="name" placeholder="First and last">
-      ${page.dupr ? `<label for="d1">Your DUPR ID</label><input id="d1" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="AB12CD" style="text-transform:uppercase">` : ""}
-      ${team() ? `<label for="pt">Your partner's name</label><input id="pt" maxlength="40" autocomplete="off" placeholder="Leave empty if you need one">${page.dupr ? `<label for="d2">Your partner's DUPR ID</label><input id="d2" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="EF34GH" style="text-transform:uppercase">` : ""}` : ""}
+      ${team() ? `<label for="pt">Your partner's name</label><input id="pt" maxlength="40" autocomplete="off" placeholder="Leave empty if you need one">` : ""}
       <label for="rc">Mobile or email</label><input id="rc" maxlength="80" autocomplete="tel" placeholder="So the organizer can reach you"><label for="nt">Note to the organizer</label><input id="nt" maxlength="200" autocomplete="off" placeholder="Optional">
       <p class="small muted" style="margin:10px 0 0">Everyone sees your first name and last initial. Only the organizer sees the rest, and it's erased about 30 days after the event. <a href="privacy.html">Privacy</a></p>
       <button class="btn" id="go">${left ? "I'm in" : "Join the waitlist"}</button><p id="er" class="warn" role="alert" style="margin:8px 0 0"></p></form>` : ""}
@@ -43,9 +42,9 @@ function draw(force) {
   if ($("more")) $("more").onclick = () => { adding = true; draw(true); $("nm").focus(); }; if ($("f")) $("f").onsubmit = send;
 }
 async function send(e) {
-  e.preventDefault(); const v = k => $(k)?.value.trim() || "", say = t => { $("er").textContent = t; $("go").disabled = false; }; if (!v("nm")) return say("Put your name in."); if (page.dupr && (!/^[a-z0-9]{6}$/i.test(v("d1")) || (v("pt") && !/^[a-z0-9]{6}$/i.test(v("d2"))))) return say("A DUPR ID is 6 letters and numbers. It's on your DUPR profile.");
-  $("go").disabled = true; const r = await rpc("pb1_join", { p_code: code, p: { name: v("nm"), partner: v("pt"), dupr: v("d1"), dupr2: v("d2"), reach: v("rc"), note: v("nt") } });
-  if (!r?.id) return say({ name: "Use letters in the name, without symbols.", already: "That name is already on the list. Add your last name if it isn't you.", closed: "Sign-ups just closed.", busy: "Lots of people are signing up. Try again in a minute.", dupr: "Check the DUPR ID.", none: "This page is gone." }[r?.error] || "That didn't go through. Check your connection and try again.");
+  e.preventDefault(); const v = k => $(k)?.value.trim() || "", say = t => { $("er").textContent = t; $("go").disabled = false; }; if (!v("nm")) return say("Put your name in.");
+  $("go").disabled = true; const r = await rpc("pb1_join", { p_code: code, p: { name: v("nm"), partner: v("pt"), reach: v("rc"), note: v("nt") } });
+  if (!r?.id) return say({ name: "Use letters in the name, without symbols.", already: "That name is already on the list. Add your last name if it isn't you.", closed: "Sign-ups just closed.", busy: "Lots of people are signing up. Try again in a minute.", none: "This page is gone." }[r?.error] || "That didn't go through. Check your connection and try again.");
   mine.push({ id: r.id, key: r.key }); keep(); adding = false; $("f").remove(); await load(); window.scrollTo({ top: 0, behavior: "smooth" });
 }
 app.onclick = async e => {

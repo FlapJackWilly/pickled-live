@@ -21,7 +21,6 @@ function form(j) {
     <label for="sa">Anything they should know</label><textarea id="sa" maxlength="600" style="min-height:84px" placeholder="Levels 3.0 to 3.5. Bring water.">${esc(j?.about || "")}</textarea>
     <div class="grid2"><div><label for="sp">Cost</label><input id="sp" maxlength="30" placeholder="Free, or $10" value="${esc(j?.price || "")}"></div><div><label for="sy">Your pay link</label><input id="sy" maxlength="180" inputmode="url" autocapitalize="none" placeholder="Venmo, Cash App…" value="${esc(j?.pay || "")}"></div></div>
     <p class="small muted" style="margin:6px 0 0">Money goes straight to you. PB1 doesn't touch it or take a cut. You tick off who's paid.</p>
-    <label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:16px;color:inherit;margin-top:14px"><input type="checkbox" id="sr" ${j?.dupr ? "checked" : ""} style="width:24px;height:24px;flex:none"> Everyone needs a DUPR ID</label>
     ${j ? "" : `<label for="sk">Organizer PIN (4–8 digits)</label><input id="sk" type="password" inputmode="numeric" maxlength="8" placeholder="Only organizers use this">`}
     <button class="btn" id="sgo">${j ? "Save" : "Make the sign-up page"}</button><p class="small" id="se" role="alert" style="margin:8px 0 0"></p><p class="small" style="text-align:center"><a href="#" id="sx">Cancel</a></p></div>`;
   const lab = () => { $("ssl").textContent = TEAM(f) ? "Teams" : "Spots"; }; lab();
@@ -33,7 +32,7 @@ function form(j) {
     let pay = $("sy").value.trim(); if (pay && !/^https:/i.test(pay)) pay = "https://" + pay.replace(/^http:\/\//i, "");
     $("sgo").disabled = true; if (!j) at = { id: uid(), pin };
     if (!j && !(await rpc("pb1_claim", args()))) return say("Couldn't make it. Check your connection.");
-    const p = { name: $("sn").value.trim(), starts_at: new Date($("sd").value).toISOString(), location: $("sl").value.trim(), format: f, spots: +$("ss").value, host: $("sh").value.trim(), about: $("sa").value.trim(), price: $("sp").value.trim(), pay, dupr: $("sr").checked };
+    const p = { name: $("sn").value.trim(), starts_at: new Date($("sd").value).toISOString(), location: $("sl").value.trim(), format: f, spots: +$("ss").value, host: $("sh").value.trim(), about: $("sa").value.trim(), price: $("sp").value.trim(), pay };
     const A = window.PB1Account, r = A?.on ? await A.rpc("pb1_join_set", { ...args(), p }) : await ask("pb1_join_set", { ...args(), p });
     if (r !== "ok") return say(WHY[r] || "Couldn't save. Check your connection."); store.set("pb1.run.name", p.host); keep(at.id, at.pin, p.name); toast(j ? "Saved" : "Your page is ready"); screen();
   };
@@ -66,7 +65,7 @@ async function screen(fresh) {
   if ($("sopen")) $("sopen").onclick = async () => { if (await rpc("pb1_join_flag", { ...args(), p_open: !j.open, p_made: null })) { toast(j.open ? "Sign-ups closed" : "Sign-ups are open"); screen(); } else toast("Couldn't change it. Check your connection."); };
   $("sgn").onclick = async e => { const b = e.target.closest("[data-do]"); if (!b) return; e.preventDefault(); if (b.dataset.do === "out" && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap again to take off"; return; } if (await rpc("pb1_join_edit", { ...args(), p_id: b.dataset.id, p_what: b.dataset.do })) screen(); else toast("Couldn't change it. Check your connection."); };
   if ($("smake")) $("smake").onclick = () => {
-    clearTimeout(timer); ins.forEach(p => { if (p.dupr) book?.setDupr?.(p.name, p.dupr); if (p.partner && p.dupr2) book?.setDupr?.(p.partner, p.dupr2); });
+    clearTimeout(timer);
     create({ id: at.id, pin: at.pin, name: j.name, date: local(j.starts_at), loc: j.location, host: j.host, format: j.format, players: ins.map(p => p.partner ? `${p.name} & ${p.partner}` : p.name).join("\n"), back: () => screen(), after: () => rpc("pb1_join_flag", { ...args(), p_open: false, p_made: true }) });
   };
   later();

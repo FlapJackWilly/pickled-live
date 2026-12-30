@@ -123,10 +123,10 @@
 <script src="playoff.js?v=4"></script>
 <script src="account.js?v=6"></script>
 <script src="show.js?v=3"></script>
-<script src="book.js?v=6"></script>
+<script src="book.js?v=7"></script>
 <script src="names.js?v=1"></script>
-<script src="signup.js?v=3"></script>
-<script src="dupr.js?v=2"></script>
+<script src="signup.js?v=4"></script>
+<script src="results.js?v=1"></script>
 <script src="restart.js?v=2"></script>
 <script>
 (() => {
@@ -623,7 +623,6 @@ function createScreen(pre) {
     const t = e.clipboardData?.getData("text"), N = window.PB1Names; if (!t || !N) return; const list = N.read(t); if (!list.length || !/[\n,;\t]/.test(t.trim())) return;
     e.preventDefault(); const area = $("players"), was = area.value, put = v => { area.value = v; area.dispatchEvent(new Event("input", { bubbles: true })); };
     const clean = N.text(list), have = new Set(was.split("\n").map(x => x.trim().toLowerCase())); put([...was.split("\n").map(x => x.trim()).filter(Boolean), ...clean.split("\n").filter(x => !have.has(x.toLowerCase()))].join("\n"));
-    list.forEach(p => p.dupr && book?.setDupr?.(p.name, p.dupr));
     if (clean !== t.trim().replace(/\r/g, "")) offer(`Added ${list.length} name${list.length === 1 ? "" : "s"}`, "Undo", () => put([was, t].filter(Boolean).join("\n")));
   });
   const fill = v => { $("players").value = v; const n = v.split("\n").filter(Boolean).length, c = Math.max(1, Math.min(20, Math.floor(n / (FORMATS[format].teams ? 2 : 4)))); $("courts").value = c; $("courts").oninput(); $("players").dispatchEvent(new Event("input", { bubbles: true })); };
@@ -812,8 +811,8 @@ function courtsTab() {
       <div class="teams">
         <div class="t ${aw ? "win" : ""}">${side(m, m.a)}${r.playoff && !m.bronze && !m.extra ? Next.pips(ev, r, m.a) : ""}</div><input id="a-${m.id}" inputmode="numeric" maxlength="2" value="${m.sa ?? ""}" placeholder="–">
         <div class="t ${bw ? "win" : ""}">${side(m, m.b)}${r.playoff && !m.bronze && !m.extra ? Next.pips(ev, r, m.b) : ""}</div><input id="b-${m.id}" inputmode="numeric" maxlength="2" value="${m.sb ?? ""}" placeholder="–">
-        <div class="mfoot"><span class="small muted">${m.n && !r.playoff ? `<b>${esc(m.game)}</b> · ` : m.bronze ? "<b>3rd place</b> · " : m.extra ? "<b>Second game</b> · " : ""}${m.walkover ? "Walkover" : fin ? (m.by ? `From ${esc(m.by)}` : "Final") : rep ? `${esc(rep.payload?.by || "A player")} says ${rep.payload?.mine}–${rep.payload?.theirs}` : "No score yet"}</span>
-          <span style="display:flex;gap:14px;align-items:center;flex:none">${isBracket() && isWeb() && !fin && !ev.finished ? `<button class="nm small" data-wo="${esc(m.id)}">No-show?</button>` : ""}<button class="btn sm" data-save="${esc(m.id)}">${fin ? "Fix" : "Save"}</button></span></div>
+        <div class="mfoot"><span class="small muted">${m.n && !r.playoff ? `<b>${esc(m.game)}</b> · ` : m.bronze ? "<b>3rd place</b> · " : m.extra ? "<b>Second game</b> · " : ""}${m.walkover ? isBracket() ? "Walkover" : "Not played" : fin ? (m.by ? `From ${esc(m.by)}` : "Final") : rep ? `${esc(rep.payload?.by || "A player")} says ${rep.payload?.mine}–${rep.payload?.theirs}` : "No score yet"}</span>
+          <span style="display:flex;gap:14px;align-items:center;flex:none">${isWeb() && !fin && !ev.finished ? `<button class="nm small" data-wo="${esc(m.id)}">No-show?</button>` : ""}<button class="btn sm" data-save="${esc(m.id)}">${fin ? "Fix" : "Save"}</button></span></div>
       </div></div>`;
   }).join("");
   const allDone = ev.rounds.every(x => playable(x).every(isDone)), po = ev.rounds.some(x => x.playoff), cup = po && window.Next ? Next.series(ev) : null, canPo = isWeb() && !ev.finished && window.Playoff && !isBracket();
@@ -891,7 +890,7 @@ function moreTab() {
       <p class="muted small">Add event photos. They go out with everyone's recap and PDF.</p>
       <input type="file" id="pics" accept="image/*" multiple>
       <p class="small muted" id="picnote">${photos.length ? `${photos.length} photo${photos.length > 1 ? "s" : ""} ready` : "No photos yet"}</p></div>
-    ${dupr ? `<div class="card plain"><div class="cond">DUPR file</div><p class="muted small">Rated games? Download every score in the layout DUPR clubs upload.</p><button class="btn ghost sm" id="dupr">Get the file</button></div>` : ""}
+    ${results ? `<div class="card plain"><div class="cond">Game results</div><p class="muted small">Every finished game in a spreadsheet: who played, the round and the score. No-shows and games that stopped early are left out.</p><button class="btn ghost sm" id="results">Get the spreadsheet</button></div>` : ""}
     <div class="card"><div class="cond">${ev.finished ? "Finished ✓" : "Finish the event"}</div>
       <p class="muted small">Sends every player their recap: final standings, their own stats and games, and the photos, with a Download PDF button.</p>
       <button class="btn" id="finish">${ev.finished ? "Send the recap again" : "Mark finished and send the recap"}</button>
@@ -984,17 +983,17 @@ function wire() {
   if ($("setbest")) $("setbest").onchange = e => change(s => { s.bracket = { ...s.bracket, best: +e.target.value }; }, +e.target.value > 1 ? `The final is a best of ${e.target.value}` : "The final is one game");
   if ($("setthird")) $("setthird").onchange = e => change(s => { s.bracket = { ...s.bracket, bronze: e.target.value === "1" }; }, e.target.value === "1" ? "There's a game for 3rd place" : "No 3rd place game");
   document.querySelectorAll("[data-wo]").forEach(b => b.onclick = () => walkover(b.dataset.wo));
-  if ($("dupr")) $("dupr").onclick = () => dupr.open(ev);
+  if ($("results")) $("results").onclick = () => results.save(ev);
   if ($("reopen")) $("reopen").onclick = () => change(s => { s.finished = false; }, "Event reopened");
   if ($("showset")) $("showset").onclick = e => { e.preventDefault(); show.set(!show.on()); render(); };
   if ($("leave")) $("leave").onclick = e => { if (practice) return; e.preventDefault(); EV = null; PIN = null; ev = null; history.replaceState(null, "", "run.html"); startScreen(); };
 }
-// A team isn't here or can't go on. The other team moves on, and nobody's record or DUPR file gets a made-up score.
+// A team isn't here or can't go on. The other team moves on, and nobody's record or results file gets a made-up score.
 function walkover(id) {
   const m = matchIn(ev, id), d = document.createElement("dialog"); d.className = "sheetd"; d.setAttribute("aria-label", "No-show");
-  d.innerHTML = `<h2 class="disp">Who can't play?</h2><p class="muted" style="margin:0">The other team moves on.${ev.bracket?.double ? " The team you pick is out, even if they haven't lost." : ""}</p>${[m.a, m.b].map((t, i) => `<button class="btn ghost" data-n="${i}">${esc(team(t))}</button>`).join("")}<button class="btn ghost" id="wox" style="background:transparent">Cancel</button>`;
+  d.innerHTML = `<h2 class="disp">Who can't play?</h2><p class="muted" style="margin:0">${isBracket() ? "The other team moves on." : "This game won't count for anyone: no win, no loss."}${ev.bracket?.double ? " The team you pick is out, even if they haven't lost." : ""}</p>${[m.a, m.b].map((t, i) => `<button class="btn ghost" data-n="${i}">${esc(team(t))}</button>`).join("")}<button class="btn ghost" id="wox" style="background:transparent">Cancel</button>`;
   document.body.appendChild(d); const close = () => { d.close?.(); d.remove(); }; d.querySelector("#wox").onclick = close; d.addEventListener("cancel", e => { e.preventDefault(); close(); });
-  d.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { const out = +b.dataset.n; close(); change(s => { const x = matchIn(s, id); if (!x || isDone(x)) return; x.sa = out ? 1 : 0; x.sb = out ? 0 : 1; x.walkover = true; x.scored = new Date().toISOString(); x.by = store.get("pb1.run.name") || "Organizer"; }, `${team(out ? m.a : m.b)} move on`); });
+  d.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { const out = +b.dataset.n; close(); change(s => { const x = matchIn(s, id); if (!x || isDone(x)) return; x.sa = out ? 1 : 0; x.sb = out ? 0 : 1; x.walkover = true; x.scored = new Date().toISOString(); x.by = store.get("pb1.run.name") || "Organizer"; }, isBracket() ? `${team(out ? m.a : m.b)} move on` : "Marked as not played"); });
   d.showModal?.();
 }
 // League: who's here this week, then a fresh set of rounds for them.
@@ -1158,10 +1157,10 @@ async function finish(btn) {
 // Everyone's results from every event (book.js). Not in a practice event.
 let book = null;
 try { if (!practice && window.PB1Book) book = window.PB1Book({ $, esc, uid, store, sbGet, rpc, toast, first, openEvent, startScreen, setTabs, standings, recent, sign, show, ask: ask1 }); } catch (err) { console.warn("book:", err); }
-// Sign-up pages (signup.js) and the DUPR file (dupr.js). Both are extras: nothing here needs them.
-let signup = null, dupr = null;
+// Sign-up pages (signup.js) and the results spreadsheet (results.js). Both are extras: nothing here needs them.
+let signup = null, results = null;
 try { if (!practice && window.PB1Signup) signup = PB1Signup({ $, esc, uid, toast, ask: ask1, rpc, store, base: BASE, keep: remember, setTabs, home: startScreen, create: createScreen, book, formats: FORMATS }); } catch (err) { console.warn("signup:", err); }
-try { if (!practice && window.PB1Dupr) dupr = PB1Dupr({ esc, toast, book }); } catch (err) { console.warn("dupr:", err); }
+try { if (!practice && window.PB1Results) results = PB1Results({ toast }); } catch (err) { console.warn("results:", err); }
 const myBook = (params.get("book") || "").match(/^[0-9a-fA-F-]{36}$/);
 const e = (params.get("e") || "").match(/[0-9a-fA-F-]{36}/);
 const short = (params.get("e") || "").match(/^[0-9a-fA-F]{8}$/);
