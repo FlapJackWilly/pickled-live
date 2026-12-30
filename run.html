@@ -108,6 +108,7 @@
 <link rel="stylesheet" href="looks.css?v=2">
 <link rel="stylesheet" href="skin.css?v=2">
 <script src="looks.js?v=1"></script>
+<script src="walk.js?v=1"></script>
 </head>
 <body>
 <main>
@@ -489,7 +490,7 @@ function startScreen() {
       <p class="muted" style="margin:8px 0 0;font-size:17px">Pairings, courts, scores and standings. Players scan your code to join.</p>
       <button class="btn" id="new">New event</button>
       ${freeLine() ? `<p class="small" id="left" style="margin:10px 0 0;text-align:center">${freeLine()}</p>` : ""}
-      <div class="grid2" style="margin-top:12px"><a class="btn ghost" id="try" href="run.html?try=1" style="margin:0">Try a pretend one</a><a class="btn ghost" id="guide" href="guide.html" style="margin:0">Show me how</a></div>
+      <div class="grid2" style="margin-top:12px"><a class="btn ghost" id="try" href="run.html?try=1&walk=run" style="margin:0">Try a pretend one</a><a class="btn ghost" id="guide" href="guide.html" style="margin:0">Show me how</a></div>
       <button class="btn ghost" id="signup" hidden>Take sign-ups first</button>
     </div>
     ${list.length ? `<div class="card plain"><div class="cond" style="font-size:18px">Your events</div>
@@ -1258,6 +1259,7 @@ function tryIt() {
     coach.querySelectorAll("[data-i]").forEach(b => b.onclick = async () => { await acts[+b.dataset.i][1](); step(); });
     fit();
   };
+  window.PB1Coach = { go, fill, look: () => { looked = true; } };
   step(); setInterval(step, 300); addEventListener("resize", () => { drawn = ""; step(); });
 }
 })();

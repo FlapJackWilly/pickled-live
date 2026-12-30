@@ -125,7 +125,7 @@ function home() {
 function done() {
   stop(); at = S.length;
   $("app").innerHTML = `${top}<div class="page"><div><h1 class="disp">You're ready</h1><div class="loop">${loopHTML}</div>
-    <a class="btn" href="run.html?try=1">Practice with a pretend event</a><a class="btn ghost" href="run.html">Create my event</a>
+    <a class="btn" href="run.html?try=1&walk=run">Practice with a pretend event</a><a class="btn ghost" href="run.html">Create my event</a>
     <button class="btn ghost" id="again" style="width:100%">Watch again</button><p class="note">In the practice event, nothing is saved or sent.</p></div></div>`;
   $("again").onclick = home;
 }

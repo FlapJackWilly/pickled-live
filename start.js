@@ -24,6 +24,7 @@ async function walk(b) { b.disabled = true; try { if (!window.Show) { await scri
 if (!back) { fit(); rail($("#hr"), $("#hd")); return; }
 
 // ── Home ──
+$("#tourp").hidden = !!get("pb1.walked") || /[?&]walk=/.test(location.search);     // until they've taken it, or closed it
 { const s = document.createElement("script"); s.src = "skin.js?v=1"; s.dataset.at = "home"; document.body.appendChild(s); }
 const mes = items.filter(i => i.kind === "me"), mine = new Set(mes.map(i => i.id)), name = (mes.find(i => i.src === "app") || mes[0])?.data.name || checked[0]?.me.name || get("pb1.run.name") || "", who = first(name); if (name) { $("#av").textContent = who[0].toUpperCase(); $("#hey").textContent = `Ready when you are, ${who}`; }
 const games = items.filter(i => i.kind === "game" && i.data?.a && i.data?.s?.length).map(i => ({ at: i.data.date * 1000, side: i.data.a.some(p => mine.has(p.id)) ? 0 : i.data.b?.some(p => mine.has(p.id)) ? 1 : -1, s: i.data.s })).filter(g => g.side >= 0).sort((a, b) => b.at - a.at), won = g => g.s.filter(x => x[g.side] > x[1 - g.side]).length * 2 > g.s.length;
