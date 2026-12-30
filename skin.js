@@ -1,0 +1,5 @@
+// The dock: the same five places at the bottom of every page (across the top on a computer).
+(() => {
+const here = document.currentScript.dataset.at, I = { home: '<path d="M4 11l8-7 8 7v9H4z"/>', run: '<path d="M5 3h14v18H5zM5 9h14M5 15h14M12 3v6M12 15v6"/>', film: '<path d="M3 5h18v14H3zM10 9l5 3-5 3z"/>', my: '<path d="M5 3h14v18H5zM9 7h6M9 10h6M15 15v2"/>' }, a = (k, u, t) => `<a href="${u}" ${here === k ? 'aria-current="page"' : ""}><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>${t}</a>`;
+const n = document.createElement("nav"); n.className = "dock"; n.setAttribute("aria-label", "PB1"); n.innerHTML = a("home", "./", "Home") + a("run", "run.html", "Events") + `<a class="plus" href="quick.html" aria-label="Keep score"><svg width="28" height="28" viewBox="0 0 28 28" style="stroke-width:3.5" aria-hidden="true"><path d="M14 5v18M5 14h18"/></svg></a>` + a("film", "film.html", "Film") + a("my", "my.html", "Locker"); document.body.appendChild(n); document.body.classList.add("docked");
+})();

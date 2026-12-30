@@ -5,7 +5,7 @@
 <script>if(location.protocol==="http:"&&/(^|\.)playpb1\.com$/.test(location.hostname))location.replace("https://playpb1.com"+location.pathname+location.search+location.hash)</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PB1 · Run an event</title>
-<meta name="theme-color" content="#0b0b0e">
+<meta name="theme-color" content="#04060f">
 <meta name="description" content="Run a pickleball round robin from any browser: pairings, courts, the game clock, scores, standings and recaps.">
 <meta property="og:title" content="Run an event · PB1">
 <meta property="og:description" content="Run a round robin from any phone or laptop, or help run one as a co-organizer.">
@@ -106,6 +106,7 @@
   [hidden] { display:none !important; } .brk1 { display:flex; gap:12px; align-items:center; text-transform:none; letter-spacing:0; font-size:17px; color:var(--tx,#fff); margin-top:14px; } .brk1 input { width:24px; height:24px; flex:none; }
 </style>
 <link rel="stylesheet" href="looks.css?v=2">
+<link rel="stylesheet" href="skin.css?v=1">
 <script src="looks.js?v=1"></script>
 </head>
 <body>
@@ -115,6 +116,8 @@
   <div id="app"><div class="card"><span class="spin"></span> <span class="muted">Loading…</span></div></div>
 </main>
 <nav class="tabs" id="tabs" style="display:none"></nav>
+<script src="skin.js?v=1" data-at="run"></script>
+<script>document.querySelector(".dock").hidden = true;</script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="try.js?v=2"></script>
 <script src="bracket.js?v=2"></script>
@@ -123,6 +126,7 @@
 <script src="playoff.js?v=4"></script>
 <script src="account.js?v=6"></script>
 <script src="show.js?v=3"></script>
+<script src="arena.js?v=1"></script>
 <script src="book.js?v=7"></script>
 <script src="names.js?v=1"></script>
 <script src="signup.js?v=4"></script>
@@ -458,9 +462,9 @@ const ranked = () => window.Next?.rank ? Next.rank(ev, standings()) : { places: 
 // ── Screens ───────────────────────────────────────────────────────────────────
 function setTabs(visible) {
   const t = $("tabs");
-  if (!visible) { t.style.display = "none"; return; }
+  document.querySelector(".dock")?.toggleAttribute("hidden", true); if (!visible) { document.body.classList.remove("running"); t.style.display = "none"; return; }
   t.style.display = "flex";
-  const items = [["courts", "Courts"], ["players", "Check-in"], ["standings", isBracket() ? "Bracket" : "Standings"], ["more", isWeb() ? "More" : "Help"]];
+  document.body.classList.add("running"); const items = [["courts", "Courts"], ["players", "Check-in"], ["standings", isBracket() ? "Bracket" : "Standings"], ["more", isWeb() ? "More" : "Help"]];
   t.innerHTML = items.map(([k, l]) => `<button data-k="${k}" class="${tab === k ? "on" : ""}">${l}</button>`).join("");
   t.onclick = e => { const b = e.target.closest("button"); if (b) { if (tab !== b.dataset.k) show?.wipe(); tab = b.dataset.k; render(); window.scrollTo(0, 0); } };
 }
@@ -481,29 +485,23 @@ function startScreen() {
   const list = recent().slice(0, 30);
   $("app").innerHTML = `
     <div class="card">
-      <h1 class="disp">Run an event</h1>
-      <p class="muted" style="margin:6px 0 0">Run a round robin, bracket, league or ladder from any phone or laptop: pairings, courts, the game clock, scores, standings and the recap. Players check in with a QR code, on the PB1 app or in their browser.</p>
+      <h1 class="disp" style="font-size:46px">Run an event</h1>
+      <p class="muted" style="margin:8px 0 0;font-size:17px">Pairings, courts, scores and standings. Players scan your code to join.</p>
       <button class="btn" id="new">New event</button>
-      ${freeLine() ? `<p class="small" id="left" style="margin:8px 0 0;text-align:center">${freeLine()}</p>` : ""}
+      ${freeLine() ? `<p class="small" id="left" style="margin:10px 0 0;text-align:center">${freeLine()}</p>` : ""}
+      <div class="grid2" style="margin-top:12px"><a class="btn ghost" id="try" href="run.html?try=1" style="margin:0">Try a pretend one</a><a class="btn ghost" id="guide" href="guide.html" style="margin:0">Show me how</a></div>
       <button class="btn ghost" id="signup" hidden>Take sign-ups first</button>
-      <a class="btn ghost" id="try" href="run.html?try=1">Try it first</a>
-      <p class="small muted" style="margin:8px 0 0;text-align:center">Run a pretend event and see what players see on their phones. Nothing is saved or sent.</p>
-      <a class="btn ghost" id="guide" href="guide.html">Show me how</a>
-      <p class="small muted" style="margin:8px 0 0;text-align:center">A quick animated guide to every tap.</p>
     </div>
-    ${window.PB1Account?.open || mine() ? `<a class="card plain" id="acct" href="account.html" style="display:flex;align-items:center;gap:12px;color:var(--tx,#fff);text-decoration:none"><span style="flex:1"><b class="cond" style="display:block">${mine() ? "Your account" : "Sign in"}</b><span class="small muted">${mine() ? esc(PB1Account.email) : "Keep your events and players on every phone. No password."}</span></span><span class="cond" style="color:var(--lime)">${mine() ? "Open" : "Sign in"}</span></a>` : ""}
-    ${book ? `<div class="card plain"><div class="cond">Players and results</div>
-      <p class="muted small" style="margin:4px 0 0">${book.size() ? "Everyone's stats and every event you've run. Kept here, and ready to move to the PB1 app." : "Run an event and everyone's stats are kept here. You can move them to the PB1 app later."}</p>
-      <button class="btn ghost" id="book">Open</button></div>` : ""}
-    <div class="card plain">
-      <div class="cond">Help run an event</div>
-      <p class="muted small" style="margin:4px 0 8px">Got a link or a code from the organizer? Paste the link, then enter their PIN.</p>
-      <input id="link" placeholder="Paste the organizer's link" autocomplete="off">
+    ${list.length ? `<div class="card plain"><div class="cond" style="font-size:18px">Your events</div>
+      <div class="list" id="mine">${list.map((x, i) => `<button data-id="${esc(x.id)}" ${i > 3 ? "hidden" : ""}><span>${esc(x.name)}</span><span class="small muted">${new Date(x.at).toLocaleDateString([], { month: "short", day: "numeric" })}</span></button>`).join("")}</div>${list.length > 4 ? `<button class="btn ghost sm" id="allmine" style="margin-top:8px">See all ${list.length}</button>` : ""}</div>` : ""}
+    ${book ? `<div class="card plain row"><div><div class="cond">Players and results</div><p class="muted small" style="margin:2px 0 0">Everyone's stats, every event you've run</p></div><button class="btn ghost sm" id="book" style="flex:none">Open</button></div>` : ""}
+    ${window.PB1Account?.open || mine() ? `<a class="card plain row" id="acct" href="account.html" style="color:var(--tx,#fff);text-decoration:none"><span style="min-width:0"><b class="cond" style="display:block">${mine() ? "Your account" : "Sign in"}</b><span class="small muted" style="overflow-wrap:anywhere">${mine() ? esc(PB1Account.email) : "Keep your events on every phone. No password."}</span></span><span class="cond" style="color:var(--lime);flex:none">${mine() ? "Open" : "Sign in"}</span></a>` : ""}
+    <details class="card plain"><summary class="cond">Help someone run theirs</summary>
+      <p class="muted small" style="margin:4px 0 8px">Paste the organizer's link, then enter their PIN.</p>
+      <input id="link" placeholder="Organizer's link" aria-label="Organizer's link" autocomplete="off">
       <button class="btn ghost" id="open">Open</button>
-    </div>
-    ${list.length ? `<div class="cond small muted" style="margin:16px 2px 0">Your events</div>
-      <div class="list" id="mine">${list.map(x => `<button data-id="${esc(x.id)}"><span>${esc(x.name)}</span><span class="small muted">${new Date(x.at).toLocaleDateString()}</span></button>`).join("")}</div>` : ""}
-    <p class="small muted" style="text-align:center;margin-top:24px">Players: scan the organizer's check-in code instead.</p>`;
+    </details>`;
+  document.querySelector(".dock")?.toggleAttribute("hidden", false); if ($("allmine")) $("allmine").onclick = () => { $("mine").querySelectorAll("[hidden]").forEach(x => { x.hidden = false; }); $("allmine").remove(); };
   $("new").onclick = () => createScreen();
   signup?.ready().then(ok => { if (ok && $("signup")) { $("signup").hidden = false; $("signup").onclick = () => signup.form(); } });
   const pasted = store.get("pb1.paste"); if (pasted) $("new").textContent = `New event with your ${pasted.split("\n").length} players`;
@@ -531,18 +529,18 @@ function createScreen(pre) {
   let format = pre?.format || "rotating";
   $("app").innerHTML = `
     <div class="card">
-      <h2 class="disp">New event</h2>
-      <label>Event name</label><input id="name" placeholder="Thursday Round Robin" maxlength="60">
-        <div><label>Date & time</label><input id="date" type="datetime-local" value="${today.toISOString().slice(0, 16)}"></div>
-        <div><label>Where</label><input id="loc" placeholder="Pecos Park" maxlength="60"></div>
-      <label>Your name</label><input id="host" placeholder="Organizer" maxlength="40" value="${esc(store.get("pb1.run.name") || "")}">
-      <label>Format</label>
-      <div class="seg" id="fmt" style="flex-wrap:wrap">${Object.entries(FORMATS).map(([k, f]) => `<button data-f="${k}" class="${k === format ? "on" : ""}" style="flex:1 1 30%">${f.label}</button>`).join("")}</div>
+      <div class="steps" id="steps">${["Format", "Players", "Courts"].map((t, i) => `<button type="button" data-step="${i}">${t}</button>`).join("")}</div>
+      <section data-pane="0"><h2 class="disp" style="font-size:40px;margin-bottom:14px">What are we playing?</h2>
+      <div class="seg fmts" id="fmt">${Object.entries(FORMATS).map(([k, f]) => `<button data-f="${k}" class="${k === format ? "on" : ""}">${f.label}<small>${{ rotating: "New partner every round", fixed: "Partners stay together", bracket: "Single or double elimination", league: "Same group, week after week", drop: "Teams move up and down", split: "Win and move up a court" }[k]}</small></button>`).join("")}</div>
       <p class="small muted" id="fabout" style="margin:6px 0 0">${FORMATS.rotating.about}</p>
+      <button class="btn" type="button" data-step="1">Next: who's playing</button></section>
+      <section data-pane="1" hidden><h2 class="disp" style="font-size:40px;margin-bottom:10px">Who's in?</h2>
       <div id="pickbox"></div>
       <label id="plabel">Players (one per line)</label>
       <textarea id="players" placeholder="Ed Martinez\nRyan Torres\nAmy Chen\nJohn Smith"></textarea>
       <div class="small muted" id="pcount">0 players</div>
+      <button class="btn" type="button" data-step="2">Next: courts</button></section>
+      <section data-pane="2" hidden><h2 class="disp" style="font-size:40px;margin-bottom:4px">Courts and start</h2>
       <div class="grid2">
         <div><label>How many courts</label><input id="courts" type="text" inputmode="numeric" maxlength="2" value="2"></div>
         <div id="roundsbox"><label id="rlabel">Rounds</label><input id="rounds" type="text" inputmode="numeric" maxlength="2" value="7"></div>
@@ -563,19 +561,25 @@ function createScreen(pre) {
         <div><label>Win by</label><select id="winby"><option value="2">2</option><option value="1">1</option></select></div>
         <div><label>Timed games</label><select id="timed"><option value="0">Off</option>${[5,8,10,12,13,15,18,20,25,30,40].map(m => `<option value="${m}">${m} min</option>`).join("")}</select></div>
       </div>
-      <label>Organizer PIN (4–8 digits)</label>
+      <label for="name">Event name</label><input id="name" placeholder="Thursday Round Robin" maxlength="60">
+      <div class="grid2"><div><label for="date">Date and time</label><input id="date" type="datetime-local" value="${today.toISOString().slice(0, 16)}"></div>
+        <div><label for="loc">Where</label><input id="loc" placeholder="Pecos Park" maxlength="60"></div></div>
+      <label for="host">Your name</label><input id="host" placeholder="Organizer" maxlength="40" value="${esc(store.get("pb1.run.name") || "")}">
+      <label for="pin">Organizer PIN (4–8 digits)</label>
       <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="Only organizers use this">
       <p class="small muted" style="margin:6px 0 0">You and any co-organizer use this PIN to run the event. Players never need it.</p>
       <button class="btn" id="go">Create event</button>
-      <p class="small muted" id="note"></p>
-      <p class="small" style="text-align:center"><a href="#" id="cancel">Cancel</a></p>
+      <p class="small muted" id="note" role="alert"></p></section>
+      <p class="small" style="text-align:center;margin-bottom:0"><a href="#" id="cancel">Cancel</a></p>
     </div>`;
+  const step = n => { document.querySelectorAll("[data-pane]").forEach(x => { x.hidden = +x.dataset.pane !== n; }); document.querySelectorAll("#steps button").forEach((b, i) => { b.classList.toggle("on", i <= n); b.setAttribute("aria-current", i === n ? "step" : "false"); }); };
+  step(0); $("app").querySelectorAll("[data-step]").forEach(b => b.onclick = () => { step(+b.dataset.step); window.scrollTo(0, 0); });
   // The courts: change the first and the rest follow it, until you've typed your own.
   let nums = [1, 2], own = false, wanted = 2;
   const drawCourts = () => {
     const n = Math.max(1, Math.min(20, +$("courts").value || 1));
     while (nums.length < n) nums.push(Math.max(...nums) + 1);
-    $("cts").innerHTML = nums.slice(0, n).map((c, i) => `<label class="ct"><small>COURT</small><input data-i="${i}" inputmode="numeric" maxlength="2" value="${c}" aria-label="Court number" enterkeyhint="done"></label>`).join("");
+    $("cts").innerHTML = nums.slice(0, n).map((c, i) => `<label class="ct"><small>Court</small><input data-i="${i}" inputmode="numeric" maxlength="2" value="${c}" aria-label="Court number" enterkeyhint="done"></label>`).join("");
   };
   $("cts").onchange = e => {
     const i = +e.target.dataset.i, v = +e.target.value;
@@ -636,7 +640,7 @@ function createScreen(pre) {
     const lines = $("players").value.split("\n").map(s => s.trim()).filter(Boolean);
     const pin = $("pin").value.trim();
     const courts = Math.max(1, Math.min(20, +$("courts").value || 1)), courtNums = nums.slice(0, courts), firstCourt = Math.min(...courtNums), rounds = Math.max(1, Math.min(20, +$("rounds").value || 7));
-    const note = t => { $("note").innerHTML = `<span class="warn">${esc(t)}</span>`; };
+    const note = t => { $("note").innerHTML = `<span class="warn">${esc(t)}</span>`; if (/names|at least|up to 64/.test(t)) { step(1); toast(t); } };
     if (!/^\d{4,8}$/.test(pin)) return note("Pick a PIN of 4 to 8 digits.");
     let players = [], teams = [];
     // The same person keeps the same id from event to event (never twice in one).
@@ -775,6 +779,7 @@ function render() {
   const body = { courts: courtsTab, players: playersTab, standings: standingsTab, more: moreTab }[tab]();
   const keep = document.activeElement?.id;
   $("app").innerHTML = head + body;
+  if (tab === "more") foldMore();
   wire();
   if (keep && $(keep)) $(keep).focus();
   if (tab === "standings") show?.race("r" + EV.slice(0, 8), document.querySelectorAll("#app tr"));
@@ -802,12 +807,12 @@ function courtsTab() {
   const byes = r.matches.filter(m => m.bye).flatMap(m => m.a);
   const reported = mid => scoreRows.filter(s => String(s.match).toUpperCase() === mid).slice(-1)[0];
   // A name in a game that isn't over is a button: tap it to swap that player.
-  const swaps = isWeb() && !ev.finished && window.Playoff, side = (m, t) => swaps && !isDone(m) ? (fmt().teams ? `<button class="nm" data-swap="${esc(m.id)}" data-who="${esc(t.join())}">${esc(team(t))}</button>` : t.map(x => `<button class="nm" data-swap="${esc(m.id)}" data-who="${esc(x)}">${esc(nm(x))}</button>`).join(" & ")) : esc(team(t));
+  const swaps = isWeb() && !ev.finished && window.Playoff, side = (m, t) => swaps && !isDone(m) ? (fmt().teams ? `<button class="nm" data-swap="${esc(m.id)}" data-who="${esc(t.join())}">${esc(team(t))}</button>` : t.map(x => `<button class="nm" data-swap="${esc(m.id)}" data-who="${esc(x)}">${esc(nm(x))}</button>`).join(" & ")) : t.map(x => `<span class="pn">${esc(nm(x))}</span>`).join(" & ");
   const games = playable(r).sort((x, y) => x.court - y.court).map(m => {
     const fin = isDone(m), rep = reported(m.id);
     const aw = fin && m.sa > m.sb, bw = fin && m.sb > m.sa;
     return `<div class="match ${r.playoff && !m.extra ? "cup" : ""} ${fin ? "done" : ""}">
-      <label class="ct"><small>COURT</small><input data-court="${esc(m.id)}" id="c-${m.id}" inputmode="numeric" maxlength="2" value="${esc(m.court)}" aria-label="Court number" enterkeyhint="done"></label>
+      <label class="ct"><small>Court</small><input data-court="${esc(m.id)}" id="c-${m.id}" inputmode="numeric" maxlength="2" value="${esc(m.court)}" aria-label="Court number" enterkeyhint="done"></label>
       <div class="teams">
         <div class="t ${aw ? "win" : ""}">${side(m, m.a)}${r.playoff && !m.bronze && !m.extra ? Next.pips(ev, r, m.a) : ""}</div><input id="a-${m.id}" inputmode="numeric" maxlength="2" value="${m.sa ?? ""}" placeholder="–">
         <div class="t ${bw ? "win" : ""}">${side(m, m.b)}${r.playoff && !m.bronze && !m.extra ? Next.pips(ev, r, m.b) : ""}</div><input id="b-${m.id}" inputmode="numeric" maxlength="2" value="${m.sb ?? ""}" placeholder="–">
@@ -820,14 +825,13 @@ function courtsTab() {
       ${done ? `<span class="pill lime">Done</span>` : i === cur ? `<span class="pill">Now</span>` : `<span class="pill">${i < cur ? "Earlier" : "Up next"}</span>`}</div>
       ${control}
       ${isWeb() && !ev.finished && window.Next && ev.rounds.length > 1 ? `<div class="row small" style="margin-top:12px;gap:12px"><span class="muted">${ev.auto === false ? "You send each round yourself." : "After the last score, the next round goes to every phone by itself."}</span><button class="btn ghost sm" id="auto" style="flex:none" aria-pressed="${ev.auto !== false}">Auto-send: ${ev.auto === false ? "Off" : "On"}</button></div>` : ""}</div>
-    ${games}
+    <div class="games">${games}</div>
     <p class="small muted" style="margin:4px 2px 10px">Wrong court? Tap its number.${swaps && !done ? " Wrong player? Tap a name to swap." : ""}</p>
     ${byes.length ? `<p class="small muted">${isBracket() ? "Byes, straight to the next round" : "Sitting out"}: ${esc((isBracket() ? r.matches.filter(m => m.bye).map(m => team(m.a)) : byes.map(nm)).join(", "))}</p>` : ""}
-    ${isWeb() && !ev.finished && window.Assist ? `<button class="btn ghost" id="assist"><span style="color:var(--lime)">✦</span> Change the event</button><p class="small muted" style="margin:6px 2px 12px">Say it in your words: "${esc(nm(ev.players[0].id).split(" ")[0])} ${isBracket() ? "can't make it, Pat is taking the spot" : "has to leave after round 3"}" or "12 minute games."</p>` : ""}
-    <button class="btn ghost" id="sharewatch">Share a link to watch live</button>
-    <div class="row" style="margin-top:12px"><button class="btn ghost sm" id="shift">Change court numbers</button>
-      ${isWeb() && !ev.finished && !fmt().ladder && !isBracket() && ev.format !== "league" && !po ? `<button class="btn ghost sm" id="more">Add a round</button>` : ""}</div>
-    ${canPo && !(allDone && !po) && !cup?.winner ? `<button class="btn ghost" id="playoff">🏆 ${po ? "Change the playoffs" : "Add playoffs"}</button>` : ""}
+    <div class="acts">${isWeb() && !ev.finished && window.Assist ? `<button class="btn ghost sm" id="assist"><span style="color:var(--lime);margin-right:6px">✦</span> Change the event</button>` : ""}
+      <button class="btn ghost sm" id="sharewatch">Share live link</button><button class="btn ghost sm" id="shift">Court numbers</button>
+      ${isWeb() && !ev.finished && !fmt().ladder && !isBracket() && ev.format !== "league" && !po ? `<button class="btn ghost sm" id="more">Add a round</button>` : ""}
+      ${canPo && !(allDone && !po) && !cup?.winner ? `<button class="btn ghost sm" id="playoff">🏆 ${po ? "Change the playoffs" : "Add playoffs"}</button>` : ""}</div>
     ${allDone && isWeb() && !ev.finished ? `<div class="card">
         ${po ? "" : fmt().ladder ? `<p style="margin:0">Round ${ev.rounds.length} is in. Winners move up, losers move down.</p><button class="btn" id="nextladder">Make Round ${ev.rounds.length + 1}</button>`
           : ev.format === "league" ? `<p style="margin:0">This week is done. 🎉 Standings carry over to next week.</p><button class="btn" id="nextweek">Start next week</button>`
@@ -853,7 +857,7 @@ function playersTab() {
       <div class="row" style="margin-top:8px"><input id="newp" placeholder="Name" maxlength="40"><button class="btn sm" id="addp">Add</button></div>
       <p class="small muted" style="margin-bottom:0">${ev.format === "league" ? "They'll be in next week's rounds." : fmt().ladder ? "They'll come in on the bottom court when a spot opens." : "They'll be in the rounds you add next."}</p></div>` : ""}
     <div class="card plain"><div class="row"><div class="cond">Checked in</div><span class="pill lime">${ids.size} of ${ev.players.length}</span></div>
-      <table>${ev.players.map(p => `<tr><td>${esc(p.name)}</td><td class="r">${ids.has(p.id) ? `<span class="ok cond">✓ Here</span>` : `<span class="muted small">Not yet</span>`}</td></tr>`).join("")}</table>
+      <div class="here">${ev.players.map(p => `<span class="${ids.has(p.id) ? "in" : ""}">${esc(p.name)}${ids.has(p.id) ? `<b aria-label="here">✓</b>` : ""}</span>`).join("")}</div>
     </div>`;
 }
 
@@ -900,6 +904,9 @@ function moreTab() {
     <p class="small muted" style="text-align:center"><a href="run.html" id="leave">All events</a>${show ? ` · <a href="#" id="showset">Turn ${show.on() ? "off" : "on"} animations</a>` : ""}</p>`;
 }
 
+// More: each part folds away until you tap it, and stays the way you left it.
+const openParts = new Set();
+function foldMore() { document.querySelectorAll("#app > .card.plain").forEach(c => { const h = c.firstElementChild; if (!h?.classList.contains("cond") || c.children.length < 2) return; const d = document.createElement("details"), s = document.createElement("summary"), k = h.textContent; d.className = c.className; s.className = "cond"; s.textContent = k; d.append(s, ...[...c.childNodes].filter(x => x !== h)); d.open = openParts.has(k); d.ontoggle = () => d.open ? openParts.add(k) : openParts.delete(k); c.replaceWith(d); }); }
 function wire() {
   clearInterval(clockTimer);
   if ($("rounds")) $("rounds").onclick = e => { const b = e.target.closest("button"); if (b) { viewRound = +b.dataset.i; render(); } };
@@ -1048,7 +1055,7 @@ function courtSheet() {
   sheet.innerHTML = `<div class="card" style="width:100%;max-width:460px;margin:0">
       <div class="cond" style="font-size:20px">Court numbers</div>
       <p class="small muted">${web ? "Tap a number and type the new one. Changes every game that isn't finished." : "Type the first court. The others move with it."}</p>
-      <div class="cts">${(web ? nums : nums.slice(0, 1)).map(n => `<label class="ct"><small>COURT</small><input data-old="${n}" inputmode="numeric" maxlength="2" value="${n}" aria-label="Court number" enterkeyhint="done"></label>`).join("")}</div>
+      <div class="cts">${(web ? nums : nums.slice(0, 1)).map(n => `<label class="ct"><small>Court</small><input data-old="${n}" inputmode="numeric" maxlength="2" value="${n}" aria-label="Court number" enterkeyhint="done"></label>`).join("")}</div>
       <button class="btn" id="cok">Save</button><button class="btn ghost" id="cno">Cancel</button></div>`;
   document.body.appendChild(sheet);
   $("cno").onclick = () => sheet.remove();
@@ -1215,10 +1222,10 @@ function tryIt() {
   };
   // Whose turn it is, what to say, and a button when there's one that helps.
   const plan = () => {
-    if (!ev) return { n: 1, on: "org", say: "This is where you set up an event. It's filled in for you. Change anything you like, then tap Create event at the bottom." };
+    if (!ev) return { n: 1, on: "org", say: "This is where you set up an event. It's filled in for you. Look through the three steps, then tap Create event at the end." };
     if (!checked().length) return { n: 2, on: "phone", say: "Now you're a player. You scanned the organizer's code and this page opened. Pick a name, then tap Check in.", wait: "Players scan this code to check in. See how that looks to them." };
     if (!ev.rounds[0].sent) return { n: 3, on: "org", say: "People are checking in. Open Courts at the bottom, then tap Send Round 1 pairings.", wait: "Players wait here until you send the round. Go back and send it." };
-    if (!sentIn()) return { n: 4, on: "phone", say: "Here's your court and who you're with. Tap Keep score, add points with +1, then save and send the score.", wait: "The round is on everyone's phone. See what they got." };
+    if (!sentIn()) return { n: 4, on: "phone", say: "Here's your court and who you're with. Tap Keep score, tap a side each time they score, then save and send it.", wait: "The round is on everyone's phone. See what they got." };
     if (!looked) return { n: 5, on: "org", tab: "courts", say: "There's the score, straight from the player's phone. Wrong court? Tap a court number and type a new one.", wait: "Your score went to the organizer. See it come in.", acts: [["Next", () => { looked = true; }]] };
     if (!ev.rounds.every(r => playable(r).every(isDone))) return { n: 6, on: "org", say: "You can type scores in too. After the last score, the next round goes to every phone by itself. Look around as long as you like, or skip to the end.", wait: "Go back to the organizer to finish the event.", acts: [["Fill in the rest", fill]] };
     if (!ev.finished) return { n: 7, on: "org", tab: "courts", say: "Every game has a score. Scroll down and tap Mark finished and send the recap.", wait: "Go back to the organizer to finish the event." };

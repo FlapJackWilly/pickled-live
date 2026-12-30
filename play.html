@@ -5,7 +5,7 @@
 <script>if(location.protocol==="http:"&&/(^|\.)playpb1\.com$/.test(location.hostname))location.replace("https://playpb1.com"+location.pathname+location.search+location.hash)</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>PB1 · Play</title>
-<meta name="theme-color" content="#0b0b0e">
+<meta name="theme-color" content="#04060f">
 <meta name="description" content="Check in to a pickleball event: your court, your partner, the clock, and keeping score, right in your browser.">
 <meta property="og:title" content="Check in · PB1">
 <meta property="og:description" content="Tap to check in: get your court and partner every round and keep score on your phone.">
@@ -86,6 +86,7 @@
   .lightbox img { max-width:100%; max-height:100%; border-radius:var(--r4,4px); }
 </style>
 <link rel="stylesheet" href="looks.css?v=2">
+<link rel="stylesheet" href="skin.css?v=1">
 <script src="looks.js?v=1"></script>
 </head>
 <body>
@@ -98,6 +99,7 @@
 <script src="bracket.js?v=2"></script>
 <script src="next.js?v=7"></script>
 <script src="show.js?v=3"></script>
+<script src="arena.js?v=1"></script>
 <script>
 (() => {
   const params = new URLSearchParams(location.search);
@@ -318,6 +320,7 @@ function tapped() {
 
 // ── Screens ───────────────────────────────────────────────────────────────────
 function pickName(selected) {
+  document.body.classList.remove("scoring");
   $("tag").textContent = "Check in";
   const r = roster;
   $("app").innerHTML = `
@@ -363,15 +366,12 @@ function home() {
             <p class="muted">Hang tight. Your court and partner show up here as soon as the organizer sends the round.</p></div>`;
   } else {
     const partners = c.partners?.length ? `You &amp; ${esc(c.partners.join(" & "))}` : "You";
-    body = `<div class="card ${c.playoff ? "cup" : ""}">
-      <div class="cond small ${c.playoff ? "goldtext" : ""}" style="color:var(--lime)">${c.playoff ? "🏆 " : ""}${c.final ? "Your last game" : "You're up"} · ${esc(c.second ? "Second game" : c.round)}</div>
-      <div class="court" style="margin-top:8px">
-        <div class="num disp"><small>COURT</small><span>${esc(c.court)}</span></div>
-        <div class="who">${partners}<span class="vs">vs</span>${esc(c.opponents.join(" & "))}</div>
-      </div>
-      <div id="clock"></div>
+    body = `<div class="card mycourt ${c.playoff ? "cup" : ""}">
+      <div class="up"><div class="r">${c.playoff ? "🏆 " : ""}${esc(c.second ? "Second game" : c.round)}, ${c.final ? "your last game" : "you're up"}</div><div class="disp big">Court ${esc(c.court)}</div></div>
+      <div class="floor" role="img" aria-label="${partners.replace(/&amp;/g, "and")} against ${esc(c.opponents.join(" and "))}"><div>${c.opponents.map(n => `<span>${esc(n)}</span>`).join("")}</div><div>${["You", ...(c.partners || [])].map((n, i) => `<span class="${i ? "" : "me"}">${esc(n)}</span>`).join("")}</div></div>
+      <div class="foot"><div id="clock"></div>
       ${c.final ? `<p class="ok cond">Final: ${esc(c.final)} ✓</p>` : store.get(`pickled.sent.${c.id}`) ? `<p class="ok cond">Score sent ✓</p>` : `<button class="btn" id="score">Keep score</button>`}
-    </div>`;
+    </div></div>`;
   }
   // A bracket: where you stand, and the whole picture.
   const brk = webState && window.Bracket && Bracket.is(webState), full = t => t.map(i => (webState.players.find(p => p.id === i)?.name || "?").split(" ")[0]).join(" & "), st8 = brk && c && !report ? Bracket.where(webState, me.id, full) : null;
@@ -429,11 +429,11 @@ function tick(ends) {
 
 // Keeping score: your team on the left, theirs on the right. Kept on this phone until it's sent.
 function scoreboard() {
-  const c = call; if (!c) return home();
+  const c = call; if (!c) return home(); window.scrollTo(0, 0);
   const key = `pickled.score.${c.id}`;
   const s = store.get(key) || { mine: 0, theirs: 0 };
   const ends = c.endsAt != null ? appDate(c.endsAt) : null;
-  keepAwake(true);
+  keepAwake(true); document.body.classList.add("scoring");
   // The show: a run of three sets a side on fire, and one point from winning the lights go down.
   const target = c.target || webState?.target || 11, by = c.winBy || webState?.winBy || 2;
   const over = () => Math.max(s.mine, s.theirs) >= target && Math.abs(s.mine - s.theirs) >= by;
@@ -457,23 +457,21 @@ function scoreboard() {
   const draw = () => {
     const up = ends && ends <= Date.now();
     $("app").innerHTML = `
-      <div class="card ${c.playoff ? "cup" : ""}">
-        <div class="row"><div class="cond small ${c.playoff ? "goldtext" : "muted"}">${c.playoff ? "🏆 " : ""}${esc(c.round)} · Court ${esc(c.court)}</div><a href="#" id="back" class="small">Back</a></div>
-        <div id="clock"></div>
+      <div class="sc">
+        <div class="top"><a href="#" id="back">Back</a><span>${c.playoff ? "🏆 " : ""}${esc(c.round)}, court ${esc(c.court)}</span></div>
         <div class="board" data-board>
           <div class="side me"><div class="names">${esc(["You", ...(c.partners || [])].join(" & "))}</div>
-            <input class="score disp" id="in-mine" data-t="mine" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" enterkeyhint="next" autocomplete="off" aria-label="Your score" value="${s.mine}"><button class="plus" data-t="mine">+1</button><button class="minus" data-m="mine">−1</button></div>
+            <input class="score disp" id="in-mine" data-t="mine" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" enterkeyhint="next" autocomplete="off" aria-label="Your score" value="${s.mine}"><button class="plus" data-t="mine" aria-label="Point for you">+1</button><div class="tools"><button class="minus" data-m="mine" aria-label="Take one off">−1</button><button data-type="mine">Type it</button></div></div>
           <div class="side them"><div class="names">${esc(c.opponents.join(" & "))}</div>
-            <input class="score disp" id="in-theirs" data-t="theirs" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" enterkeyhint="done" autocomplete="off" aria-label="Their score" value="${s.theirs}"><button class="plus" data-t="theirs">+1</button><button class="minus" data-m="theirs">−1</button></div>
+            <input class="score disp" id="in-theirs" data-t="theirs" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" enterkeyhint="done" autocomplete="off" aria-label="Their score" value="${s.theirs}"><button class="plus" data-t="theirs" aria-label="Point for them">+1</button><div class="tools"><button class="minus" data-m="theirs" aria-label="Take one off">−1</button><button data-type="theirs">Type it</button></div></div>
         </div>
-        <p class="small muted tapnote">Tap a score to type it, or use +1 as you play.</p>
-        ${up ? `<div class="banner">TIME! Next point wins</div>` : ""}
-        <button class="btn ${s.mine === s.theirs ? "dim" : ""}" id="save">Save ${s.mine}–${s.theirs}</button>
-        <p class="small muted" id="savenote">The score goes straight to the event when you save.</p>
+        <div id="clock"></div>
+        <div class="bot"><p id="savenote" role="status">${s.mine + s.theirs ? "" : "Tap a side when they score"}</p><button class="btn ${s.mine === s.theirs ? "dim" : ""}" id="save">Save ${s.mine}–${s.theirs}</button></div>
       </div>`;
+    document.querySelectorAll("[data-type]").forEach(b => b.onclick = () => $(`in-${b.dataset.type}`).focus());
     if (ends) tick(ends);
     mood(); tell();
-    $("back").onclick = e => { e.preventDefault(); keepAwake(false); show?.board(null); home(); };
+    $("back").onclick = e => { e.preventDefault(); keepAwake(false); document.body.classList.remove("scoring"); show?.board(null); home(); };
     document.querySelectorAll(".plus").forEach(b => b.onclick = () => {
       s[b.dataset.t]++; s.run = { side: b.dataset.t, n: (s.run?.side === b.dataset.t ? s.run.n : 0) + 1 };
       store.set(key, s); buzz && navigator.vibrate && navigator.vibrate(30);
@@ -530,7 +528,7 @@ function scoreboard() {
     $("save").disabled = true; $("save").textContent = "Sending…";
     const ok = await sb({ event: EVENT.toLowerCase(), kind: "score", player: me.id.toLowerCase(), match: c.id.toLowerCase(),
                           payload: { mine: s.mine, theirs: s.theirs, by: me.name, at: new Date().toISOString() } });
-    if (ok) { store.set(`pickled.sent.${c.id}`, true); keepAwake(false); home(); buzz();
+    if (ok) { store.set(`pickled.sent.${c.id}`, true); keepAwake(false); document.body.classList.remove("scoring"); home(); buzz();
               show?.board(null); show?.finish({ won: s.mine > s.theirs, mine: s.mine, theirs: s.theirs, us: ["You", ...(c.partners || [])].join(" & "), them: c.opponents.join(" & ") }); }
     else { $("save").disabled = false; $("save").textContent = `Save ${s.mine}–${s.theirs}`;
            $("savenote").innerHTML = `<span style="color:var(--wn,#ff8a65)">Couldn't send. Check your connection and tap Save again.</span>`; }
@@ -577,7 +575,7 @@ async function poll() {
           home();
           // A new court number or the clock starting gets a small moment.
           // (home() plays the big one.)
-          if (!isNew && was?.court !== newest.court) show?.flip(document.querySelector(".court .num"));
+          if (!isNew && was?.court !== newest.court) show?.flip(document.querySelector(".mycourt .big"));
           else if (!isNew && was && was.endsAt == null && newest.endsAt != null) show?.slam("Play!", { small: "The clock is running" });
         }
       }
@@ -602,6 +600,7 @@ const findPlayer = id => (report?.players || []).find(p => String(p.id).toUpperC
 const fmtDate = d => appDate(d)?.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" }) || "";
 
 function recap(pickId) {
+  document.body.classList.remove("scoring");
   const r = report; if (!r) return;
   clearInterval(timer); keepAwake(false);
   $("tag").textContent = "Recap";

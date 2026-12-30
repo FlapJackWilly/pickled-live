@@ -1,0 +1,52 @@
+// The front page. New here: a few panels to swipe. Been here before: your arena, with what's next on the big screen.
+(() => {
+"use strict";
+const $ = s => document.querySelector(s), SB = "https://lhqyeqlmogpqvdndotvh.supabase.co", KEY = "sb_publishable_CqwOb4vFyk22eywrsTlcaw_pn98UJFZ", get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])), first = n => String(n || "?").trim().split(/\s+/)[0];
+const acct = get("pb1.account"), box = get("pb1.items"), items = acct && box?.who === acct.id ? Object.values(box.all || {}) : [], runs = [...(get("pb1.run.events") || []), ...(acct ? get("pb1.my.events") || [] : [])].filter((x, i, l) => x?.id && l.findIndex(y => y.id === x.id) === i).sort((a, b) => (b.at || 0) - (a.at || 0));
+const checked = (() => { const o = []; try { for (const k of Object.keys(localStorage)) { const m = k.match(/^pickled\.checkin\.([0-9A-F-]{36})$/i), v = m && get(k); if (v?.id) o.push({ id: m[1], me: v }); } } catch {} return o; })();
+const back = !!(acct || runs.length || checked.length || get("pb1.quick.last")), page = $(back ? "#me" : "#hi"); page.hidden = false;
+
+// The big screen in the picture, wherever the window puts it.
+function fit() {
+  const w = innerWidth, h = page.clientHeight, r = document.documentElement.style, wide = w >= 900 && w >= h; let W = Math.min(w, h * .75), t;
+  if (wide && back) { const u = Math.max(w / 1440, Math.min(h / 800, (h - 300) / 405)); r.setProperty("--u", `${u}px`); t = Math.max(92, Math.min(141 * u, h - 405 * u - Math.max(120, Math.min(172, h * .2)) - 62)); } else { if (wide) W = Math.min(w * .54, h); t = back ? Math.max(118, Math.min(W * .4077, h * .19)) : wide ? h * .24 : Math.max(76, Math.min(W * .178, 120)); }
+  r.setProperty("--w", `${W}px`); r.setProperty("--t", `${Math.round(t)}px`); if (back && !wide) { page.classList.remove("short", "tiny"); const low = $("#me .low"), top = t + W * .5 + 34, room = () => low.getBoundingClientRect().top - page.getBoundingClientRect().top >= top; if (!room()) page.classList.add("short"); if (!room()) page.classList.add("tiny"); }
+}
+addEventListener("resize", fit);
+function rail(r, d) { const n = r.children.length, now = () => Math.round(r.scrollLeft / Math.max(1, r.clientWidth)), draw = () => { d.innerHTML = n > 1 ? [...r.children].map((_, i) => `<i class="${i === now() ? "on" : ""}"></i>`).join("") : ""; }; let was = 0; r.onscroll = () => { if (now() !== was) { was = now(); draw(); } }; r.onkeydown = e => { const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (k) { e.preventDefault(); r.scrollTo({ left: (now() + k) * r.clientWidth, behavior: "smooth" }); } }; draw(); }
+
+// ── Sheets ──
+const open = d => d.showModal(); document.addEventListener("click", e => { const t = e.target; if (t.closest("[data-join]")) { open($("#join")); $("#jc").focus(); } if (t.closest("[data-more]")) open($("#more")); if (t.closest("[data-tour]")) { $("#more").close(); open($("#tourd")); } if (t.closest("[data-x]")) t.closest("dialog").close(); if (t.closest("[data-walk]")) walk(t.closest("[data-walk]")); if (t.tagName === "DIALOG" && t.id !== "tourd") t.close(); }); $("#jx").onclick = () => $("#join").close();
+$("#jf").onsubmit = e => { e.preventDefault(); const v = $("#jc").value.trim(), m = v.match(/(?:^|[^0-9a-f])([0-9a-f]{8})(?![0-9a-f])/i); if (m) { location.href = `play.html?e=${m[1].toLowerCase()}`; return; } $("#je").hidden = false; $("#je").textContent = "That doesn't look like an event code. It's the 8 letters and numbers at the end of the organizer's link."; };
+const script = s => new Promise((ok, no) => { const x = document.createElement("script"); x.src = s; x.onload = ok; x.onerror = no; document.head.appendChild(x); });
+async function walk(b) { b.disabled = true; try { if (!window.Show) { await script("show.js?v=3"); await script("arena.js?v=1"); } window.Show.set(true); window.Show.final({ title: "The final", sub: "Winner takes the day", us: "Maya & Dev", them: "Sam & Rosa", court: 1, small: "To 11, win by 2" }); } catch { b.textContent = "Didn't load. Try again"; } b.disabled = false; }
+
+if (!back) { fit(); rail($("#hr"), $("#hd")); return; }
+
+// ── Home ──
+{ const s = document.createElement("script"); s.src = "skin.js?v=1"; s.dataset.at = "home"; document.body.appendChild(s); }
+const mes = items.filter(i => i.kind === "me"), mine = new Set(mes.map(i => i.id)), name = (mes.find(i => i.src === "app") || mes[0])?.data.name || checked[0]?.me.name || get("pb1.run.name") || "", who = first(name); if (name) { $("#av").textContent = who[0].toUpperCase(); $("#hey").textContent = `Ready when you are, ${who}`; }
+const games = items.filter(i => i.kind === "game" && i.data?.a && i.data?.s?.length).map(i => ({ at: i.data.date * 1000, side: i.data.a.some(p => mine.has(p.id)) ? 0 : i.data.b?.some(p => mine.has(p.id)) ? 1 : -1, s: i.data.s })).filter(g => g.side >= 0).sort((a, b) => b.at - a.at), won = g => g.s.filter(x => x[g.side] > x[1 - g.side]).length * 2 > g.s.length;
+const when = d => { const t = new Date(d), n = new Date(), day = x => new Date(x).setHours(0, 0, 0, 0), k = Math.round((day(t) - day(n)) / 864e5), c = t.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); return k === 0 ? `${t.getHours() >= 17 ? "Tonight" : "Today"}, ${c}` : k === 1 ? `Tomorrow, ${c}` : k === -1 ? "Yesterday" : t.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }); };
+const slide = (c, s, t, l, a, u) => `<article class="card1 ${c}"><div><div class="s">${esc(s)}</div><div class="d tt">${esc(t)}</div></div><div class="ft"><span>${esc(l)}</span>${a ? `<a href="${esc(u)}">${esc(a)}</a>` : ""}</div></article>`;
+let live = [];
+function draw() {
+  const S = []; for (const e of live) { const p = e.st, r = p.rounds?.filter(r => r.sent).pop(), n = p.players?.length || 0; S.push(slide("", p.finished ? `${when(p.date)}, finished` : r ? `Live now, ${r.title}` : `${when(p.date)}${p.location ? ", " + p.location : ""}`, p.name, `${n} players`, e.run ? "Open" : "My court", e.run ? `run.html?e=${e.id.slice(0, 8).toLowerCase()}` : `play.html?e=${e.id.slice(0, 8).toLowerCase()}`)); }
+  const next = items.filter(i => i.kind === "event" && !i.data.done && i.data.date * 1000 > Date.now() - 216e5).sort((a, b) => a.data.date - b.data.date)[0]; if (next && !live.some(e => e.st.name === next.data.name)) S.push(slide("", `${when(next.data.date * 1000)}${next.data.loc ? ", " + next.data.loc : ""}`, next.data.name, "From your app", "", ""));
+  if (!S.length) S.push(slide("", "Nothing on yet", "Get a game going", "Round robin, ladder or bracket", "Start", "run.html"));
+  const wk = games.filter(g => g.at > Date.now() - 7 * 864e5), w = wk.filter(won).length; if (games.length) S.push(slide("week", wk.length ? "Your last 7 days" : "Your record", wk.length ? `${w} won, ${wk.length - w} lost` : `${games.filter(won).length} won, ${games.length - games.filter(won).length} lost`, wk.length ? "Keep it going" : "Play one this week", "Play", "quick.html"));
+  S.push(`<article class="card1 film"><span></span><div class="ft"><span>Film Room (beta): watch and draw together</span><a href="film.html">Open</a></div></article>`); const r = $("#mr"), at = r.scrollLeft; r.innerHTML = S.join(""); r.scrollLeft = at; rail(r, $("#md"));
+  const e = live.find(x => !x.st.finished) || live[0], L = $("#line"); if (e && e.st.players?.length) { const P = e.st.players, inn = e.in || new Set(), show = P.length > 11 ? P.slice(0, 10) : P.slice(0, 11), u = `${location.origin}${location.pathname.replace(/[^/]*$/, "")}?${e.id.slice(0, 8).toLowerCase()}`; L.hidden = false; L.innerHTML = `<div class="hd"><h2>${e.st.finished ? "Who played" : "The lineup"}</h2><span>${inn.size ? `${inn.size} of ${P.length} here` : `${P.length} players`}</span></div><div class="ps">${show.map(p => `<span class="${inn.has(String(p.id).toUpperCase()) ? "in" : ""}"><span class="ava">${esc(first(p.name)[0]?.toUpperCase())}</span><small>${esc(first(p.name))}</small></span>`).join("")}${P.length > 11 ? `<span><span class="ava" style="background:#232c5c;color:#fff">+${P.length - 10}</span><small>More</small></span>` : ""}<button id="inv"><span class="ava add">+</span><small>Invite</small></button></div>`; $("#inv").onclick = async () => { try { if (navigator.share) return await navigator.share({ url: u, title: `Check in: ${e.st.name}` }); await navigator.clipboard.writeText(u); $("#inv small").textContent = "Copied"; } catch (x) { if (x?.name !== "AbortError") prompt("Copy this link:", u); } }; }
+  else { const h = items.filter(i => i.kind === "homie").slice(0, 11); if (h.length) { L.hidden = false; L.innerHTML = `<div class="hd"><h2>Your homies</h2><a href="my.html">See all</a></div><div class="ps">${h.map(p => `<span><span class="ava">${esc(first(p.data.name)[0]?.toUpperCase())}</span><small>${esc(first(p.data.name))}</small></span>`).join("")}</div>`; } else L.hidden = true; }
+  fit();
+}
+draw();
+const feed = q => fetch(`${SB}/rest/v1/web_feed?${q}`, { headers: { apikey: KEY } }).then(r => r.ok ? r.json() : []).catch(() => []);
+(async () => {
+  const want = [...runs.slice(0, 3).map(x => ({ id: String(x.id), run: true })), ...checked.map(x => ({ id: x.id }))].filter((x, i, l) => l.findIndex(y => y.id.toLowerCase() === x.id.toLowerCase()) === i).slice(0, 6);
+  const got = await Promise.all(want.map(async x => { const id = x.id.toLowerCase(), [a] = await feed(`event=eq.${id}&kind=eq.event&select=payload&order=created_at.desc&limit=1`); return a?.payload?.name && a.payload.players ? { ...x, st: a.payload } : null; }));
+  // What's on or coming up first, then the last one played.
+  const day = 864e5, t = e => new Date(e.st.date).getTime() || 0, on = got.filter(e => e && !e.st.finished && t(e) > Date.now() - day).sort((a, b) => t(a) - t(b)), done = got.filter(e => e && !on.includes(e)).sort((a, b) => t(b) - t(a)); live = [...on, ...done].slice(0, on.length ? Math.min(3, on.length) : 1); if (!live.length) return;
+  const e = live[0]; if (!e.st.finished) e.in = new Set((await feed(`event=eq.${e.id.toLowerCase()}&kind=eq.checkin&select=player,created_at&order=created_at.asc`)).filter(r => !e.st.restarted || r.created_at > e.st.restarted).map(r => String(r.player).toUpperCase())); if (!e.st.finished && who) $("#hey").textContent = new Date(e.st.date).toDateString() === new Date().toDateString() ? `You're on today, ${who}` : `Next up, ${who}`; draw();
+})();
+})();

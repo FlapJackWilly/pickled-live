@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <title>PB1 · Your account</title>
-<meta name="theme-color" content="#0b0b0e">
+<meta name="theme-color" content="#04060f">
 <meta name="description" content="Sign in to PB1, see the plans, or use a personal code.">
 <meta property="og:title" content="Your PB1 account">
 <meta property="og:description" content="Sign in with your email. No password.">
@@ -69,6 +69,7 @@
   @media (min-width:760px) { main:has(.plans) { max-width:940px; } #app > .card:not(#plans), #app > .now { max-width:720px; margin-left:auto; margin-right:auto; } .plans { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; } }
 </style>
 <link rel="stylesheet" href="looks.css?v=2">
+<link rel="stylesheet" href="skin.css?v=1">
 <script src="looks.js?v=1"></script>
 </head>
 <body>
@@ -196,5 +197,6 @@ if (FILM && A.on && !code) location.replace(FILM); else if (NEXT === "run" && A.
 })();
 })();
 </script>
+<script src="skin.js?v=1" data-at="my"></script>
 </body>
 </html>
