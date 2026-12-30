@@ -12,7 +12,7 @@ function rounds(s, t) {
     return plan.map(r => ({ ...strip(r), id: t.uid(), sent: false, startedAt: null, extra: 0, matches: r.matches.map(m => ({ id: t.uid(), court: m.court, a: [...m.a], b: [...(m.b || [])], ...(m.bye ? { bye: true } : { sa: null, sb: null }) })) }));
   return s.format === "league" ? t.week({ ...s, rounds: [] }, ids, count) : t.build({ format: s.format, ids, teams: s.teams, courts: s.courts, firstCourt: s.firstCourt, courtNums: s.courtNums, rounds: count });
 }
-function apply(s, mark, t) { s.rounds = rounds(s, t); s.finished = false; s.restarted = mark; delete s.table; return s; }
+function apply(s, mark, t) { s.rounds = rounds(s, t); s.finished = false; s.restarted = mark; delete s.table; delete s.here; return s; }
 
 function ask({ ev, esc, checked, onYes, onCopy }) {
   const games = ev.rounds.flatMap(r => r.matches.filter(m => !m.bye && m.sa != null && m.sb != null)).length, n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
