@@ -53,8 +53,6 @@
        <div class="team b">${esc(g.b)}</div>
        <a class="btn" href="${app}">Send score in PB1</a>
        <div class="or">No PB1? Just reply to the text:<br><code>C${esc(g.c)} 11-7</code> (${esc(g.a.split(" & ")[0])}'s team first)</div>`;
-    // Try the app right away; if it isn't installed, the page stays.
-    setTimeout(() => { location.href = app; }, 300);
   } catch (e) { /* keep the fallback message */ }
 </script>
 </body>

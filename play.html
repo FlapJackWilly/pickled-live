@@ -84,6 +84,7 @@
   .sheetbox .btn { margin-top:10px; }
   .lightbox { position:fixed; inset:0; background:rgba(0,0,0,.92); display:flex; align-items:center; justify-content:center; z-index:9; padding:16px; }
   .lightbox img { max-width:100%; max-height:100%; border-radius:var(--r4,4px); }
+  #appask { position:fixed; inset:0; z-index:40; background:rgba(3,5,14,.74); display:flex; align-items:flex-end; justify-content:center; } #appask > div { width:100%; max-width:560px; background:var(--panel,#101a4a); color:var(--tx,#fff); border-radius:26px 26px 0 0; padding:24px 20px calc(18px + env(safe-area-inset-bottom)); } #appask h2 { margin:0 0 6px; font-size:32px; line-height:1; outline:none; } #appask p { margin:0 0 14px; font-size:17px; } #appask .btn { margin:0 0 10px; } #appask #noapp { margin:6px 0 0; text-align:center; } @media(min-width:700px) { #appask { align-items:center; } #appask > div { border-radius:26px; } }
 </style>
 <link rel="stylesheet" href="looks.css?v=2">
 <link rel="stylesheet" href="skin.css?v=2">
@@ -318,6 +319,17 @@ function tapped() {
   document.addEventListener("visibilitychange", gone);
 }
 
+// Links never open the app by themselves. The page asks once for each event, and staying here is always fine.
+const ASKED = `pb1.appasked.${EVENT}`;
+function askApp() {
+  $("appask")?.remove(); const d = document.createElement("div"); d.id = "appask"; d.innerHTML = `<div role="dialog" aria-modal="true" aria-labelledby="aah"><h2 class="disp" id="aah" tabindex="-1">Open this in the PB1 app?</h2>
+    <p>You can check in either way. <b>Wearing an Apple Watch?</b> Pick the app, so your courts show on your wrist.</p>
+    <a class="btn" id="openapp" href="${appLink()}">Open in the app</a><button class="btn ghost" id="stayweb">Stay in the browser</button>
+    <p class="small muted" id="noapp">Don't have it? <a href="${APP_LINK}" target="_blank" rel="noopener">Get it free</a>.</p></div>`;
+  document.body.append(d); const shut = () => { store.set(ASKED, true); d.remove(); document.removeEventListener("keydown", key); }, key = e => { if (e.key === "Escape") shut(); }; document.addEventListener("keydown", key);
+  $("openapp").onclick = () => { store.set(ASKED, true); tapped(); }; $("stayweb").onclick = shut; d.onclick = e => { if (e.target === d) shut(); }; $("aah").focus({ preventScroll: true });
+}
+
 // ── Screens ───────────────────────────────────────────────────────────────────
 function pickName(selected) {
   document.body.classList.remove("scoring");
@@ -328,14 +340,13 @@ function pickName(selected) {
       <div class="small muted cond">${esc(new Date(appDate(r.date)).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}${r.host ? " · run by " + esc(r.host) : ""}</div>
       <h1 class="disp">${esc(r.eventName)}</h1>
     </div>
-    ${ios && !practice ? `<div class="card" id="inapp"><div class="who" style="font-size:24px">Have the PB1 app?</div>
-      <p style="margin:6px 0 0">Check in there instead. <b>Apple Watch only works if you check in with the app:</b> your court shows on your wrist, and you can keep score from it.</p>
-      <a class="btn" id="openapp" href="${appLink()}">Check in with the app</a><p class="small muted" id="noapp" style="margin-bottom:0">Don't have it? <a href="${APP_LINK}" target="_blank" rel="noopener">Get it free</a>, or check in right here.</p></div>` : ""}
     ${again ? `<div class="card"><b>The organizer restarted this event.</b><br><span class="muted">Check in again and you're set.</span></div>` : ""}
-    <div class="cond small muted" style="margin:16px 2px 4px">${ios && !practice ? "Or check in here. " : ""}Which one are you?</div>
+    <div class="cond small muted" style="margin:16px 2px 4px">Which one are you?</div>
     <div class="list" id="names">${r.players.map(p => `<button data-id="${esc(p.id)}" class="${p.id === selected ? "on" : ""}"><span>${esc(p.name)}</span><span>${p.id === selected ? "✓" : ""}</span></button>`).join("")}</div>
     <button class="btn" id="go" ${selected ? "" : "disabled"}>Check in</button>
-    <p class="small muted" id="note">Your court and partner show up here every round, and you can keep score right here.</p>`;
+    <p class="small muted" id="note">Your court and partner show up here every round, and you can keep score right here.</p>
+    ${ios && !practice ? `<p class="small muted" style="text-align:center">Have the PB1 app? <a href="#" id="askapp">Check in there instead</a></p>` : ""}`;
+  if ($("askapp")) $("askapp").onclick = e => { e.preventDefault(); askApp(); };
   if ($("openapp")) $("openapp").onclick = tapped;
   $("names").onclick = e => { const b = e.target.closest("button"); if (b) pickName(b.dataset.id); };
   $("go").onclick = async () => {
@@ -840,9 +851,7 @@ function buildPDF(r, p) {
   if (!practice) { const known = await loadMark(); if (known && me && (me.since || "") !== mark) { me = null; store.set(ME_KEY, null); again = true; } }
   // A recap link (from the app's "Your recap is ready"), or the event is already over: show the recap.
   if (await loadReport() && (PARAMS.get("recap") || PARAMS.get("p") || me)) { recap(); return; }
-  // Phones where the app opened from here before go straight to it. (Trying it on a phone without the app shows an error.)
-  // (web-run events open the app's web-event screen; iPhone-run events its check-in)
-  if (ios && !me && !practice) { await loadWebState(); if (store.get("pb1.hasapp")) setTimeout(() => { tapped(); location.href = appLink(); }, 400); }
+  if (ios && !me && !practice) await loadWebState();       // the app link differs for web-run and iPhone-run events
   // The organizer's phone puts the list up when they open the check-in code; keep looking for a minute.
   for (let i = 0; i < 12 && !roster; i++) {
     roster = await loadRoster();
@@ -853,7 +862,7 @@ function buildPDF(r, p) {
   }
   if (!roster) { $("app").innerHTML = `<div class="card"><p>Couldn't find this event yet. Ask the organizer to open their check-in code in PB1, then scan again.</p><p class="small muted">${esc(lastError || "event " + EVENT.slice(0, 8))}</p></div>`; return; }
   roster.players.forEach(p => p.id = String(p.id).toUpperCase());
-  if (me && roster.players.some(p => p.id === me.id)) { home(); poll(); } else { me = null; pickName(null); }
+  if (me && roster.players.some(p => p.id === me.id)) { home(); poll(); } else { me = null; pickName(null); if (ios && !practice && !store.get(ASKED)) askApp(); }
 })();
 })();
 </script>

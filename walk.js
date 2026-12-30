@@ -7,6 +7,9 @@ const at = new URLSearchParams(location.search).get("walk"); if (at === null || 
 const real = { get: Storage.prototype.getItem, set: Storage.prototype.setItem, del: Storage.prototype.removeItem }, OURS = /^(pb1\.(?!look|show)|pickled\.)/, box = k => "walk:" + k, LS = (() => { try { return localStorage; } catch { return null; } })(), SS = (() => { try { return sessionStorage; } catch { return null; } })(); if (!LS || !SS) return;
 const signed = !!real.get.call(LS, "pb1.account"), ORDER = ["home", "run", "score", "film", "locker"], ch = ORDER.includes(at) ? at : "home", first = new URLSearchParams(location.search).get("from") !== "1";
 
+// Home only knows the Home part. A link to another part goes to its own page.
+if (/\/(index\.html)?$/.test(location.pathname) && ch !== "home") return location.replace("tour.html?" + ch);
+
 // ── The pretend world ───────────────────────────────────────────────────────
 Storage.prototype.getItem = function (k) { return this === LS && OURS.test(k) ? real.get.call(SS, box(k)) : real.get.call(this, k); };
 Storage.prototype.setItem = function (k, v) { return this === LS && OURS.test(k) ? real.set.call(SS, box(k), v) : real.set.call(this, k, v); };

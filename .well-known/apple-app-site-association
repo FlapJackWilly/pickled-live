@@ -1,17 +1,5 @@
 {
   "applinks": {
-    "details": [
-      {
-        "appIDs": ["PN8548A7CV.com.ed.picklED"],
-        "components": [
-          { "/": "/play.html", "?": { "recap": "?*" }, "exclude": true },
-          { "/": "/", "?": "????????&*recap=*", "exclude": true },
-          { "/": "/", "?": "????????" },
-          { "/": "/", "?": "????????&*" },
-          { "/": "/play.html", "?": { "e": "????????*" } },
-          { "/": "/film.html", "?": { "r": "????????????" } }
-        ]
-      }
-    ]
+    "details": []
   }
 }
