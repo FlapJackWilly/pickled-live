@@ -106,7 +106,7 @@
   [hidden] { display:none !important; } .brk1 { display:flex; gap:12px; align-items:center; text-transform:none; letter-spacing:0; font-size:17px; color:var(--tx,#fff); margin-top:14px; } .brk1 input { width:24px; height:24px; flex:none; }
 </style>
 <link rel="stylesheet" href="looks.css?v=2">
-<link rel="stylesheet" href="skin.css?v=1">
+<link rel="stylesheet" href="skin.css?v=2">
 <script src="looks.js?v=1"></script>
 </head>
 <body>
@@ -632,7 +632,7 @@ function createScreen(pre) {
   const fill = v => { $("players").value = v; const n = v.split("\n").filter(Boolean).length, c = Math.max(1, Math.min(20, Math.floor(n / (FORMATS[format].teams ? 2 : 4)))); $("courts").value = c; $("courts").oninput(); $("players").dispatchEvent(new Event("input", { bubbles: true })); };
   if (pre) {
     setFormat([...$("fmt").children].find(x => x.dataset.f === format)); $("name").value = pre.name; $("date").value = pre.date; $("loc").value = pre.loc || ""; if (pre.host) $("host").value = pre.host;
-    if (pre.pin) { $("pin").value = pre.pin; $("pin").readOnly = true; $("pin").nextElementSibling.textContent = "Same PIN as your sign-up page."; } fill(pre.players);
+    if (pre.pin) { $("pin").value = pre.pin; $("pin").readOnly = true; $("pin").nextElementSibling.textContent = "Same PIN as your sign-up page."; } fill(pre.players); if (pre.nums?.length) { nums = [...pre.nums]; own = true; $("courts").value = nums.length; $("courts").oninput(); } for (const [k, v] of Object.entries(pre.set || {})) if ([...$(k).options].some(o => o.value == v || o.text == v)) $(k).value = v; if (pre.set) step(2);
   } else if (store.get("pb1.paste")) { const v = store.get("pb1.paste"); if (/ & /.test(v)) setFormat([...$("fmt").children].find(x => x.dataset.f === "fixed")); fill(v); }
   $("cancel").onclick = e => { e.preventDefault(); if (!pre) store.set("pb1.paste", null); pre ? pre.back() : startScreen(); };
   $("go").onclick = async () => {
@@ -863,12 +863,20 @@ function playersTab() {
 
 function standingsTab() {
   const rows = standings(), rk = ranked();
-  return `${isBracket() ? `<div class="card" id="bracket"><div class="cond" style="color:var(--lime);margin-bottom:8px">Bracket</div>${Bracket.tree(ev, { name: t => t.map(first).join(" & "), esc })}</div>` : ""}<div class="card"><div class="cond" style="color:var(--lime)">${isBracket() ? "Where teams stand" : "Standings"}</div>
+  return `${wrapUp(rows, rk)}${isBracket() ? `<div class="card" id="bracket"><div class="cond" style="color:var(--lime);margin-bottom:8px">Bracket</div>${Bracket.tree(ev, { name: t => t.map(first).join(" & "), esc })}</div>` : ""}<div class="card"><div class="cond" style="color:var(--lime)">${isBracket() ? "Where teams stand" : "Standings"}</div>
     <table><tr class="small muted"><td class="n">#</td><td>${teamStandings(ev) ? "Team" : "Player"}</td><td class="r">W–L</td><td class="r">PF</td><td class="r">+/−</td></tr>
     ${rows.map((x, i) => { const d = x.pf - x.pa; return `<tr data-k="${esc(x.ids.join("+"))}"><td class="n">${rk.places[i]}</td><td>${esc(team(x.ids))}${rk.champs && rk.places[i] === 1 ? " 🏆" : ""}</td><td class="r">${x.w}–${x.l}</td><td class="r muted">${x.pf}</td><td class="r ${d >= 0 ? "pos" : "neg"}">${sign(d)}</td></tr>`; }).join("")}
     </table><p class="small muted" style="margin-bottom:0">${isBracket() ? (rk.champs ? "Ranked by how far each team got." : "Teams still in are tied for 1st. After that, it's how far they got.") : rk.champs ? "Playoff teams first, then wins and point differential. Records don't include the playoffs." : "Ranked by wins, then point differential."}</p></div>`;
 }
 
+// Finished: the winner on the big screen, and next time one tap away.
+const weekday = () => (toDate(ev.date) || new Date()).toLocaleDateString([], { weekday: "long" });
+function wrapUp(rows, rk) {
+  if (!ev.finished || !rows.length || !rows.some(x => x.gp)) return ""; const won = rk.champs ? rows.filter((_, i) => rk.places[i] === 1) : rows.slice(0, 1), who = won.flatMap(x => x.ids), names = who.map(first).join(" & "), x = won[0], d = x.pf - x.pa, rest = rows.filter(y => !won.includes(y)).slice(0, 2), free = plan();
+  return `<section class="over"><div class="scrn"><div><b class="disp" style="font-size:${names.length > 14 ? 38 : names.length > 8 ? 50 : 68}px">${esc(names)}</b><span>${x.w} win${x.w === 1 ? "" : "s"}, ${d >= 0 ? "plus" : "minus"} ${Math.abs(d)} points</span></div><svg width="72" height="84" viewBox="0 0 84 96" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M22 10h40v28a20 20 0 0 1-40 0zM22 16H8c0 16 5 22 15 24M62 16h14c0 16-5 22-15 24M42 58v18M24 86h36M30 76h24"/></svg></div>
+    ${rest.length ? `<div class="nxt">${rest.map((y, i) => `<span>${rk.places[rows.indexOf(y)] === 3 ? "3rd" : i ? ord(rk.places[rows.indexOf(y)]) : ord(rk.places[rows.indexOf(y)])} ${esc(y.ids.map(first).join(" & "))}, ${y.w} win${y.w === 1 ? "" : "s"}</span>`).join("")}</div>` : ""}
+    ${isWeb() && !practice ? `<div class="again"><h2 class="disp">Same time next ${weekday()}?</h2><p>Same group, same courts. Everything's filled in.</p><button class="btn" id="nextwk">Set up next ${weekday()}</button><button class="btn ghost" id="resendrc">Send everyone their recap again</button>${free?.charging && free.plan === "free" && free.monthly ? `<div class="row"><span>${free.month_used >= free.free ? `You've used both free events this month.` : `That was free event ${Math.max(1, free.month_used)} of ${free.free} this month.`}</span><a href="account.html?next=plan">Go unlimited</a></div>` : ""}</div>` : ""}</section>`;
+}
 function moreTab() {
   const help = RUN(EV, null);
   if (!isWeb()) return `<div class="card plain"><div class="cond">You're a co-organizer</div>
@@ -986,6 +994,8 @@ function wire() {
   };
   if ($("finish") || $("finish2")) [$("finish"), $("finish2")].filter(Boolean).forEach(b => b.onclick = () => finish(b));
   if ($("startover")) $("startover").onclick = restart;
+  if ($("resendrc")) $("resendrc").onclick = e => finish(e.currentTarget);
+  if ($("nextwk")) $("nextwk").onclick = () => { const s = ev, d = new Date(toDate(s.date) || Date.now()); do d.setDate(d.getDate() + 7); while (d < Date.now()); EV = null; PIN = null; ev = null; history.replaceState(null, "", "run.html"); createScreen({ again: true, name: s.name, date: new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16), loc: s.location, host: s.host, format: s.format, pin: "", nums: s.courtNums, set: { target: s.target, winby: s.winBy, timed: s.timed || 0 }, players: (FORMATS[s.format]?.teams ? s.teams.map(t => t.map(i => s.players.find(p => p.id === i)?.name || "?").join(" & ")) : s.players.map(p => p.name)).join("\n"), back: startScreen }); window.scrollTo(0, 0); };
   if (tab === "standings" && isBracket()) Bracket.settle($("bracket"), ev);
   if ($("setbest")) $("setbest").onchange = e => change(s => { s.bracket = { ...s.bracket, best: +e.target.value }; }, +e.target.value > 1 ? `The final is a best of ${e.target.value}` : "The final is one game");
   if ($("setthird")) $("setthird").onchange = e => change(s => { s.bracket = { ...s.bracket, bronze: e.target.value === "1" }; }, e.target.value === "1" ? "There's a game for 3rd place" : "No 3rd place game");
