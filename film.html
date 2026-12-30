@@ -98,6 +98,8 @@
   .rm.full .top .btn { display:none; } .rm.full.yt .top { display:none; } .rm.full #deck { width:min(900px,calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))); padding:6px 8px; border-radius:20px; } .rm.full.yt #deck { bottom:max(4px,env(safe-area-inset-bottom)); } .rm.full .right { left:auto; right:0; top:0; width:var(--nw,min(400px,60%)); height:auto; border-radius:24px 0 0 24px; transform:translateX(105%); padding-right:max(16px,env(safe-area-inset-right)); } .rm.full.notes .right { transform:none; } .rm.full .stage #cap { bottom:76px; transition:bottom .4s; } .rm.full.idle .stage #cap { bottom:14px; }
   .rm #hint { display:block; position:fixed; left:0; right:0; bottom:calc(24px + env(safe-area-inset-bottom)); margin:0; text-align:center; font-weight:600; color:#c9ceda; opacity:0; pointer-events:none; transition:opacity .45s; z-index:2; } .rm.smallscr.idle #hint { opacity:1; } .rm.full.idle:not(.yt) #hint { opacity:0; }
   .rm.court2 .top { visibility:hidden; }
+  .outs { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:0 0 4px; } .outs:not(:has(> :not([hidden]))) { display:none; } .outs a,.outs button { display:inline-flex; align-items:center; gap:7px; min-height:46px; padding:0 17px 0 13px; border:0; border-radius:23px; background:#2b2e3a; color:#fff; font:700 17px/1 var(--fb,Barlow,sans-serif); text-decoration:none; cursor:pointer; } .outs button { padding:0 18px; margin-left:auto; background:var(--lime); color:var(--on,#000); } .outs svg,#lv svg { width:22px; height:22px; fill:currentColor; flex:none; }
+  #lv { flex:none; display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:22px; background:rgba(20,22,30,.82); color:#fff; cursor:pointer; } #lv2 { display:none; }
   .cl.tall { flex-direction:column; padding:6px 0; } .cl.tall button { max-width:none; min-height:56px; }
   @media (max-width:430px) { .ctl .draw svg { display:none; } .tools,.ctl,.emo { gap:5px; padding-left:8px; padding-right:8px; } .ctl button,.tools button { padding:0 7px; } .ctl .main { min-width:54px; } #tm { font-size:14px; } }
   @media (min-width:900px) { .th { display:grid; grid-template-columns:minmax(0,1fr) 370px; height:100vh; } .left { display:flex; flex-direction:column; min-height:0; } .stage { flex:1; height:auto; } .right { display:flex; flex-direction:column; min-height:0; background:var(--p2,#0d0d12); padding:14px 16px; } #notes { flex:1; overflow-y:auto; } #say { background:var(--p2,#0d0d12); } #foot { margin:0; } }
@@ -117,6 +119,6 @@
 <dialog id="sheet"></dialog>
 <script src="account.js?v=7"></script>
 <script src="rooms.js?v=1"></script>
-<script src="film.js?v=5"></script>
+<script src="film.js?v=6"></script>
 </body>
 </html>
