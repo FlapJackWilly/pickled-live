@@ -55,6 +55,7 @@
   .ct small { display:block; font-size:10px; font-family:var(--fd,"Barlow Condensed",sans-serif); font-weight:800; letter-spacing:.1em; }
   .ct span { font-size:34px; }
 
+  .inapp header { display:none; } .inapp body { padding-top:4px; }
   [hidden] { display:none !important; } a { color:var(--lime); } header a { margin-left:auto; font-weight:600; font-size:15px; padding:8px 0; } :focus-visible { outline:3px solid #fff; outline-offset:2px; } .err { color:var(--wn,#ffb08a); font-weight:600; margin:10px 0 0; }
   .toast { position:fixed; left:50%; transform:translateX(-50%); top:calc(14px + env(safe-area-inset-top)); background:var(--lime); color:var(--on,#000); padding:9px 15px; border-radius:20px; font-weight:800; z-index:50; max-width:90vw; } .lk { background:none; border:0; padding:6px 0; color:var(--dm2,#c9c9d2); font:600 15px var(--fb,Barlow,sans-serif); text-decoration:underline; cursor:pointer; }
   .room { display:block; background:var(--p1,#1d1d25); border-radius:var(--r8,8px); padding:14px 16px; margin:10px 0; text-decoration:none; color:var(--tx,#fff); } .room b { display:block; font-size:24px; } .room span { color:var(--dm2,#c9c9d2); font-size:15px; }
@@ -80,6 +81,7 @@
 </style>
 <link rel="stylesheet" href="looks.css?v=2">
 <script src="looks.js?v=1"></script>
+<script>if (window.PB1App) document.documentElement.classList.add("inapp");</script>
 </head>
 <body>
 <main>
@@ -87,7 +89,7 @@
 <div id="app"><div class="card"><p class="muted">One moment…</p></div></div>
 </main>
 <dialog id="sheet"></dialog>
-<script src="account.js?v=6"></script>
+<script src="account.js?v=7"></script>
 <script src="film.js?v=3"></script>
 </body>
 </html>

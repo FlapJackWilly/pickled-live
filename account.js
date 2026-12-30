@@ -4,6 +4,9 @@
 "use strict";
 const URL_ = "https://lhqyeqlmogpqvdndotvh.supabase.co", KEY = "sb_publishable_CqwOb4vFyk22eywrsTlcaw_pn98UJFZ", SLOT = "pb1.account";
 const mem = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+// Inside the PB1 app, the app does the signing in and hands this page a short pass when it needs one.
+const APP = window.PB1App?.on && window.PB1App.token ? window.PB1App : null; let appID = "";
+const appPass = async () => { try { const t = await APP.token(); if (!t) return null; appID = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub || ""; return t; } catch { return null; } };
 let ses = mem.get(SLOT), why = "", renewing = null;
 const keep = v => { ses = v; mem.set(SLOT, v); };
 async function call(path, body, token) {
@@ -15,6 +18,7 @@ async function call(path, body, token) {
 const take = j => keep({ at: j.access_token, rt: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000, id: j.user?.id || ses?.id, email: j.user?.email || ses?.email });
 // A pass lasts about an hour, then it's swapped for a new one. Two tabs can't swap it at the same time.
 async function pass() {
+  if (APP) return appPass();
   if (!ses) return null; if (ses.exp - Date.now() > 60000) return ses.at;
   return renewing = renewing || (async () => {
     const swap = async () => { const now = mem.get(SLOT); if (now && now.rt !== ses?.rt) ses = now; if (!ses) return null; if (ses.exp - Date.now() > 60000) return ses.at;
@@ -24,7 +28,7 @@ async function pass() {
 }
 const A = window.PB1Account = {
   open: true,       // shows "Sign in" on the events page
-  get on() { return !!ses; }, get email() { return ses?.email || ""; }, get why() { return why; },
+  get on() { return !!APP || !!ses; }, get email() { return ses?.email || ""; }, get why() { return why; },
   async send(email) {
     const r = await call("/auth/v1/otp", { email, create_user: true }); if (r.ok) return true;
     const m = String(r.j?.msg || r.j?.message || r.j?.error_description || ""), c = r.j?.error_code || "";
@@ -42,8 +46,9 @@ const A = window.PB1Account = {
   get last() { const m = ses && mem.get("pb1.plan"); return m && m.id === ses.id ? m : null; },
   async me() { const m = await A.rpc("pb1_me"); if (m?.id) mem.set("pb1.plan", { id: m.id, plan: m.plan, used: m.used, free: m.free, can_run: m.can_run, locked: m.locked, locks_at: m.locks_at, charging: m.charging, monthly: m.monthly, month_used: m.month_used, passes: m.passes, resets: m.resets }); return m; }, save(p) { return A.rpc("pb1_save_me", { p }); },
   // Signing out also clears the events and players kept in this browser, once they're safe in the account.
-  token: () => pass(), get id() { return ses?.id || ""; },
+  token: () => pass(), get id() { return appID || ses?.id || ""; },
   async out(clear = true) {
+    if (APP) return;
     const t = await pass(); if (t) await call("/auth/v1/logout?scope=local", {}, t); keep(null); mem.set("pb1.mine", null); mem.set("pb1.plan", null);
     if (clear) { try { Object.keys(localStorage).filter(k => k === "pb1.book" || k === "pb1.run.events" || k.startsWith("pb1.ev.") || k.startsWith("pb1.rules.")).forEach(k => localStorage.removeItem(k)); } catch {} }
   },
