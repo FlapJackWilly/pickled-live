@@ -68,7 +68,7 @@ score: [
   { on: "#qf .btn", tap: 1, t: "Tap Start", d: "The whole screen turns into the scoreboard." },
   { on: ".half.a", tap: 3, t: "Tap whoever won the rally", d: "PB1 keeps track of the serve. Tap your half three times. Win three in a row and it heats up." },
   { on: ".half .sv i", up: ".sv", t: "Who serves", d: "It always shows who's serving, and first or second server." },
-  { on: ".bar2 b", t: "The score to call out", d: "Say these numbers before you serve." },
+  { on: "#call", t: "The score to call out", d: "Say these numbers before you serve." },
   { on: "#sh", t: "Let people watch", d: "Share live gives you a link. Anyone who opens it sees every point." },
   { on: "#un", tap: 1, t: "Wrong tap? Undo", d: "Go back as many points as you like. Try it." }],
 film: [
