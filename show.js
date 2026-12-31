@@ -203,7 +203,7 @@ function bench(o) {
 // A word that slams across the page and is gone. The page underneath keeps working.
 function slam(word, { color = LIME, ink = "#000", secs = 1.5, small = "", red = false } = {}) {
   ready(safe(() => scene(secs, (t, g, w, h) => {
-    const into = 1 - Math.pow(1 - part(t, 0, .3), 3), away = part(t, secs - .35, secs), H = Math.min(130, w * .29, h * .24), y = document.getElementById("call") ? Math.max(66, h * .3 - H - 14) : h * .36, X = (into - 1) * (w + 160) + away * away * (w + 180);
+    const into = 1 - Math.pow(1 - part(t, 0, .3), 3), away = part(t, secs - .35, secs), mid = document.getElementById("call"), H = Math.min(130, w * .29, h * (mid ? .13 : .24)), y = mid ? h * .5 - H / 2 : h * .36, X = (into - 1) * (w + 160) + away * away * (w + 180);
     if (red) { const b = Math.exp(-((t * 2) % 1) * 5) * (1 - away), f = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .3, w / 2, h / 2, Math.max(w, h) * .65); f.addColorStop(0, "transparent"); f.addColorStop(1, `rgba(255,35,20,${.6 * b})`); g.fillStyle = f; g.fillRect(0, 0, w, h); }
     g.save(); g.translate(X, y); g.fillStyle = "rgba(0,0,0,.5)"; g.fillRect(-w, 8, w * 3, H); g.fillStyle = color; g.beginPath(); g.moveTo(-60, 0); g.lineTo(w + 70, -8); g.lineTo(w + 60, H); g.lineTo(-70, H + 8); g.fill();
     text(g, word, w / 2, H * (small ? .42 : .53), H * (small ? .62 : .8), { color: ink, max: w * .9 }); if (small) text(g, small, w / 2, H * .82, H * .2, { color: ink, italic: false, weight: 800, max: w * .9 });

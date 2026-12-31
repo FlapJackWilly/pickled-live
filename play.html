@@ -103,6 +103,7 @@
 <script src="next.js?v=7"></script>
 <script src="show.js?v=4"></script>
 <script src="arena.js?v=2"></script>
+<script src="pickle.js?v=1"></script>
 <script>
 (() => {
   const params = new URLSearchParams(location.search);
@@ -548,7 +549,7 @@ function scoreboard() {
     const ok = await sb({ event: EVENT.toLowerCase(), kind: "score", player: me.id.toLowerCase(), match: c.id.toLowerCase(),
                           payload: { mine: s.mine, theirs: s.theirs, by: me.name, at: new Date().toISOString() } });
     if (ok) { store.set(`pickled.sent.${c.id}`, true); keepAwake(false); document.body.classList.remove("scoring"); home(); buzz();
-              show?.board(null); show?.finish({ won: s.mine > s.theirs, mine: s.mine, theirs: s.theirs, us: ["You", ...(c.partners || [])].join(" & "), them: c.opponents.join(" & ") }); }
+              show?.board(null); const usual = () => show?.finish({ won: s.mine > s.theirs, mine: s.mine, theirs: s.theirs, us: ["You", ...(c.partners || [])].join(" & "), them: c.opponents.join(" & ") }); if (s.mine >= 11 && !s.theirs && window.PB1Pickle && show?.on()) PB1Pickle.play("pickle", { us: ["You", ...(c.partners || [])].join(" & "), them: c.opponents.join(" & "), call: `${s.mine}-0` }).then(ok => ok || usual()); else usual(); }
     else { $("save").disabled = false; $("save").textContent = `Save ${s.mine}–${s.theirs}`;
            $("savenote").innerHTML = `<span style="color:var(--wn,#ff8a65)">Couldn't send. Check your connection and tap Save again.</span>`; }
   };
