@@ -63,13 +63,14 @@
 <link rel="stylesheet" href="dock.css?v=1">
 <script src="looks.js?v=1"></script>
 <script>
-// First time here: the tour's welcome comes up once. Never for people who've played, run or signed in, inside the app, or on a link to an event.
+// The tour's welcome comes up once in every browser that hasn't seen it, regulars too. Never inside the app, or on a link to an event.
 (() => {
   try {
     const L = localStorage, has = k => L.getItem(k) !== null;
     if (window.PB1App || location.hash || /[?&]([0-9a-f]{8}(&|$)|walk=)/i.test(location.search) || /bot|crawl|spider|preview/i.test(navigator.userAgent)) return;
-    if (["pb1.greeted", "pb1.walked", "pb1.account", "pb1.run.events", "pb1.quick.last"].some(has) || Object.keys(L).some(k => k.startsWith("pickled.checkin."))) return;
-    L.setItem("pb1.greeted", "1"); if (has("pb1.greeted")) history.replaceState(null, "", "./?walk=home&new=1");
+    if (["pb1.greeted", "pb1.walked"].some(has)) return;
+    const been = ["pb1.account", "pb1.run.events", "pb1.quick.last"].some(has) || Object.keys(L).some(k => k.startsWith("pickled.checkin."));
+    L.setItem("pb1.greeted", "1"); if (has("pb1.greeted")) history.replaceState(null, "", `./?walk=home&new=${been ? 2 : 1}`);
   } catch {}
 })();
 </script>
@@ -78,7 +79,7 @@
 <body>
 <main id="hi" hidden>
   <div class="rail" id="hr" tabindex="0" role="region" aria-label="What PB1 does, swipe for more"><article><img class="abg" src="arena/bg-arena.webp" alt=""><div class="scn"><div class="card1"><span class="s">Round 2 is up</span><span class="d n">Court 6</span><span class="w">You and Maya vs Sam and Rosa</span></div></div><div class="txt"><h1>Run pickleball night from your phone</h1><p>Pairings, courts, scores and standings.</p></div></article><article><div class="bg" style="background-image:url(arena/bg-court.webp)"></div><div class="crt" aria-hidden="true"><span>Sam</span><span>Rosa</span><span class="you">You</span><span>Maya</span></div><div class="txt"><h1>Everyone knows where to go</h1><p>Each phone shows its court and partner.</p></div></article><article><div class="bg" style="background-image:url(arena/bg-pro.webp)"></div><div class="txt"><span class="beta">Beta</span><h1>Watch film together</h1><p>One link. Anyone can stop it and draw.</p></div></article><article><div class="bg" style="background-image:url(arena/bg-locker.webp)"></div><div class="txt"><h1>Your games add up</h1><p>Your record, streaks and best partners.</p></div></article><article><img class="abg" src="arena/bg-arena.webp" alt="" loading="lazy"><div class="scn"><div class="card1" style="background:#04060f"><span class="s" style="color:#ffe2a0">The final</span><span class="d" style="font-size:calc(var(--w)*.1);color:#ffd36b">Maya and Dev</span><span class="d" style="font-size:calc(var(--w)*.1)">Sam and Rosa</span></div></div><div class="txt"><button class="play" data-walk>Play the entrance</button><h1>Finish under the lights</h1><p>A final or a full bracket, with an entrance.</p></div></article><article><div class="bg" style="background-image:url(arena/bg-court.webp)"></div><div class="mini" aria-hidden="true"><div class="mp"><span class="d" style="font-size:25px">Clubhouse</span><span class="c"><span class="d" style="font-size:32px">Maya</span><span style="font-weight:600;font-size:14px">Level 3.5</span></span></div><div class="mw"><span class="d">9 7</span>Court 2</div></div><div class="txt"><button class="play" data-tour>See inside</button><h1>More in the free app</h1><p>Score from your watch. Collect player cards.</p></div></article></div>
-  <div class="top"><span class="d" role="img" aria-label="PB1">PB<b>1</b></span><a class="pillb" href="account.html?next=my">Sign in</a></div>
+  <div class="top"><span class="d" role="img" aria-label="PB1">PB<b>1</b></span><span class="rt"><a class="pillb" href="./?walk=home" aria-label="Tour, a walk through PB1">Tour</a><a class="pillb" href="account.html?next=my">Sign in</a></span></div>
   <div class="do"><div class="dots" id="hd" aria-hidden="true"></div><a class="big" href="run.html">Run an event</a><div class="two"><button class="sec" data-join>Join with a code</button><a class="sec" href="./?walk=home">Show me around</a></div><p class="fine">Free to play. Two free events a month to run.</p><div class="ends"><a href="https://testflight.apple.com/join/75KEvdhB">Get the iPhone app (beta)</a><button data-more>More</button></div></div>
 </main>
 <main id="me" hidden>
@@ -99,7 +100,7 @@
   <p class="fine">For iPhone, iPad and Apple Watch. PB1 is in beta, so it installs through Apple's free TestFlight app. You get two free events every month, here and in the app together. The people in this preview are made up.</p>
 </div></section></dialog>
 <dialog id="join" aria-labelledby="jt"><div class="d" id="jt">Join an event</div><p>At the courts? Scan the organizer's code with your camera. Or put in the link or code they sent you.</p><form id="jf"><label for="jc">Link or code</label><input id="jc" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" placeholder="Like 3f9a2c1b" required><p id="je" role="alert" hidden></p><button class="btn">Join</button></form><button id="jx">Cancel</button></dialog>
-<script src="start.js?v=5"></script>
+<script src="start.js?v=6"></script>
 <script src="tour.js?v=4" defer></script>
 </body>
 </html>
