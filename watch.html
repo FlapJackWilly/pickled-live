@@ -67,9 +67,10 @@
 <body>
 <main id="app"><p class="msg">Finding the event…</p></main>
 <script src="bracket.js?v=2"></script>
-<script src="next.js?v=7"></script>
+<script src="next.js?v=8"></script>
 <script src="show.js?v=4"></script>
 <script src="arena.js?v=2"></script>
+<script src="pot.js?v=1"></script>
 <script>
 // Follow an event live: every court, every score, the standings. Anyone with the link can watch; nobody can change anything.
 // Works for events run from the web (run.html) and from the PB1 app (when the organizer shares it).
@@ -101,7 +102,7 @@ function standings() {
   if (!fixed) ev.players.forEach(p => rows[p.id] = { ids: [p.id], w: 0, l: 0, pf: 0, pa: 0 });
   (window.Next ? Next.counts(ev) : ev.rounds).forEach(r => playable(r).filter(m => isDone(m) && !m.walkover).forEach(m => [[m.a, m.sa, m.sb], [m.b, m.sb, m.sa]].forEach(([ids, x, y]) => (fixed ? [touch(ids)] : ids.map(i => rows[i]).filter(Boolean)).forEach(t => { t.pf += x; t.pa += y; x > y ? t.w++ : t.l++; }))));
   if (brk()) (ev.teams || []).forEach(t => touch(t.map(up)));
-  return Object.values(rows).map(t => ({ ...t, d: t.pf - t.pa, name: team(t.ids) })).sort((x, y) => y.w - x.w || y.d - x.d || y.pf - x.pf);
+  return (window.Next?.shown ? Next.shown(ev, Object.values(rows)) : Object.values(rows)).map(t => ({ ...t, d: t.pf - t.pa, name: team(t.ids) })).sort((x, y) => y.w - x.w || y.d - x.d || y.pf - x.pf);
 }
 const brk = () => !!window.Bracket && Bracket.is(ev), art = { name: team, esc, live: points }, picture = () => Bracket.tree(ev, { ...art, me: follow });
 const nowRound = () => { const s = ev.rounds.map((r, i) => i).filter(i => started(ev.rounds[i])); return s.find(i => playable(ev.rounds[i]).some(m => !isDone(m))) ?? (s.length ? s[s.length - 1] : -1); };
@@ -127,10 +128,10 @@ function render() {
   document.title = `${ev.name} · Live`;
   const mine = r && follow ? r.matches.find(m => m.a.includes(follow) || m.b.includes(follow)) : null;
   const card = m => {
-    const d = isDone(m), p = points(m), a = d ? m.sa : p?.a, b = d ? m.sb : p?.b, me = follow && (m.a.includes(follow) || m.b.includes(follow));
+    const d = isDone(m), no = m.walkover && !brk(), p = points(m), a = no ? null : d ? m.sa : p?.a, b = no ? null : d ? m.sb : p?.b, me = follow && (m.a.includes(follow) || m.b.includes(follow));
     const side = (ids, v, k, won, lost) => `<div class="side ${won ? "win" : lost ? "lose" : ""}"><span>${esc(team(ids))}${window.Next && r?.playoff && !m.bronze && !m.extra ? Next.pips(ev, r, ids) : ""}</span><b class="disp" id="${k}-${m.id}">${v ?? "–"}</b></div>`;
-    return `<div class="court ${r?.playoff && !m.extra ? "cup" : ""} ${d ? "done" : ""} ${me ? "mine" : ""}"><div class="n disp"><small>COURT</small><b>${esc(m.court || "–")}</b></div><div>${side(m.a, a, "a", d && m.sa > m.sb, d && m.sa < m.sb)}${side(m.b, b, "b", d && m.sb > m.sa, d && m.sb < m.sa)}</div>
-      <div class="state ${p ? "on" : ""}">${m.game ? esc(m.game) + " · " : ""}${m.walkover ? "Walkover" : d ? "Final" : p ? "<i></i> Playing now" : i > cur ? "Coming up" : "Playing"}</div></div>`;
+    return `<div class="court ${r?.playoff && !m.extra ? "cup" : ""} ${d ? "done" : ""} ${me ? "mine" : ""}"><div class="n disp"><small>COURT</small><b>${esc(m.court || "–")}</b></div><div>${side(m.a, a, "a", !no && d && m.sa > m.sb, !no && d && m.sa < m.sb)}${side(m.b, b, "b", !no && d && m.sb > m.sa, !no && d && m.sb < m.sa)}</div>
+      <div class="state ${p ? "on" : ""}">${m.game ? esc(m.game) + " · " : ""}${no ? "Not played" : m.walkover ? "Walkover" : d ? "Final" : p ? "<i></i> Playing now" : i > cur ? "Coming up" : "Playing"}</div></div>`;
   };
   const byes = r ? r.matches.filter(m => m.bye).flatMap(m => m.a) : [], rank = follow ? table.findIndex(t => t.ids.includes(follow)) : -1;
   let you = "";
@@ -140,7 +141,7 @@ function render() {
   }
   if (TV) tvPaint({ cur, r, begun, fin, rk, table, champs, played, card, byes }); else {
   $("app").innerHTML = `<div class="top"><div class="disp logo">PB<b>1</b></div><div class="cond live ${fin || !begun ? "off" : ""}" id="badge"><i></i>${fin ? "Final" : begun ? "Live" : "Starting soon"}</div><button class="btn" id="share">Share</button></div>
-    <h1 class="disp">${esc(ev.name)}</h1><div class="muted">${esc([ev.location, ev.host && `Run by ${ev.host}`].filter(Boolean).join(" · "))} <span id="stale"></span></div>
+    <h1 class="disp">${esc(ev.name)}</h1><div class="muted">${esc([ev.location, ev.host && `Run by ${ev.host}`, window.PB1Pot?.line(ev)].filter(Boolean).join(" · "))} <span id="stale"></span></div>
     ${you ? `<div class="you">${you}</div>` : ""}
     ${champs ? `<div class="champ"><span class="cond">Champions</span><b class="disp">${esc(team(champs))}</b>${rk.series.reset ? `<span>Won the deciding game ${esc(String(rk.series.reset).split("–").sort((a, b) => b - a).join("–"))}</span>` : rk.series.best > 1 ? `<span>Won the final ${Math.max(rk.series.wa, rk.series.wb)}–${Math.min(rk.series.wa, rk.series.wb)}</span>` : ""}</div>` : ""}
     <div class="grid"><section>
@@ -170,7 +171,7 @@ function render() {
   const pr = ev.rounds.filter(x => x.playoff && started(x)).pop(); show?.gold(!!pr);
   if (champs && !fin) { if (show?.once(`champ-${id}`)) show.champion({ names: team(champs), sub: ev.name }); }
   else if (pr && !fin && playable(pr).some(m => !isDone(m)) && show?.once(`final-${pr.id}`)) show.final(Next.walkout(ev, pr, playable(pr).find(m => !m.bronze && !m.extra) || playable(pr)[0], nm));
-  if (fin && played && celebrated !== id) { celebrated = id; if (show?.once("watch-" + id)) show.podium(champs ? rk.podium.map(team) : table.slice(0, 3).map(t => t.name), ev.name, you.replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&#39;/g, "'")); }
+  if (fin && played && celebrated !== id) { celebrated = id; if (show?.once("watch-" + id)) (async f => { const c = ev.pot?.won; if (!(c && window.PB1Pot && await PB1Pot.win(c.kind, c.name, c.amount))) f(); })(() => show.podium(champs ? rk.podium.map(team) : table.slice(0, 3).map(t => t.name), ev.name, you.replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&#39;/g, "'"))); }
   tick();
 }
 // ── The TV: no buttons, big enough to read across the courts. Long lists take turns. ──

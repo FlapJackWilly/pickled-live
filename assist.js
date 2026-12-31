@@ -329,7 +329,7 @@ function open(a) {
       ${rules.length ? `<h3 class="cond">Rules for this event</h3>${rules.map(({ r, i }) => `<div class="it"><span>${esc(say(r, name))}</span><button data-es="${i}">Edit</button><button data-xx="${i}" aria-label="Remove">✕</button></div>`).join("")}` : ""}
       ${free ? `<button class="btn ghost" id="self">Pick from a list instead</button>` : ""}
       <p class="nt">Reads your words on this phone. Nothing goes to an AI service.</p>`;
-    const on = (s, f) => el.querySelectorAll(s).forEach(b => b.onclick = () => f(b.dataset, b)), look = () => { result = null; text = q("#ask").value; if (!text.trim()) return q("#ask").focus(); if (api.playoff && /\b(play-?offs?|championship|semi-?finals?|finals?|best\s+of\s+(?:3|5|three|five))\b/i.test(text)) { close(); return api.playoff(); } c = read(text, api.ev()); draw(); q("h3")?.scrollIntoView({ block:"start", behavior:"smooth" }); };
+    const on = (s, f) => el.querySelectorAll(s).forEach(b => b.onclick = () => f(b.dataset, b)), look = () => { result = null; text = q("#ask").value; if (!text.trim()) return q("#ask").focus(); const gone = api.gone && GONE.test(text) && api.ev().players.filter(p => new RegExp(`(?<![\\p{L}])${(first(p.id)).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "iu").test(text)); if (gone?.length === 1) { close(); return api.gone(gone[0].id); } if (api.playoff && /\b(play-?offs?|championship|semi-?finals?|finals?|best\s+of\s+(?:3|5|three|five))\b/i.test(text)) { close(); return api.playoff(); } c = read(text, api.ev()); draw(); q("h3")?.scrollIntoView({ block:"start", behavior:"smooth" }); };
     q("#ask").oninput = e => text = e.target.value; q("#cl").onclick = close; q("#read").onclick = look; on("[data-e]", d => { q("#ask").value = d.e; look(); });
     on("[data-er]", d => { edit = { r:{ ...c.rules[+d.er] }, at:+d.er }; draw(); }); on("[data-xr]", d => { c.rules.splice(+d.xr, 1); draw(); }); on("[data-xs]", d => { delete c[d.xs]; if (d.xs === "courts") delete c.courtNums; draw(); }); on("[data-xa]", d => { c.add.splice(+d.xa, 1); draw(); }); on("[data-xb]", d => { c.subs.splice(+d.xb, 1); draw(); });
     on("[data-w]", d => { const u = c.unsure[+d.w]; text = text.replace(new RegExp(`(?<![\\p{L}])${u.said}(?![\\p{L}])`, "iu"), d.n); q("#ask").value = text; look(); });
@@ -356,9 +356,14 @@ function open(a) {
   draw();
 }
 // Add a round, or start a league week, and keep following the rules.
+const GONE = /\b(no[\s-]?show(ed)?|(didn'?t|did not|never|hasn'?t|not) (show|come|came|shown|make it|made it|showing|coming)|(erase|remove|clear|delete|take off)\b.*\b(scores?|games?|results?|losses))\b/i;
 const hasRules = a => { api = a; return savedRules().length > 0; };
 const quick = async (a, c) => { api = a; return apply({ ...read("", api.ev()), ...c }, {}); };
 const newWeek = async a => { api = a; const l = savedRules().filter(every); keepRules(l); if (l.length) await apply({ ...read("", api.ev()), again:true }, {}); };
 
-window.Assist = { read, plan, isEmpty, say, open, hasRules, quick, newWeek };
+// Someone's gone (out.js): draw the rounds left without them. Or they're back.
+const sit = async (a, id) => { api = a; const wk = Math.max(1, ...a.ev().rounds.map(r => r.session || 1)), from = Math.max(1, ...a.ev().rounds.filter(r => !r.playoff && (r.session || 1) === wk && (played(r) || r.sent)).map(roundNo)); return apply({ ...read("", a.ev()), rules:[{ kind:"sitOut", players:[id], court:0, from, to:END, gone:true }] }, {}); };
+const unsit = async (a, id) => { api = a; const l = savedRules(), left = l.filter(r => !(r.kind === "sitOut" && r.players.length === 1 && r.players[0] === id && r.to === END)); keepRules(left); return apply({ ...read("", a.ev()), again:true }, {}); };
+
+window.Assist = { read, plan, isEmpty, say, open, hasRules, quick, newWeek, sit, unsit };
 })();

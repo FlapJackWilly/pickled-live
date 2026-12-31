@@ -82,6 +82,17 @@ window.Next = {
     const rest = rows.filter(r => of(r) < 0); rest.forEach((_, i) => places.push(top.length + i + 1));
     const third = order[2] || rest[0]?.ids; return { rows:[...top, ...rest], places, podium:[s.winner, s.loser, ...(third ? [third] : [])], champs:s.winner, series:s };
   },
+  // People who are out (out.js) leave the table: anyone who never showed, or whose results the organizer took off.
+  shown(st, rows) { const off = new Set(Object.entries(st.out || {}).filter(([, x]) => x.why === "noshow" || x.games !== "keep").map(([i]) => up(i))); return off.size ? rows.filter(r => r.ids.length > 1 ? r.w + r.l > 0 || !r.ids.some(i => off.has(up(i))) : !off.has(up(r.ids[0]))) : rows; },
+  // Two phones in the same game say different scores: every version, newest from each player, until the organizer picks one.
+  // null when there's nothing to settle. The first score stays in the standings meanwhile.
+  clash(st, rows, m) {
+    if (!st || st.finished || !done(m) || m.walkover || m.sure) return null; const last = {}, a = m.a.map(up), b = (m.b || []).map(up);
+    (rows || []).forEach(r => { const p = r.payload, who = up(r.player), onA = a.includes(who); if (up(r.match) !== up(m.id) || !p || p.mine == null || p.theirs == null || !onA && !b.includes(who)) return; last[who] = { a:+(onA ? p.mine : p.theirs), b:+(onA ? p.theirs : p.mine), by:p.by || "A player" }; });
+    const said = {}; [{ a:+m.sa, b:+m.sb, by:null }, ...Object.values(last)].forEach(x => { const k = x.a + "-" + x.b; (said[k] = said[k] || { a:x.a, b:x.b, by:[] }); if (x.by) said[k].by.push(x.by); }); const l = Object.values(said); l.forEach(x => { if (!x.by.length && m.by) x.by.push(m.by); });
+    return l.length > 1 ? l : null;
+  },
+  clashes(st, rows) { return !st || st.source !== "web" ? [] : st.rounds.flatMap((r, i) => games(r).map(m => ({ i, r, m, said:Next.clash(st, rows, m) })).filter(x => x.said)); },
   // Sends the next round if the one before it just finished. The first round, and each new week, still waits for a tap.
   send(st) {
     if (!on(st)) return null;

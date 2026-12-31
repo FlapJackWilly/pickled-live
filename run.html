@@ -102,6 +102,8 @@
     #phone.nudge { border-color:var(--lime) !important; }
   }
   .list button { display:flex; width:100%; justify-content:space-between; align-items:center; background:var(--panel); color:var(--tx,#fff); padding:14px 16px; margin:6px 0; border-radius:var(--r4,4px); font-size:17px; font-weight:600; text-align:left; }
+  .clash { grid-column:1 / -1; background:rgba(255,176,64,.16); border:2px solid #ffb040; border-radius:var(--r12,12px); padding:12px; margin-top:10px; } .clash > b { font-size:16px; } .clash > div { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; } .clash button { flex:1 1 120px; min-height:64px; border-radius:var(--r12,12px); background:#ffb040; color:#1a0f00; padding:8px 10px; } .clash i { display:block; font-size:30px; line-height:1; } .clash small { display:block; font-size:14px; font-weight:700; margin-top:4px; }
+  .clashbar { display:block; width:100%; text-align:left; background:#ffb040; color:#1a0f00; border-radius:var(--r12,12px); padding:12px 16px; margin:10px 0; font-size:16px; line-height:1.35; } .clashbar b { display:block; font-size:18px; } .here .gone { opacity:.75; } .here .gone span { text-decoration:none; }
   .sheetd { width:min(520px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow-y:auto; border:0; border-radius:var(--r8,14px); padding:18px 16px; background:var(--p1,#1d1d25); color:var(--tx,#fff); } .sheetd::backdrop { background:rgba(0,0,0,.7); }
   [hidden] { display:none !important; } .brk1 { display:flex; gap:12px; align-items:center; text-transform:none; letter-spacing:0; font-size:17px; color:var(--tx,#fff); margin-top:14px; } .brk1 input { width:24px; height:24px; flex:none; }
   .rdy .rl { display:grid; gap:8px; margin:14px 0; } .rdy .rc { display:flex; align-items:center; gap:14px; padding:10px 14px; border-radius:16px; background:#1748c4; color:#fff; } .rdy .rc b { font-size:38px; line-height:.9; min-width:52px; text-align:center; color:#d4f53d; } .rdy .rc small { display:block; font:600 13px/1.2 Barlow,system-ui,sans-serif; color:#fff; text-transform:none; letter-spacing:0; } .rdy .rc span { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 9px; font-weight:700; font-size:18px; } .rdy .rc i { font-style:normal; } .rdy .rc em { font-style:normal; opacity:.75; font-size:15px; } .rdy h2 { outline:none; } .rdy .c { text-align:center; } .rdy .rx { border-radius:16px; padding:2px 0; }
@@ -126,8 +128,10 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="try.js?v=2"></script>
 <script src="bracket.js?v=2"></script>
-<script src="next.js?v=7"></script>
-<script src="assist.js?v=4"></script>
+<script src="next.js?v=8"></script>
+<script src="assist.js?v=5"></script>
+<script src="out.js?v=1"></script>
+<script src="pot.js?v=1"></script>
 <script src="playoff.js?v=5"></script>
 <script src="ready.js?v=1"></script>
 <script src="account.js?v=7"></script>
@@ -477,7 +481,7 @@ function standings(s = ev) {
     };
     add(m.a, m.sa, m.sb); add(m.b, m.sb, m.sa);
   }));
-  const table = Object.values(rows).sort((x, y) => y.w - x.w || (y.pf - y.pa) - (x.pf - x.pa) || y.pf - x.pf);
+  const all = Object.values(rows), table = (window.Next?.shown ? Next.shown(s, all) : all).sort((x, y) => y.w - x.w || (y.pf - y.pa) - (x.pf - x.pa) || y.pf - x.pf);
   return window.Next?.rank ? Next.rank(s, table).rows : table;      // playoff teams on top once there's a winner
 }
 const ranked = () => window.Next?.rank ? Next.rank(ev, standings()) : { places: standings().map((_, i) => i + 1), podium: standings().slice(0, 3).map(x => x.ids), champs: null };
@@ -584,6 +588,7 @@ function createScreen(pre) {
         <div><label>Win by</label><select id="winby"><option value="2">2</option><option value="1">1</option></select></div>
         <div><label>Timed games</label><select id="timed"><option value="0">Off</option>${[5,8,10,12,13,15,18,20,25,30,40].map(m => `<option value="${m}">${m} min</option>`).join("")}</select></div>
       </div>
+      <div id="potform"></div>
       <label for="name">Event name</label><input id="name" placeholder="Thursday Round Robin" maxlength="60">
       <div class="grid2"><div><label for="date">Date and time</label><input id="date" type="datetime-local" value="${today.toISOString().slice(0, 16)}"></div>
         <div><label for="loc">Where</label><input id="loc" placeholder="Pecos Park" maxlength="60"></div></div>
@@ -596,6 +601,7 @@ function createScreen(pre) {
       <p class="small" style="text-align:center;margin-bottom:0"><a href="#" id="cancel">Cancel</a></p>
     </div>`;
   const step = n => { document.querySelectorAll("[data-pane]").forEach(x => { x.hidden = +x.dataset.pane !== n; }); document.querySelectorAll("#steps button").forEach((b, i) => { b.classList.toggle("on", i <= n); b.setAttribute("aria-current", i === n ? "step" : "false"); }); };
+  const potForm = PB1Pot.form($("potform"), pre?.pot || null, esc);
   step(0); $("app").querySelectorAll("[data-step]").forEach(b => b.onclick = () => { step(+b.dataset.step); window.scrollTo(0, 0); });
   // The courts: change the first and the rest follow it, until you've typed your own.
   let nums = [1, 2], own = false, wanted = 2;
@@ -665,6 +671,7 @@ function createScreen(pre) {
     const courts = Math.max(1, Math.min(20, +$("courts").value || 1)), courtNums = nums.slice(0, courts), firstCourt = Math.min(...courtNums), rounds = Math.max(1, Math.min(20, +$("rounds").value || 7));
     const note = t => { $("note").innerHTML = `<span class="warn">${esc(t)}</span>`; if (/names|at least|up to 64/.test(t)) { step(1); toast(t); } };
     if (!/^\d{4,8}$/.test(pin)) return note("Pick a PIN of 4 to 8 digits.");
+    const pot = potForm.read(); if (pot?.error) return note(pot.error);
     let players = [], teams = [];
     // The same person keeps the same id from event to event (never twice in one).
     const used = new Set(), pid = n => { let id = book?.idFor(n); if (!id || used.has(id)) id = uid(); used.add(id); return id; };
@@ -691,7 +698,7 @@ function createScreen(pre) {
     const host = $("host").value.trim(); store.set("pb1.run.name", host);
     ev = { v: 1, source: "web", rev: 0, id: EV, name, date: new Date($("date").value || Date.now()).toISOString(), location: $("loc").value.trim(), host,
            format, target: +$("target").value, winBy: +$("winby").value, timed: +$("timed").value || null, courts, firstCourt, courtNums,
-           players, teams, rounds: [], finished: false };
+           players, teams, rounds: [], finished: false, ...(pot ? { pot } : {}) };
     if (FORMATS[format].bracket) { const dbl = $("brtype").value === "2"; ev.bracket = { best: +$("brbest").value, bronze: !dbl && $("brthird").checked, again: !dbl && $("bragain").checked, ...(dbl ? { double: true } : {}) }; }
     ev.rounds = FORMATS[format].bracket ? Bracket.first(ev, uid) : FORMATS[format].ladder ? [ladderFirst(ev)]
       : format === "league" ? leagueWeek(ev, players.map(p => p.id), rounds)
@@ -809,7 +816,9 @@ function render() {
   const wait = unsaved ? `<div class="banner" id="waitnet" role="status"><b>Waiting for signal.</b> Your last change isn't on players' phones yet. Keep this page open and it goes out by itself.</div>` : "";
   const body = { courts: courtsTab, players: playersTab, standings: standingsTab, more: moreTab }[tab]();
   const keep = document.activeElement?.id;
-  $("app").innerHTML = head + wait + (ready?.bar(tab) || "") + body;
+  const odd = isWeb() && window.Next?.clashes ? Next.clashes(ev, scoreRows) : [], shows = tab === "courts" ? odd.filter(x => x.i !== shownIndex()) : odd;
+  const flag = shows.length ? `<button class="clashbar" id="clashbar" data-i="${shows[0].i}"><b>Scores don't match</b><span>${esc(shows[0].r.title)}, court ${esc(shows[0].m.court)}${shows.length > 1 ? `, and ${shows.length - 1} more` : ""}. Tap to settle it.</span></button>` : "";
+  $("app").innerHTML = head + wait + flag + (ready?.bar(tab) || "") + body;
   if (tab === "more") foldMore();
   wire();
   if (keep && $(keep)) $(keep).focus();
@@ -842,14 +851,15 @@ function courtsTab() {
   const swaps = isWeb() && !ev.finished && window.Playoff, side = (m, t) => swaps && !isDone(m) ? (fmt().teams ? `<button class="nm" data-swap="${esc(m.id)}" data-who="${esc(t.join())}">${esc(team(t))}</button>` : t.map(x => `<button class="nm" data-swap="${esc(m.id)}" data-who="${esc(x)}">${esc(nm(x))}</button>`).join(" & ")) : t.map(x => `<span class="pn">${esc(nm(x))}</span>`).join(" & ");
   const games = playable(r).sort((x, y) => x.court - y.court).map(m => {
     const fin = isDone(m), rep = reported(m.id);
-    const aw = fin && m.sa > m.sb, bw = fin && m.sb > m.sa;
+    const void0 = m.walkover && !isBracket(), aw = fin && !void0 && m.sa > m.sb, bw = fin && !void0 && m.sb > m.sa, said = window.Next?.clash?.(ev, scoreRows, m);
     return `<div class="match ${r.playoff && !m.extra ? "cup" : ""} ${fin ? "done" : ""}">
       <label class="ct"><small>Court</small><input data-court="${esc(m.id)}" id="c-${m.id}" inputmode="numeric" maxlength="2" value="${esc(m.court)}" aria-label="Court number" enterkeyhint="done"></label>
       <div class="teams">
-        <div class="t ${aw ? "win" : ""}">${side(m, m.a)}${r.playoff && !m.bronze && !m.extra ? Next.pips(ev, r, m.a) : ""}</div><input id="a-${m.id}" inputmode="numeric" maxlength="2" value="${m.sa ?? ""}" placeholder="–">
-        <div class="t ${bw ? "win" : ""}">${side(m, m.b)}${r.playoff && !m.bronze && !m.extra ? Next.pips(ev, r, m.b) : ""}</div><input id="b-${m.id}" inputmode="numeric" maxlength="2" value="${m.sb ?? ""}" placeholder="–">
-        <div class="mfoot"><span class="small muted">${m.n && !r.playoff ? `<b>${esc(m.game)}</b> · ` : m.bronze ? "<b>3rd place</b> · " : m.extra ? "<b>Second game</b> · " : ""}${m.walkover ? isBracket() ? "Walkover" : "Not played" : fin ? (m.by ? `From ${esc(m.by)}` : "Final") : rep ? `${esc(rep.payload?.by || "A player")} says ${rep.payload?.mine}–${rep.payload?.theirs}` : "No score yet"}</span>
-          <span style="display:flex;gap:14px;align-items:center;flex:none">${isWeb() && !fin && !ev.finished ? `<button class="nm small" data-wo="${esc(m.id)}">No-show?</button>` : ""}<button class="btn sm" data-save="${esc(m.id)}">${fin ? "Fix" : "Save"}</button></span></div>
+        <div class="t ${aw ? "win" : ""}">${side(m, m.a)}${r.playoff && !m.bronze && !m.extra ? Next.pips(ev, r, m.a) : ""}</div><input id="a-${m.id}" inputmode="numeric" maxlength="2" value="${m.walkover ? "" : m.sa ?? ""}" placeholder="–">
+        <div class="t ${bw ? "win" : ""}">${side(m, m.b)}${r.playoff && !m.bronze && !m.extra ? Next.pips(ev, r, m.b) : ""}</div><input id="b-${m.id}" inputmode="numeric" maxlength="2" value="${m.walkover ? "" : m.sb ?? ""}" placeholder="–">
+        <div class="mfoot"><span class="small muted">${m.n && !r.playoff ? `<b>${esc(m.game)}</b> · ` : m.bronze ? "<b>3rd place</b> · " : m.extra ? "<b>Second game</b> · " : ""}${m.walkover ? isBracket() ? "Walkover" : esc(PB1Out.why(m, first)) : fin ? (m.by ? `From ${esc(m.by)}` : "Final") : rep ? `${esc(rep.payload?.by || "A player")} says ${rep.payload?.mine}–${rep.payload?.theirs}` : "No score yet"}</span>
+          <span style="display:flex;gap:14px;align-items:center;flex:none">${isWeb() && !fin && !ev.finished ? `<button class="nm small" data-wo="${esc(m.id)}">No-show?</button>` : ""}${isWeb() && m.walkover && !isBracket() && !ev.finished ? `<button class="nm small" data-unwo="${esc(m.id)}">Undo</button>` : ""}<button class="btn sm" data-save="${esc(m.id)}">${fin && !m.walkover ? "Fix" : "Save"}</button></span></div>
+        ${said ? `<div class="clash" role="group" aria-label="Scores don't match"><b>Scores don't match. Tap the right one.</b><div>${said.map(x => `<button data-right="${esc(m.id)}" data-s="${x.a},${x.b}"><i class="disp">${x.a}–${x.b}</i><small>${esc(x.by.map(n => n.split(" ")[0]).join(" and ") || "First score in")}</small></button>`).join("")}</div></div>` : ""}
       </div></div>`;
   }).join("");
   const allDone = ev.rounds.every(x => playable(x).every(isDone)), po = ev.rounds.some(x => x.playoff), cup = po && window.Next ? Next.series(ev) : null, canPo = isWeb() && !ev.finished && window.Playoff && !isBracket();
@@ -892,12 +902,15 @@ function playersTab() {
     <div class="card plain"><div class="row"><div class="cond">Checked in</div><span class="pill lime">${ids.size} of ${ev.players.length}</span></div>
       ${tapIn ? `<p class="small muted" style="margin:8px 0 0">No phone, or running late? Tap a name to check them in yourself.</p>` : ""}<div class="here">${ev.players.map(p => { const own = on.has(p.id), inn = ids.has(p.id), t = tapIn && !own ? "button" : "span"; return `<${t} ${t === "button" ? `data-in="${esc(p.id)}" aria-pressed="${inn}"` : ""} class="${inn ? "in" : ""}"><span>${esc(p.name)}${inn && !own ? `<small>by you</small>` : ""}</span>${inn ? `<b aria-label="here">✓</b>` : ""}</${t}>`; }).join("")}</div>
       ${tapIn && noPhone().length ? `<p class="small muted" style="margin:10px 0 0">Players you check in won't see their court on a phone or send scores. Tell them their court, and someone else in the game can keep score. If they scan the code later, their phone takes over.</p>` : ""}
-    </div>`;
+    </div>
+    ${isWeb() && ev.pot ? PB1Pot.collect(ev, nm, esc) : ""}
+    ${isWeb() && !isBracket() ? `<div class="card plain"><div class="cond">Didn't show, or left early?</div><p class="small muted" style="margin:8px 0 0">Tap a name. You choose what happens to their scores.</p>
+      <div class="here">${ev.players.map(p => `<button data-gone="${esc(p.id)}" class="${ev.out?.[p.id] ? "gone" : ""}"><span>${esc(p.name)}${ev.out?.[p.id] ? `<small>${ev.out[p.id].why === "noshow" ? "didn't show" : { keep: "left early", hide: "left, off the standings", void: "left, games erased" }[ev.out[p.id].games]}</small>` : ""}</span></button>`).join("")}</div></div>` : ""}`;
 }
 
 function standingsTab() {
   const rows = standings(), rk = ranked();
-  return `${wrapUp(rows, rk)}${isBracket() ? `<div class="card" id="bracket"><div class="cond" style="color:var(--lime);margin-bottom:8px">Bracket</div>${Bracket.tree(ev, { name: t => t.map(first).join(" & "), esc })}</div>` : ""}<div class="card"><div class="cond" style="color:var(--lime)">${isBracket() ? "Where teams stand" : "Standings"}</div>
+  return `${wrapUp(rows, rk)}${isWeb() && ev.pot && ev.finished ? PB1Pot.settle(ev, rk.podium, nm, esc) : isWeb() && ev.pot ? `<div class="card"><div class="cond" style="color:#ffd76a">Playing for</div><div class="disp" style="font-size:52px;line-height:1;color:#ffd76a;margin-top:4px">${PB1Pot.usd(PB1Pot.total(ev))}</div></div>` : ""}${isBracket() ? `<div class="card" id="bracket"><div class="cond" style="color:var(--lime);margin-bottom:8px">Bracket</div>${Bracket.tree(ev, { name: t => t.map(first).join(" & "), esc })}</div>` : ""}<div class="card"><div class="cond" style="color:var(--lime)">${isBracket() ? "Where teams stand" : "Standings"}</div>
     <table><tr class="small muted"><td class="n">#</td><td>${teamStandings(ev) ? "Team" : "Player"}</td><td class="r">W–L</td><td class="r">PF</td><td class="r">+/−</td></tr>
     ${rows.map((x, i) => { const d = x.pf - x.pa; return `<tr data-k="${esc(x.ids.join("+"))}"><td class="n">${rk.places[i]}</td><td>${esc(team(x.ids))}${rk.champs && rk.places[i] === 1 ? " 🏆" : ""}</td><td class="r">${x.w}–${x.l}</td><td class="r muted">${x.pf}</td><td class="r ${d >= 0 ? "pos" : "neg"}">${sign(d)}</td></tr>`; }).join("")}
     </table><p class="small muted" style="margin-bottom:0">${isBracket() ? (rk.champs ? "Ranked by how far each team got." : "Teams still in are tied for 1st. After that, it's how far they got.") : rk.champs ? "Playoff teams first, then wins and point differential. Records don't include the playoffs." : "Ranked by wins, then point differential."}</p></div>`;
@@ -923,6 +936,7 @@ function moreTab() {
     ${isBracket() && !ev.finished && !ev.rounds.some(r => r.playoff?.stage === "final") ? `<div class="card plain"><div class="cond">The end of the bracket</div>
       <div class="grid2"><div><label for="setbest">The final</label><select id="setbest">${[[1, "One game"], [3, "Best of 3"], [5, "Best of 5"]].map(([v, t]) => `<option value="${v}" ${v === (ev.bracket?.best || 1) ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         ${ev.bracket?.double ? "" : `<div><label for="setthird">3rd place</label><select id="setthird"><option value="0">No game</option><option value="1" ${ev.bracket?.bronze ? "selected" : ""}>Play for it</option></select></div>`}</div></div>` : ""}
+    ${isWeb() && !ev.finished ? `<div class="card plain"><div class="cond">Bragging rights or money</div><div id="potform"></div><button class="btn ghost sm" id="potsave">Save</button></div>` : ""}
     <div class="card plain"><div class="cond">Co-organizer</div>
       <p class="muted small">Send this link to a helper and tell them the PIN. They can run courts, the clock and scores from any phone or laptop.</p>
       <p class="small" style="word-break:break-all">${practice ? "Your helper link shows here." : esc(help)}</p>
@@ -950,11 +964,21 @@ function moreTab() {
 const openParts = new Set();
 function foldMore() { document.querySelectorAll("#app > .card.plain").forEach(c => { const h = c.firstElementChild; if (!h?.classList.contains("cond") || c.children.length < 2) return; const d = document.createElement("details"), s = document.createElement("summary"), k = h.textContent; d.className = c.className; s.className = "cond"; s.textContent = k; d.append(s, ...[...c.childNodes].filter(x => x !== h)); d.open = openParts.has(k); d.ontoggle = () => d.open ? openParts.add(k) : openParts.delete(k); c.replaceWith(d); }); }
 async function sendRound(i) { if (!(await firstSend())) return false; const ok = await change(s => { s.rounds[i].sent = true; s.rounds[i].sentAt = new Date().toISOString(); }, "Pairings sent to players"); if (ok && !unsaved) moment(ev.rounds[i]); return ok; }
+// What out.js needs to take someone out and draw the rounds left without them.
+const outApi = { ev: () => ev, change: (f, n) => change(f, n), store, esc, toast: t => toast(t), newID: () => uid(), by: () => store.get("pb1.run.name") || "Organizer",
+  draws: () => !!window.Assist && ["rotating", "league", "fixed"].includes(ev.format) && ev.rounds.some(r => !r.playoff && !r.sent), sit: id => Assist.sit(outApi, id), unsit: id => Assist.unsit(outApi, id) };
 function wire() {
   clearInterval(clockTimer);
   if ($("rounds")) $("rounds").onclick = e => { const b = e.target.closest("button"); if (b) { viewRound = +b.dataset.i; render(); } };
   const cur = currentRound(), r = ev.rounds[shownIndex()];
   document.querySelectorAll("[data-in]").forEach(b => b.onclick = async () => { const id = b.dataset.in, p = ev.players.find(x => x.id === id), was = (ev.here || []).includes(id); b.disabled = true; await change(s => { s.here = (s.here || []).filter(x => x !== id); if (!was) s.here.push(id); }, was ? `${p.name} isn't checked in` : `${p.name} is checked in`); ready?.check(); });
+  if ($("clashbar")) $("clashbar").onclick = e => { viewRound = +e.currentTarget.dataset.i; tab = "courts"; render(); document.querySelector(".clash")?.scrollIntoView({ block: "center" }); };
+  document.querySelectorAll("[data-right]").forEach(b => b.onclick = () => { const [x, y] = b.dataset.s.split(",").map(Number), id = b.dataset.right; change(s => { const m = matchIn(s, id), was = +m.sa > +m.sb; m.sa = x; m.sb = y; m.sure = true; if (was !== x > y) window.Next?.redo?.(s, id, was); }, `Settled: ${x}–${y}`); });
+  document.querySelectorAll("[data-unwo]").forEach(b => b.onclick = () => change(s => PB1Out.restore(matchIn(s, b.dataset.unwo)), "Back on. Type the score when it's played."));
+  document.querySelectorAll("[data-gone]").forEach(b => b.onclick = () => PB1Out.player(outApi, b.dataset.gone));
+  document.querySelectorAll("[data-paid]").forEach(b => b.onclick = () => { const id = b.dataset.paid, on = (ev.paid || []).includes(id); change(s => { s.paid = (s.paid || []).filter(x => x !== id); if (!on) s.paid.push(id); }, on ? `${first(id)} hasn't paid` : `${first(id)} paid`); });
+  document.querySelectorAll("[data-settle]").forEach(b => b.onclick = () => { const id = b.dataset.settle, on = (ev.settled || []).includes(id); change(s => { s.settled = (s.settled || []).filter(x => x !== id); if (!on) s.settled.push(id); }, on ? "Not paid yet" : `${first(id)} is paid`); });
+  if ($("potform")) { const f = PB1Pot.form($("potform"), ev.pot, esc); $("potsave").onclick = () => { const p = f.read(); if (p?.error) return toast(p.error); change(s => { if (p) s.pot = p; else delete s.pot; }, p ? `Playing for ${PB1Pot.usd(p.buy)} each` : "Playing for bragging rights"); }; }
   if ($("rbar")) $("rbar").onclick = () => ready?.open("asked");
   if ($("send")) $("send").onclick = async () => isWeb() ? sendRound(cur)
     : ask({ type: "send", round: ev.rounds[cur].id });
@@ -987,7 +1011,7 @@ function wire() {
     if (!/^\d+$/.test(a) || !/^\d+$/.test(bb)) return toast("Type both scores");
     if (+a === +bb) return toast("Games can't end in a tie");
     b.disabled = true;
-    if (isWeb()) change(s => { const m = s.rounds.flatMap(x => x.matches).find(x => x.id === id), was = isDone(m) ? +m.sa > +m.sb : null; m.sa = +a; m.sb = +bb; delete m.walkover; window.Next?.redo?.(s, id, was); m.scored = new Date().toISOString(); m.by = store.get("pb1.run.name") || "Organizer"; }, `Saved ${a}–${bb}`).then(ok => { const el = ok && $(`${+a > +bb ? "a" : "b"}-${id}`); if (el) show?.hit(el, el); });
+    if (isWeb()) change(s => { const m = s.rounds.flatMap(x => x.matches).find(x => x.id === id), was = isDone(m) ? +m.sa > +m.sb : null; m.sa = +a; m.sb = +bb; m.sure = true; ["walkover", "out", "was"].forEach(k => delete m[k]); window.Next?.redo?.(s, id, was); m.scored = new Date().toISOString(); m.by = store.get("pb1.run.name") || "Organizer"; }, `Saved ${a}–${bb}`).then(ok => { const el = ok && $(`${+a > +bb ? "a" : "b"}-${id}`); if (el) show?.hit(el, el); });
     else ask({ type: "score", match: id, a: +a, b: +bb }, `Sent ${a}–${bb} to the organizer's iPhone`);
   });
   document.querySelectorAll("[data-court]").forEach(el => el.onchange = () => setCourt(el.dataset.court, +el.value));
@@ -997,7 +1021,7 @@ function wire() {
     if (next) { s.rounds.push(next); viewRound = null; }
   }, "Next round is ready");
   if ($("nextweek")) $("nextweek").onclick = () => weekSheet();
-  const helper = { ev: () => ev, change, store, esc, toast, newID: uid, courtList, standings, teams: () => fmt().teams, view: () => { viewRound = null; } };
+  const helper = { ev: () => ev, change, store, esc, toast, newID: uid, courtList, standings, teams: () => fmt().teams, view: () => { viewRound = null; }, gone: isWeb() && !isBracket() ? id => PB1Out.player(outApi, id) : null };
   helper.playoff = window.Playoff && !isBracket() ? () => Playoff.open(helper) : null;
   if ($("playoff")) $("playoff").onclick = helper.playoff;
   document.querySelectorAll("[data-swap]").forEach(b => b.onclick = () => Playoff.swap(helper, b.dataset.swap, b.dataset.who.split(",")));
@@ -1031,11 +1055,11 @@ function wire() {
   if ($("finish") || $("finish2")) [$("finish"), $("finish2")].filter(Boolean).forEach(b => b.onclick = () => finish(b));
   if ($("startover")) $("startover").onclick = restart;
   if ($("resendrc")) $("resendrc").onclick = e => finish(e.currentTarget);
-  if ($("nextwk")) $("nextwk").onclick = () => { const s = ev, d = new Date(toDate(s.date) || Date.now()); do d.setDate(d.getDate() + 7); while (d < Date.now()); EV = null; PIN = null; ev = null; history.replaceState(null, "", "run.html"); createScreen({ again: true, name: s.name, date: new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16), loc: s.location, host: s.host, format: s.format, pin: "", nums: s.courtNums, set: { target: s.target, winby: s.winBy, timed: s.timed || 0 }, players: (FORMATS[s.format]?.teams ? s.teams.map(t => t.map(i => s.players.find(p => p.id === i)?.name || "?").join(" & ")) : s.players.map(p => p.name)).join("\n"), back: startScreen }); window.scrollTo(0, 0); };
+  if ($("nextwk")) $("nextwk").onclick = () => { const s = ev, d = new Date(toDate(s.date) || Date.now()); do d.setDate(d.getDate() + 7); while (d < Date.now()); EV = null; PIN = null; ev = null; history.replaceState(null, "", "run.html"); createScreen({ again: true, name: s.name, date: new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16), loc: s.location, host: s.host, format: s.format, pin: "", pot: s.pot, nums: s.courtNums, set: { target: s.target, winby: s.winBy, timed: s.timed || 0 }, players: (FORMATS[s.format]?.teams ? s.teams.map(t => t.map(i => s.players.find(p => p.id === i)?.name || "?").join(" & ")) : s.players.map(p => p.name)).join("\n"), back: startScreen }); window.scrollTo(0, 0); };
   if (tab === "standings" && isBracket()) Bracket.settle($("bracket"), ev);
   if ($("setbest")) $("setbest").onchange = e => change(s => { s.bracket = { ...s.bracket, best: +e.target.value }; }, +e.target.value > 1 ? `The final is a best of ${e.target.value}` : "The final is one game");
   if ($("setthird")) $("setthird").onchange = e => change(s => { s.bracket = { ...s.bracket, bronze: e.target.value === "1" }; }, e.target.value === "1" ? "There's a game for 3rd place" : "No 3rd place game");
-  document.querySelectorAll("[data-wo]").forEach(b => b.onclick = () => walkover(b.dataset.wo));
+  document.querySelectorAll("[data-wo]").forEach(b => b.onclick = () => isBracket() ? walkover(b.dataset.wo) : PB1Out.game(outApi, b.dataset.wo));
   if ($("results")) $("results").onclick = () => results.save(ev);
   if ($("reopen")) $("reopen").onclick = () => change(s => { s.finished = false; }, "Event reopened");
   if ($("showset")) $("showset").onclick = e => { e.preventDefault(); show.set(!show.on()); render(); };
@@ -1068,7 +1092,7 @@ function weekSheet() {
     if (ids.length < 4) return toast("Pick at least 4 players");
     const count = Math.max(1, Math.min(15, +$("wkr").value || 1));
     sheet.remove();
-    change(s => { s.rounds.push(...leagueWeek(s, ids, count)); viewRound = null; }, "This week's rounds are ready").then(ok => ok && window.Assist?.newWeek({ ev: () => ev, change, store, esc, toast, newID: uid }));
+    change(s => { s.rounds.push(...leagueWeek(s, ids, count)); delete s.out; viewRound = null; }, "This week's rounds are ready").then(ok => ok && window.Assist?.newWeek({ ev: () => ev, change, store, esc, toast, newID: uid }));
   };
 }
 let armed = {};
@@ -1200,11 +1224,12 @@ async function finish(btn) {
     if (await post("photo", { batch: r.batch, i, jpg: photos[i] })) sent++;
   }
   r.photos = sent;
+  const cash = ev.pot && window.PB1Pot ? PB1Pot.won(ev, ranked().podium, first) : null; if (cash) r.won = cash;
   if (!(await post("recap", r))) { btn.disabled = false; say(`Couldn't send the recap (${lastError || "try again"}).`); return; }
-  await change(s => { s.finished = true; }, "Recap sent to every player 🏆");
+  await change(s => { s.finished = true; if (s.pot) { if (cash) s.pot.won = cash; else delete s.pot.won; } }, "Recap sent to every player 🏆");
   book?.sync();
   tab = "standings"; render();
-  show?.podium(ranked().podium.map(team), ev.name);
+  if (!(cash && show?.on() && await PB1Pot.win(cash.kind, cash.name, cash.amount))) show?.podium(ranked().podium.map(team), ev.name);
 }
 
 // Round 1 is easy to forget: ready.js asks when everyone's in, and at start time.
