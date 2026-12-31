@@ -66,7 +66,7 @@ score: [
   { before: () => { val("n1", "Alex"); val("n2", "Maya"); val("n3", "Dev"); val("n4", "Sam"); }, on: "#n1", t: "Just playing a game?", d: "Type who's playing. Leave the partners empty for singles." },
   { on: "#sr", t: "Side-out or rally", d: "Side-out is the usual way: only the serving side scores. In rally, every rally is a point." },
   { on: "#qf .btn", tap: 1, t: "Tap Start", d: "The whole screen turns into the scoreboard." },
-  { on: ".half.a", tap: 3, t: "Tap whoever won the rally", d: "PB1 keeps track of the serve. Tap the top half three times." },
+  { on: ".half.a", tap: 3, t: "Tap whoever won the rally", d: "PB1 keeps track of the serve. Tap your half three times. Win three in a row and it heats up." },
   { on: ".half .sv i", up: ".sv", t: "Who serves", d: "It always shows who's serving, and first or second server." },
   { on: ".bar2 b", t: "The score to call out", d: "Say these numbers before you serve." },
   { on: "#sh", t: "Let people watch", d: "Share live gives you a link. Anyone who opens it sees every point." },

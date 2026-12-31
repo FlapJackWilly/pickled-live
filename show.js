@@ -203,7 +203,7 @@ function bench(o) {
 // A word that slams across the page and is gone. The page underneath keeps working.
 function slam(word, { color = LIME, ink = "#000", secs = 1.5, small = "", red = false } = {}) {
   ready(safe(() => scene(secs, (t, g, w, h) => {
-    const into = 1 - Math.pow(1 - part(t, 0, .3), 3), away = part(t, secs - .35, secs), H = Math.min(130, w * .29), y = h * .36, X = (into - 1) * (w + 160) + away * away * (w + 180);
+    const into = 1 - Math.pow(1 - part(t, 0, .3), 3), away = part(t, secs - .35, secs), H = Math.min(130, w * .29, h * .24), y = document.getElementById("call") ? Math.max(66, h * .3 - H - 14) : h * .36, X = (into - 1) * (w + 160) + away * away * (w + 180);
     if (red) { const b = Math.exp(-((t * 2) % 1) * 5) * (1 - away), f = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .3, w / 2, h / 2, Math.max(w, h) * .65); f.addColorStop(0, "transparent"); f.addColorStop(1, `rgba(255,35,20,${.6 * b})`); g.fillStyle = f; g.fillRect(0, 0, w, h); }
     g.save(); g.translate(X, y); g.fillStyle = "rgba(0,0,0,.5)"; g.fillRect(-w, 8, w * 3, H); g.fillStyle = color; g.beginPath(); g.moveTo(-60, 0); g.lineTo(w + 70, -8); g.lineTo(w + 60, H); g.lineTo(-70, H + 8); g.fill();
     text(g, word, w / 2, H * (small ? .42 : .53), H * (small ? .62 : .8), { color: ink, max: w * .9 }); if (small) text(g, small, w / 2, H * .82, H * .2, { color: ink, italic: false, weight: 800, max: w * .9 });
@@ -257,7 +257,7 @@ function served(word = "Sent to every phone") {
 }
 
 // The score is in. Winning gets the lights; losing gets a handshake.
-function finish({ won, mine, theirs, us, them }) {
+function finish({ won, mine, theirs, us, them, note }) {
   ready(safe(() => {
     const END = won ? 4 : 2.8, OUT = END - .4;
     scene(END, (t, g, w, h) => {
@@ -269,7 +269,7 @@ function finish({ won, mine, theirs, us, them }) {
       const s = hit > 0 ? 1 + Math.exp(-hit * 7) * .25 : 1; g.save(); g.translate(cx, h * .44); g.scale(s, s); text(g, a, -S * .62, 0, S, { color: won ? LIME : "#fff" }); text(g, "–", 0, -S * .05, S * .5, { color: "#77778a" }); text(g, b, S * .62, 0, S, { color: won ? "#fff" : "#b9b9c6" }); g.restore();
       if (hit > 0) { const p = part(hit, 0, .28); g.save(); g.globalAlpha *= p; g.translate(cx, h * .24); g.scale(lerp(2.4, 1, out3(p)), lerp(2.4, 1, out3(p))); text(g, won ? "Winners!" : "Good game", 0, 0, Math.min(92, w * .2), { max: w * .9, color: won ? "#fff" : "#d7d7e0" }); g.restore();
         if (won) { ring(g, cx, h * .44, hit * w * 1.2, 12 * (1 - part(hit, 0, .7)), 1 - part(hit, 0, .7)); dust(g, cx, h * .44, part(hit, 0, .9), 40, w * .7, 9); }
-        const q = part(hit, .3, .6); g.globalAlpha *= q; text(g, us, cx, h * .6, Math.min(34, w * .08), { max: w * .88 }); text(g, `vs ${them}`, cx, h * .6 + 38, Math.min(24, w * .058), { max: w * .88, color: "#a8a8b6", italic: false, weight: 700 }); text(g, "Sent to the organizer ✓", cx, h * .74, Math.min(22, w * .055), { color: LIME, italic: false, weight: 700, max: w * .88 }); }
+        const q = part(hit, .3, .6); g.globalAlpha *= q; text(g, us, cx, h * .6, Math.min(34, w * .08), { max: w * .88 }); text(g, `vs ${them}`, cx, h * .6 + 38, Math.min(24, w * .058), { max: w * .88, color: "#a8a8b6", italic: false, weight: 700 }); text(g, note ?? "Sent to the organizer ✓", cx, h * .74, Math.min(22, w * .055), { color: LIME, italic: false, weight: 700, max: w * .88 }); }
       if (won && hit > 0) { g.globalAlpha = 1 - gone; rain(g, w, h, hit); }
       g.restore();
     }, { skip: OUT, cues: won ? [[.9, [60, 40, 120]]] : [[.9, 40]], label: "finish" });
