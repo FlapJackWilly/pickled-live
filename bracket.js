@@ -195,16 +195,72 @@ function picture(s, { name, esc, me, live, tv, part }) {
   const cell = (l, i) => { const m = have[l][i]; return m ? { a:m.a, b:m.bye ? null : m.b, m, fin:l === lvs - 1 } : { a:winner(l - 1, i * 2), b:winner(l - 1, i * 2 + 1) }; };
   return { w:show(Array.from({ length:lvs }, (_, l) => ({ t:nameOf(2 ** (lvs - l)), cells:Array.from({ length:2 ** (lvs - 1 - l) }, (_, i) => cell(l, i)) }))), rest:s.rounds.flatMap(r => games(r).filter(m => m.bronze || m.extra)).map(m => ({ m, h:box({ a:m.a, b:m.b, m }) })) };
 }
-function tree(s, o) {
-  css(); if (!s.rounds[0]?.bracket) return ""; const p = picture(s, o), h = t => `<h4 class="cond bh">${t}</h4>`, small = (t, l) => l.length ? `${h(t)}<div class="bx">${l.map(x => x.h).join("")}</div>` : "";
-  if (p.l) return `${h("Winners bracket")}${p.w.html}${h("Losers bracket")}${p.l.html}`;
-  return `${p.w.html}${small("3rd place", p.rest.filter(x => x.m.bronze))}${small("Second games", p.rest.filter(x => x.m.extra))}`;
+// ── In 3D ──
+// Stadium lights or Road to the trophy, drawn by bracket3d.js. The organizer picks one (s.bracket.look) and everyone sees it.
+// The flat picture stays underneath for screen readers, and for anyone who wants it or whose phone can't draw the big one.
+const LOOKS = [["stadium", "Stadium lights"], ["road", "Road to the trophy"], ["flat", "Simple"]], look = s => LOOKS.some(l => l[0] === s.bracket?.look) ? s.bracket.look : "stadium";
+const SRC = (document.currentScript?.src || "").replace(/[^/]*$/, "") + "bracket3d.js?v=1", mem = { get:k => { try { return localStorage.getItem(k); } catch { return null; } }, set:(k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} } };
+let broke = false, loading = null; const pickd = {}, told = {};
+const can = (() => { let y; return () => y ??= (() => { try { const g = document.createElement("canvas").getContext("webgl2"); g?.getExtension("WEBGL_lose_context")?.loseContext(); return !!g; } catch { return false; } })(); })();
+const calm = () => window.Show?.on ? !Show.on() : !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const three = s => !broke && !calm() && can() && (s.big ? s.big.look !== "flat" && s.big.cols?.[0]?.length >= 2 : look(s) !== "flat" && !!s.rounds[0]?.bracket && (s.teams || []).length >= 4);
+const load3 = () => loading || (loading = new Promise((ok, no) => { if (window.PB1Bracket3D) return ok(); const e = document.createElement("script"); e.src = SRC; e.onload = () => ok(); e.onerror = no; document.head.appendChild(e); }).then(() => PB1Bracket3D.ready));
+// The winners side of a bracket, round by round: { a, b, m, fin }, with null for nobody and undefined for not yet.
+function grid(s) {
+  if (conf(s).double) { const g = solve(s); return g.W.map(ks => ks.map(k => g[k])); }
+  const one = slots(s, 1), lvs = Math.log2(one.length) + 1, have = Array.from({ length:lvs }, (_, i) => { const o = {}; slots(s, i + 1).forEach(m => { o[m.slot] = m; }); return o; }), winner = (l, i) => { const m = have[l]?.[i]; return m && (m.bye || done(m)) ? won(m) : undefined; };
+  return have.map((_, l) => Array.from({ length:2 ** (lvs - 1 - l) }, (_, i) => { const m = have[l][i]; return m ? { a:m.a, b:m.bye ? null : m.b, m, fin:l === lvs - 1 } : { a:winner(l - 1, i * 2), b:winner(l - 1, i * 2 + 1) }; }));
 }
+// More than 16 teams? One part at a time: 16 teams to a section, and the last 16 on their own.
+function parts(s, g) { const lvs = g.length; if (lvs <= 4) return null; const n = g[3].length; return { n, list:[...Array.from({ length:n }, (_, i) => [i, `Section ${i + 1}`]), ["end", "Final 16"]] }; }
+function partOf(s, g, me) {
+  const p = parts(s, g); if (!p) return null; const k = pickd[s.id]; if (k != null) return k; const end = g[g.length - 4]; if (end.every(o => o.a !== undefined && o.b !== undefined)) return "end";
+  const has = t => me && (t || []).map(up).includes(up(me)), i = me ? g[0].findIndex(o => has(o.a) || has(o.b)) : -1; return i >= 0 ? i >> 3 : 0;
+}
+// An event run from the iPhone app sends its bracket ready to draw.
+function dataApp(s, me) {
+  const b = s.big, end = b.cols[b.cols.length - 4], at = b.cols.length <= 4 ? null : pickd[s.id] ?? (end.every(g => g.a != null && g.b != null) ? "end" : 0), cols = at == null ? b.cols : at === "end" ? b.cols.slice(-4) : [0, 1, 2, 3].map(l => b.cols[l].slice(at * (8 >> l), (at + 1) * (8 >> l)));
+  const { cols:_, ids, ...rest } = b; return { ...rest, key:`${b.key}|${at ?? ""}`, title:at != null && at !== "end" ? `Section ${at + 1}` : b.title, labels:at == null ? b.labels : at === "end" ? b.labels.slice(-4) : b.labels.slice(0, 4), crown:b.crown && (at == null || at === "end"), me:me ? (ids || []).findIndex(t => t.map(up).includes(up(me))) : -1, games:cols.flat() };
+}
+function data3(s, { name, me, live }) {
+  if (s.big) return dataApp(s, me);
+  const all = grid(s), at = partOf(s, all, me), cut = at == null ? all : at === "end" ? all.slice(-4) : [0, 1, 2, 3].map(l => all[l].slice(at * (8 >> l), (at + 1) * (8 >> l))), dbl = !!conf(s).double, se = window.Next.series(s), names = [], ix = {}, sent = new Set(s.rounds.filter(r => r.sent || r.startedAt).flatMap(r => r.matches.map(m => m.id)));
+  const idx = t => { if (t === null) return -1; if (!t) return null; const k = key(t); if (!(k in ix)) { ix[k] = names.length; names.push(name(t)); } return ix[k]; };
+  (s.teams || []).forEach(idx);
+  const games = cut.flat().map(o => {
+    const a = idx(o.a), b = idx(o.b), bye = a === -1 || b === -1, m = bye ? null : o.m; if (!m) return { id:null, a, b, sa:null, sb:null, w:bye && (a >= 0 || b >= 0) ? (a === -1 ? 1 : 0) : null, live:false, wo:false, bye };
+    const d = done(m), ser = o.fin && se.best > 1, p = d ? null : live?.(m), w = o.fin ? (se.winner ? (key(se.winner) === key(m.a) ? 0 : 1) : null) : d ? (+m.sa > +m.sb ? 0 : 1) : null;
+    return { id:m.id, a, b, sa:ser ? se.wa : d ? +m.sa : p ? p.a : null, sb:ser ? se.wb : d ? +m.sb : p ? p.b : null, w, live:w == null && sent.has(m.id), wo:!!m.walkover, bye:false };
+  });
+  const own = me ? (s.teams || []).find(t => t.map(up).includes(up(me))) : null;
+  return { key:`${s.id || ""}|${s.bracket?.key || ""}|${s.bracket?.redo || 0}|${at ?? ""}`, title:at != null && at !== "end" ? `Section ${at + 1}` : s.name || "Bracket", look:look(s), labels:dbl ? cut.map(c => head(s, all.flat().length ? plan(s).W[all.findIndex(x => x.includes(c[0]))][0] : "W1-0").replace(/^./, x => x.toUpperCase())) : cut.map(c => nameOf(2 * all[all.findIndex(x => x.includes(c[0]))].length).replace(/^Final$/, "The final")), names, me:own ? idx(own) : -1, crown:!dbl && (at == null || at === "end"), soft:dbl, games };
+}
+function tree(s, o) {
+  css(); if (s.big) { told[s.id] = o; if (!three(s)) return ""; const n = s.big.cols.length > 4 ? s.big.cols[3].length : 0, at = n ? pickd[s.id] ?? (s.big.cols[s.big.cols.length - 4].every(g => g.a != null && g.b != null) ? "end" : 0) : null, say = t => t == null ? "To be decided" : t < 0 ? "Bye" : s.big.names[t]; return `<div class="b3w">${s.big.soft ? `<p class="b3n">Winners bracket. Lose here and you drop to the losers bracket.</p>` : ""}${n ? `<div class="b3p" role="group" aria-label="Part of the bracket">${[...Array.from({ length:n }, (_, i) => [i, `Section ${i + 1}`]), ["end", "Final 16"]].map(([k, t]) => `<button type="button" data-b3p="${k}" aria-pressed="${k === at}">${t}</button>`).join("")}</div>` : ""}<div class="b3" data-b3><span>Turning on the lights</span></div><div class="b3f">${s.big.cols.map((c, i) => `<h4>${o.esc(s.big.labels[i])}</h4><ul>${c.map(g => `<li>${o.esc(say(g.a))} ${g.sa ?? ""}, ${o.esc(say(g.b))} ${g.sb ?? ""}</li>`).join("")}</ul>`).join("")}</div></div>`; }
+  if (!s.rounds[0]?.bracket) return ""; const p = picture(s, o), h = t => `<h4 class="cond bh">${t}</h4>`, small = (t, l) => l.length ? `${h(t)}<div class="bx">${l.map(x => x.h).join("")}</div>` : "";
+  const more = `${small("3rd place", p.rest.filter(x => x.m.bronze))}${small("Second games", p.rest.filter(x => x.m.extra))}`, flat = p.l ? `${h("Winners bracket")}${p.w.html}${h("Losers bracket")}${p.l.html}` : `${p.w.html}${more}`; told[s.id] = o;
+  if (!three(s)) return flat;
+  const g = grid(s), ps = parts(s, g), at = partOf(s, g, o.me), simple = mem.get("pb1.brk") === "flat";
+  return `<div class="b3w ${simple ? "flat" : ""}">${p.l ? `<p class="b3n">Winners bracket. Lose here and you drop to the losers bracket below.</p>` : ""}${ps ? `<div class="b3p" role="group" aria-label="Part of the bracket">${ps.list.map(([k, t]) => `<button type="button" data-b3p="${k}" aria-pressed="${k === at}">${t}</button>`).join("")}</div>` : ""}<div class="b3" data-b3><span>Turning on the lights</span></div>${p.l ? `<div class="b3x" aria-hidden="true">${h("Losers bracket")}${p.l.html}${p.w.html.includes("cup") ? "" : ""}</div>` : more ? `<div class="b3x" aria-hidden="true">${more}</div>` : ""}<div class="b3f">${flat}</div><button type="button" class="b3b" data-b3f>${simple ? "Show the big bracket" : "Show the simple bracket"}</button></div>`;
+}
+document.addEventListener("click", e => {
+  const f = e.target.closest?.("[data-b3f]"), p = e.target.closest?.("[data-b3p]"); if (f) { const w = f.closest(".b3w"), on = !w.classList.contains("flat"); w.classList.toggle("flat", on); mem.set("pb1.brk", on ? "flat" : ""); f.textContent = on ? "Show the big bracket" : "Show the simple bracket"; if (now3) on ? settle(now3.root, now3.s) : show3(now3.root, now3.s); }
+  if (p && now3) { pickd[now3.s.id] = p.dataset.b3p === "end" ? "end" : +p.dataset.b3p; p.parentNode.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b === p)); show3(now3.root, now3.s); }
+});
+let now3 = null;
+function show3(root, s, tv) {
+  const host = root?.querySelector("[data-b3]"); if (!host || host.closest(".flat")) return; now3 = { root, s };
+  const go = () => { if (!host.isConnected) return; try { PB1Bracket3D.mount(host, { slow:() => { broke = true; fall(); } }); PB1Bracket3D.set(data3(s, told[s.id] || {})); } catch (e) { console.warn("bracket:", e); broke = true; fall(); } }, fall = () => { document.querySelectorAll(".b3w").forEach(w => { w.classList.add("flat", "only"); }); if (now3?.root?.isConnected && !now3.s.big) settle(now3.root, now3.s); };
+  window.PB1Bracket3D ? go() : load3().then(go, () => { broke = true; fall(); });
+}
+// Something finished that the big bracket hasn't shown yet, or it's showing it right now.
+const busy3 = () => !!window.PB1Bracket3D?.busy, count = s => s.rounds.reduce((n, r) => n + games(r).filter(done).length, 0); let counted = {};
+const news = s => { const n = count(s), was = counted[s.id]; counted[s.id] = n; return three(s) && was != null && n > was; };
 // For a TV: one picture at a time, with how many rows it has.
-const tv = (s, o) => { css(); const p = picture(s, { ...o, tv:true }); return p.l ? [{ t:"Winners bracket", ...p.w }, { t:"Losers bracket", ...p.l }] : [{ t:"Bracket", ...p.w }]; };
+const tv = (s, o) => { css(); told[s.id] = o; if (s.big && !three(s)) return []; if (three(s)) { const l = !s.big && conf(s).double ? picture(s, { ...o, tv:true }).l : null; return [{ t:l ? "Winners bracket" : "Bracket", rows:8, html:`<div class="b3w tv3"><div class="b3" data-b3></div></div>`, big:true }, ...(l ? [{ t:"Losers bracket", ...l }] : [])]; } const p = picture(s, { ...o, tv:true }); return p.l ? [{ t:"Winners bracket", ...p.w }, { t:"Losers bracket", ...p.l }] : [{ t:"Bracket", ...p.w }]; };
 // Slides each picture to the round being played, and keeps it where someone left it.
 const kept = {};
-function settle(root, s) { root?.querySelectorAll(".brk").forEach((el, i) => { const n = +el.dataset.now, k = `${s.id}${i}`, col = el.querySelectorAll(".bl")[n]; el.scrollLeft = kept[k]?.n === n ? kept[k].x : Math.max(0, (col?.offsetLeft || 0) - 16); el.onscroll = () => { kept[k] = { n, x:el.scrollLeft }; }; }); }
+function settle(root, s) { show3(root, s); root?.querySelectorAll(".brk").forEach((el, i) => { const n = +el.dataset.now, k = `${s.id}${i}`, col = el.querySelectorAll(".bl")[n]; el.scrollLeft = kept[k]?.n === n ? kept[k].x : Math.max(0, (col?.offsetLeft || 0) - 16); el.onscroll = () => { kept[k] = { n, x:el.scrollLeft }; }; }); }
 const CSS = `.brk { overflow-x:auto; margin:0 -14px; padding:0 14px 6px; scrollbar-width:thin; } .bw { display:flex; min-width:max-content; position:relative; } .bl { width:clamp(178px,46vw,230px); display:flex; flex-direction:column; flex:none; } .bl h4, .bh { margin:0 0 6px; font-size:15px; color:var(--dim); } .bh { margin-top:14px; }
 .bg { flex:1; display:flex; flex-direction:column; } .bc { flex:1; display:flex; align-items:center; position:relative; padding:5px 22px 5px 0; } .bl:last-child .bc { padding-right:0; } .bm { width:100%; background:var(--p3,#101016); border:1px solid var(--line,#33333f); border-radius:var(--r6,6px); overflow:hidden; position:relative; } .bm.wait, .bm.bye { opacity:.62; } .bm.on { border-color:var(--red); } .bm.cup { border-color:#ffc933; border-width:2px; }
 .bs { display:grid; grid-template-columns:20px minmax(0,1fr) auto; gap:5px; align-items:center; padding:6px 9px; font-weight:700; font-size:15px; line-height:1.2; min-height:32px; } .bs + .bs { border-top:1px solid var(--line,#26262f); } .bs i { font-style:normal; font-size:12px; color:var(--dim); font-weight:600; } .bs span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .bs b { font-variant-numeric:tabular-nums; } .bs .q { color:var(--dim); font-weight:500; } .bs.w span, .bs.w b { color:var(--lime); } .bs.l span:not(.q), .bs.l b { opacity:.6; } .bs.me { box-shadow:inset 4px 0 0 var(--lime); }
@@ -213,8 +269,12 @@ const CSS = `.brk { overflow-x:auto; margin:0 -14px; padding:0 14px 6px; scrollb
 .bx { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:8px; }
 html[data-look=championship] .brk { --line2:#a9b8cf; }
 .tv .brk { flex:1; min-height:0; margin:1vmin 0 0; padding:0; overflow:hidden; } .tv .bw { height:100%; min-width:0; } .tv .bl { flex:1; width:auto; min-width:0; } .tv .bl h4 { font-size:2.6vmin; } .tv .bc { padding-top:.4vmin; padding-bottom:.4vmin; } .tv .bs { font-size:var(--bf,2.4vmin); min-height:0; padding:.55em .5em; grid-template-columns:1.3em minmax(0,1fr) auto; } .tv .bs i { font-size:.75em; } .tv .bh, .tv .bx { display:none; }`;
-let styled = false; const css = () => { if (styled) return; styled = true; const el = document.createElement("style"); el.textContent = CSS; document.head.appendChild(el); };
+const CSS3 = `.b3w { position:relative; } .b3 { position:relative; width:100%; aspect-ratio:9/16; max-height:86vh; max-height:86svh; border-radius:18px; overflow:hidden; background:radial-gradient(90% 50% at 50% 45%,#2a1d0c,#050506 70%); } .b3 > span { position:absolute; inset:46% 0 auto; text-align:center; color:#ffd58a; font-weight:600; font-size:16px; } .b3s { position:absolute; inset:0; touch-action:pan-y; } .b3s canvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:pan-y; }
+.b3w { container-type:inline-size; } @container (min-width:560px) { .b3 { aspect-ratio:16/10; } } .b3f { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); } .b3w.flat .b3, .b3w.flat .b3x, .b3w.flat .b3n, .b3w.flat .b3p, .b3w.only .b3b { display:none; } .b3w.flat .b3f { position:static; width:auto; height:auto; overflow:visible; clip-path:none; }
+.b3b { display:block; margin:10px auto 0; background:none; border:0; color:var(--dim,#b9bed0); font:600 15px Barlow,sans-serif; text-decoration:underline; text-underline-offset:3px; min-height:44px; padding:0 14px; cursor:pointer; } .b3n { margin:0 0 10px; font-size:15px; color:var(--dim); } .b3p { display:flex; gap:8px; overflow-x:auto; margin:0 0 10px; } .b3p button { flex:none; min-height:44px; padding:0 14px; border-radius:12px; border:2px solid var(--line2,#4a4a5a); background:none; color:inherit; font:700 15px Barlow,sans-serif; cursor:pointer; } .b3p button[aria-pressed=true] { border-color:#ffd58a; color:#ffd58a; } html[data-look=championship] .b3p button[aria-pressed=true] { border-color:#1c4fd6; color:#1c4fd6; }
+.tv3 { flex:1; min-height:0; display:flex; container-type:normal; } .tv3 .b3 { aspect-ratio:auto; flex:1; max-height:none; height:auto; border-radius:2vmin; }`;
+let styled = false; const css = () => { if (styled) return; styled = true; const el = document.createElement("style"); el.textContent = CSS + CSS3; document.head.appendChild(el); };
 const short = t => t.replace(/^Round (\d+)/, "R$1").replace("Quarterfinals", "QF").replace("Semifinals", "Semis").replace("Semifinal ", "Semi ").replace("Round of ", "R").replace(" · Part ", " P").replace("Second games", "2nd games");
-window.Bracket = { is:s => s?.format === "bracket", first, grow, redo, rank, where, tree, tv, settle, short, order, name:nameOf,
+window.Bracket = { LOOKS, look, three, news, data3, tvsettle:show3, get busy3() { return busy3(); }, is:s => s?.format === "bracket", first, grow, redo, rank, where, tree, tv, settle, short, order, name:nameOf,
   isDouble:s => s?.format === "bracket" && !!s.bracket?.double, out:(s, t) => { const k = rank(s, []), i = k.rows.findIndex(r => key(r.ids) === key(t)); return i >= 0 && k.places[i] > 1; } };
 })();

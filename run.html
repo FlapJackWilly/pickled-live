@@ -127,7 +127,7 @@
 <script>document.querySelector(".dock").hidden = true;</script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="try.js?v=2"></script>
-<script src="bracket.js?v=2"></script>
+<script src="bracket.js?v=3"></script>
 <script src="next.js?v=8"></script>
 <script src="assist.js?v=5"></script>
 <script src="out.js?v=1"></script>
@@ -933,6 +933,7 @@ function moreTab() {
   return `${ev.finished ? "" : `<div class="card plain"><div class="cond">Game settings</div>
       <div class="grid3"><div><label for="setto">Games to</label>${pick("setto", [7, 9, 11, 15, 21], ev.target || 11)}</div><div><label for="setby">Win by</label>${pick("setby", [1, 2], ev.winBy || 2)}</div><div><label for="settime">Timed</label>${pick("settime", [0, 5, 8, 10, 12, 13, 15, 18, 20, 25, 30, 40], ev.timed || 0, x => x ? `${x} min` : "Off")}</div></div>
       <p class="small muted" style="margin-bottom:0">Change these any time. Games already played stay the same.</p></div>`}
+    ${isBracket() && Bracket.LOOKS ? `<div class="card plain"><div class="cond">How the bracket looks</div><p class="small muted" style="margin:4px 0 8px">Players, friends following along and the TV all see the one you pick.</p><label for="setlook">Look</label><select id="setlook">${Bracket.LOOKS.map(([v, t]) => `<option value="${v}" ${v === Bracket.look(ev) ? "selected" : ""}>${t}</option>`).join("")}</select></div>` : ""}
     ${isBracket() && !ev.finished && !ev.rounds.some(r => r.playoff?.stage === "final") ? `<div class="card plain"><div class="cond">The end of the bracket</div>
       <div class="grid2"><div><label for="setbest">The final</label><select id="setbest">${[[1, "One game"], [3, "Best of 3"], [5, "Best of 5"]].map(([v, t]) => `<option value="${v}" ${v === (ev.bracket?.best || 1) ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         ${ev.bracket?.double ? "" : `<div><label for="setthird">3rd place</label><select id="setthird"><option value="0">No game</option><option value="1" ${ev.bracket?.bronze ? "selected" : ""}>Play for it</option></select></div>`}</div></div>` : ""}
@@ -1057,6 +1058,7 @@ function wire() {
   if ($("resendrc")) $("resendrc").onclick = e => finish(e.currentTarget);
   if ($("nextwk")) $("nextwk").onclick = () => { const s = ev, d = new Date(toDate(s.date) || Date.now()); do d.setDate(d.getDate() + 7); while (d < Date.now()); EV = null; PIN = null; ev = null; history.replaceState(null, "", "run.html"); createScreen({ again: true, name: s.name, date: new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16), loc: s.location, host: s.host, format: s.format, pin: "", pot: s.pot, nums: s.courtNums, set: { target: s.target, winby: s.winBy, timed: s.timed || 0 }, players: (FORMATS[s.format]?.teams ? s.teams.map(t => t.map(i => s.players.find(p => p.id === i)?.name || "?").join(" & ")) : s.players.map(p => p.name)).join("\n"), back: startScreen }); window.scrollTo(0, 0); };
   if (tab === "standings" && isBracket()) Bracket.settle($("bracket"), ev);
+  if ($("setlook")) $("setlook").onchange = e => change(s => { s.bracket = { ...s.bracket, look: e.target.value }; }, `The bracket is set to ${Bracket.LOOKS.find(l => l[0] === e.target.value)[1]}`);
   if ($("setbest")) $("setbest").onchange = e => change(s => { s.bracket = { ...s.bracket, best: +e.target.value }; }, +e.target.value > 1 ? `The final is a best of ${e.target.value}` : "The final is one game");
   if ($("setthird")) $("setthird").onchange = e => change(s => { s.bracket = { ...s.bracket, bronze: e.target.value === "1" }; }, e.target.value === "1" ? "There's a game for 3rd place" : "No 3rd place game");
   document.querySelectorAll("[data-wo]").forEach(b => b.onclick = () => isBracket() ? walkover(b.dataset.wo) : PB1Out.game(outApi, b.dataset.wo));

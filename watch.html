@@ -66,7 +66,7 @@
 </head>
 <body>
 <main id="app"><p class="msg">Finding the event…</p></main>
-<script src="bracket.js?v=2"></script>
+<script src="bracket.js?v=3"></script>
 <script src="next.js?v=8"></script>
 <script src="show.js?v=4"></script>
 <script src="arena.js?v=2"></script>
@@ -104,7 +104,7 @@ function standings() {
   if (brk()) (ev.teams || []).forEach(t => touch(t.map(up)));
   return (window.Next?.shown ? Next.shown(ev, Object.values(rows)) : Object.values(rows)).map(t => ({ ...t, d: t.pf - t.pa, name: team(t.ids) })).sort((x, y) => y.w - x.w || y.d - x.d || y.pf - x.pf);
 }
-const brk = () => !!window.Bracket && Bracket.is(ev), art = { name: team, esc, live: points }, picture = () => Bracket.tree(ev, { ...art, me: follow });
+const brk = () => !!window.Bracket && Bracket.is(ev), big = () => !!ev?.big && !!window.Bracket && Bracket.three(ev), art = { name: team, esc, live: points }, picture = () => Bracket.tree(ev, { ...art, me: follow });
 const nowRound = () => { const s = ev.rounds.map((r, i) => i).filter(i => started(ev.rounds[i])); return s.find(i => playable(ev.rounds[i]).some(m => !isDone(m))) ?? (s.length ? s[s.length - 1] : -1); };
 // Points as they're scored, from whoever is keeping score on that court.
 function points(m) { if (isDone(m)) return null; const l = live[m.id]; if (!l) return null; const onA = m.a.includes(l.player); return onA || m.b.includes(l.player) ? { a: onA ? l.mine : l.theirs, b: onA ? l.theirs : l.mine, at: l.at } : null; }
@@ -150,13 +150,13 @@ function render() {
         <div class="courts">${playable(r).sort((x, y) => (follow ? (y.a.includes(follow) || y.b.includes(follow)) - (x.a.includes(follow) || x.b.includes(follow)) : 0) || x.court - y.court).map(card).join("")}</div>
         ${byes.length ? `<p class="muted">${brk() ? "Through to the next round" : "Sitting out"}: ${esc(byes.map(nm).join(", "))}</p>` : ""}`
       : `<div class="panel"><h2 class="disp">Games start soon</h2><p style="margin:6px 0 0">Keep this page open. Courts and scores show up as soon as the first round goes out.</p><p class="muted" style="margin:12px 0 0">${ev.players.length} players: ${esc(ev.players.map(p => nm(p.id)).join(", "))}</p></div>`}
-      ${brk() ? `<div class="panel" id="bracket" style="margin-top:14px"><h2 class="disp">Bracket</h2>${picture()}</div>` : ""}
+      ${brk() || big() ? `<div class="panel" id="bracket" style="margin-top:14px"><h2 class="disp">Bracket</h2>${picture()}</div>` : ""}
     </section><aside>
       ${played ? `<div class="panel"><h2 class="disp">${fin ? "Final standings" : brk() ? "Where teams stand" : "Standings"}</h2><table id="table">${table.map((t, j) => `<tr data-k="${esc(t.ids.join("+"))}" class="${follow && t.ids.includes(follow) ? "mine" : ""}"><td class="n">${rk ? rk.places[j] : j + 1}</td><td>${esc(t.name)}</td><td class="r">${t.w}–${t.l}</td><td class="r ${t.d >= 0 ? "pos" : "neg"}">${t.d > 0 ? "+" : ""}${t.d}</td></tr>`).join("")}</table></div>` : ""}
       <label style="display:block;margin-top:14px" class="muted">Follow a player<select id="who"><option value="">Everyone</option>${[...ev.players].sort((a, b) => nm(a.id).localeCompare(nm(b.id))).map(p => `<option value="${esc(p.id)}" ${p.id === follow ? "selected" : ""}>${esc(nm(p.id))}</option>`).join("")}</select></label>
       <p class="muted small" style="margin-top:22px">Made with PB1. <a href="https://testflight.apple.com/join/75KEvdhB">Get the iPhone app</a>${show ? ` · <a href="#" id="showset">Turn ${show.on() ? "off" : "on"} animations</a>` : ""}</p>
     </aside></div>`;
-  if (brk()) Bracket.settle($("bracket"), ev);
+  if (brk() || big()) Bracket.settle($("bracket"), ev);
   if ($("rounds")) $("rounds").onclick = e => { const b = e.target.closest("button"); if (b) { round = +b.dataset.i === nowRound() ? null : +b.dataset.i; render(); } };
   $("who").onchange = e => { follow = e.target.value || null; mem.set("pb1.follow." + id, follow); render(); };
   $("share").onclick = async () => { const u = location.href.split("?")[0] + `?e=${id.slice(0, 8)}${follow ? "&p=" + follow.slice(0, 8).toLowerCase() : ""}`; try { if (navigator.share) return await navigator.share({ url: u, title: `Watch ${ev.name} live` }); await navigator.clipboard.writeText(u); $("share").textContent = "Copied"; setTimeout(() => { if ($("share")) $("share").textContent = "Share"; }, 1800); } catch (e) { if (e?.name !== "AbortError") prompt("Copy this link:", u); } };
@@ -169,7 +169,7 @@ function render() {
   show?.race("w" + id.slice(0, 8), document.querySelectorAll("#table tr"));
   // The playoffs: gold lights, a walkout for each game, and the champions.
   const pr = ev.rounds.filter(x => x.playoff && started(x)).pop(); show?.gold(!!pr);
-  if (champs && !fin) { if (show?.once(`champ-${id}`)) show.champion({ names: team(champs), sub: ev.name }); }
+  if (champs && !fin) { if (show?.once(`champ-${id}`) && !(TV && (brk() || big()) && Bracket.three(ev))) show.champion({ names: team(champs), sub: ev.name }); }
   else if (pr && !fin && playable(pr).some(m => !isDone(m)) && show?.once(`final-${pr.id}`)) show.final(Next.walkout(ev, pr, playable(pr).find(m => !m.bronze && !m.extra) || playable(pr)[0], nm));
   if (fin && played && celebrated !== id) { celebrated = id; if (show?.once("watch-" + id)) (async f => { const c = ev.pot?.won; if (!(c && window.PB1Pot && await PB1Pot.win(c.kind, c.name, c.amount))) f(); })(() => show.podium(champs ? rk.podium.map(team) : table.slice(0, 3).map(t => t.name), ev.name, you.replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&#39;/g, "'"))); }
   tick();
@@ -181,16 +181,18 @@ function tvPaint(x) {
   const per = innerWidth < innerHeight ? 8 : 12, cp = Math.max(1, Math.ceil(all.length / per)), on = all.slice(page % cp * per, (page % cp + 1) * per), rows = innerWidth < innerHeight ? 7 : 10, tp = Math.max(1, Math.ceil(table.length / rows)), t0 = page % tp * rows;
   const left = begun && !fin, wide = on.length <= 1 ? 1 : on.length <= 6 ? 2 : 3;
   // A bracket takes turns with the courts, and stays up between rounds and at the end.
-  const pics = brk() && begun && !champs && page % 2 === 1 ? Bracket.tv(ev, art) : [], art1 = pics[(page - 1) / 2 % (pics.length || 1)];
+  if ((brk() || big()) && begun && Bracket.news(ev) && page % 2 === 0) page++;
+  const pics = (brk() || big()) && begun && (!champs || Bracket.three(ev)) && page % 2 === 1 ? Bracket.tv(ev, art) : [], art1 = pics[(page - 1) / 2 % (pics.length || 1)];
   $("app").innerHTML = `<div class="tvtop"><div class="disp logo">PB<b>1</b></div><h1 class="disp">${esc(ev.name)}</h1><div class="cond live ${left ? "" : "off"}"><i></i>${fin ? "Final" : begun ? "Live" : "Starting soon"}</div></div>
-    <div class="tvgrid"><section>${champs || fin && played ? `<div class="tvwin"><span class="disp">${champs ? "Champions" : "Winner"}</span><b class="disp">${esc(champs ? team(champs) : table[0].name)}</b></div>` : ""}
+    <div class="tvgrid"><section>${(champs && !(art1?.big && left)) || fin && played ? `<div class="tvwin"><span class="disp">${champs ? "Champions" : "Winner"}</span><b class="disp">${esc(champs ? team(champs) : table[0].name)}</b></div>` : ""}
       ${art1 && left ? `<div class="bar"><h2 class="disp">${art1.t}</h2><div class="disp clock" id="clock"></div></div><div style="flex:1;min-height:0;display:flex;--bf:${Math.min(2.7, 22 / art1.rows).toFixed(2)}vmin">${art1.html}</div>` : left ? `<div class="bar"><h2 class="disp">${esc(r.title)}</h2><div class="disp clock" id="clock"></div></div><div class="courts" style="--n:${wide};--r:${Math.ceil(on.length / wide)}">${on.map(card).join("")}</div>${byes.length ? `<p class="tvbye">${brk() ? "Byes" : "Sitting out"}: ${esc(byes.map(nm).join(", "))}</p>` : ""}`
         : !fin ? `<div class="tvsoon"><b class="disp">Games start soon</b><span>${ev.players.length} players. Courts show up here when Round 1 goes out.</span></div>` : ""}</section>
       <aside>${played ? `<h2 class="disp">${fin ? "Final standings" : brk() ? "Where teams stand" : "Standings"}</h2><table id="table">${table.slice(t0, t0 + rows).map((t, j) => `<tr data-k="${esc(t.ids.join("+"))}"><td class="n disp">${rk ? rk.places[t0 + j] : t0 + j + 1}</td><td>${esc(t.name)}</td><td class="r">${t.w}–${t.l}</td></tr>`).join("")}</table>` : ""}
       <div class="tvqr">${qr}<div><b>Follow along</b><span>Scan to see scores on your phone</span><span id="stale"></span></div></div></aside></div>`;
+  if (art1?.big) Bracket.tvsettle($("app"), ev);
 }
 if (TV) {
-  setInterval(() => { page++; if (tvLast && ev) { const y = tvLast; if (brk() || y.table.length > (innerWidth < innerHeight ? 7 : 10) || y.begun && playable(y.r).length > (innerWidth < innerHeight ? 8 : 12)) { tvPaint(y); tick(); } } }, 12000);
+  setInterval(() => { if (Bracket?.busy3) return; page++; if (tvLast && ev) { const y = tvLast; if (brk() || big() || y.table.length > (innerWidth < innerHeight ? 7 : 10) || y.begun && playable(y.r).length > (innerWidth < innerHeight ? 8 : 12)) { tvPaint(y); tick(); } } }, 12000);
   const awake = async () => { try { await navigator.wakeLock?.request("screen"); } catch {} }; awake(); document.addEventListener("visibilitychange", () => { if (!document.hidden) awake(); });
   document.addEventListener("click", () => { awake(); if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); });
   const j = document.createElement("script"); j.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"; j.onload = () => { try { const q = qrcode(0, "M"); q.addData(`https://playpb1.com/watch.html?e=${code.slice(0, 8)}`); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); drawn = ""; if (ev) render(); } catch {} }; document.head.appendChild(j);
