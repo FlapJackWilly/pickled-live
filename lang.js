@@ -1,20 +1,20 @@
-// English or Spanish. It starts with the browser's language, and anyone can switch in Settings or at the bottom of a page.
+// English, Spanish, or "español bien mexa" (Spanish with slang on top: mx.js over es.js). It starts with the browser's language, and anyone can switch in Settings or at the bottom of a page.
 // Each person sees their own language, whoever runs the event. Names, chats, notes and event names stay as they were typed (translate="no").
 (() => {
 "use strict";
-const KEY = "pb1.lang", root = document.documentElement, asked = new URLSearchParams(location.search).get("lang"), ok = v => v === "en" || v === "es"; let saved = null;
+const KEY = "pb1.lang", root = document.documentElement, asked = new URLSearchParams(location.search).get("lang"), ok = v => v === "en" || v === "es" || v === "mx"; let saved = null;
 try { if (ok(asked)) localStorage.setItem(KEY, asked); saved = localStorage.getItem(KEY); } catch {}
 const now = ok(asked) ? asked : ok(saved) ? saved : /^es\b/i.test(navigator.language || "") ? "es" : "en";
 const set = v => { if (!ok(v)) return; try { localStorage.setItem(KEY, v); } catch {} if (v === now) return; const u = new URL(location.href); u.searchParams.delete("lang"); history.replaceState(history.state, "", u); location.reload(); };
 window.PB1Lang = { now, set, t: s => s };
 // The other language, at the bottom of every page next to the look.
-addEventListener("DOMContentLoaded", () => { if (window !== top || root.dataset.look0 === "no") return; const had = document.querySelector("[data-lang]"), b = had || document.createElement("button"), pill = document.querySelector(".lk-open"); b.type = "button"; if (!had) b.className = "lk-open lk-lang"; b.setAttribute("translate", "no"); b.lang = now === "es" ? "en" : "es"; b.textContent = now === "es" ? "English" : "Español"; b.onclick = () => set(now === "es" ? "en" : "es"); if (had) return; if (pill) pill.after(b); else (document.querySelector("main") || document.body).after(b); });
-if (now !== "es") return;
-root.lang = "es"; document.write('<script src="es.js?v=1"><\/script>');
+addEventListener("DOMContentLoaded", () => { if (window !== top || root.dataset.look0 === "no") return; const had = document.querySelector("[data-lang]"), b = had || document.createElement("button"), pill = document.querySelector(".lk-open"); b.type = "button"; if (!had) b.className = "lk-open lk-lang"; b.setAttribute("translate", "no"); b.lang = now === "en" ? "es" : "en"; b.textContent = now === "en" ? "Español" : "English"; b.onclick = () => set(now === "en" ? "es" : "en"); if (had) return; if (pill) pill.after(b); else (document.querySelector("main") || document.body).after(b); });
+if (now === "en") return;
+root.lang = now === "mx" ? "es-MX" : "es"; document.write('<script src="es.js?v=1"><\/script>' + (now === "mx" ? '<script src="mx.js?v=1"><\/script>' : ""));
 
 let D = null, low = null, up = null, pats = null; const memo = new Map(), done = new Set(), typed = new Set(), UP = /^[^a-z]*$/, LET = /[A-Za-z]/;
 function ready() {
-  if (D) return true; if (!window.PB1ES) return false; D = new Map(Object.entries(PB1ES)); up = new Map(); low = new Map(); pats = [];
+  if (D) return true; if (!window.PB1ES) return false; if (now === "mx" && !window.PB1MX && document.readyState === "loading") return false; D = new Map(Object.entries({ ...PB1ES, ...(window.PB1MX || {}) })); up = new Map(); low = new Map(); pats = [];
   for (const [k, v] of D) { if (!k.includes("{}")) { up.set(k.toUpperCase(), v); low.set(k[0].toLowerCase() + k.slice(1), v); continue; }
     const bits = k.split("{}"), lit = bits.join("").replace(/[^A-Za-z]/g, "").length, big = bits.reduce((a, b) => b.length > a.length ? b : a, ""); pats.push({ k, v, lit, big, BIG: big.toUpperCase(), re: null }); }
   pats.sort((a, b) => b.lit - a.lit); return true;
@@ -26,6 +26,7 @@ function find(s, d) {
   const caps = UP.test(s) && /[A-Z]{2}/.test(s); if (caps) { v = up.get(s); if (v != null) return v.toUpperCase(); }
   v = low.get(s); if (v != null) return v[0].toLowerCase() + v.slice(1);
   const se = s.split(/(?<=[.!?…✓])\s+/); if (se.length > 1) { const out = []; let i = 0; for (; i < se.length;) { let j = se.length, t = null; for (; j > i; j--) { const x = se.slice(i, j).join(" "); t = D.get(x) ?? (x.endsWith(".") ? D.get(x.slice(0, -1)) : null); if (t != null) break; } if (t == null) break; out.push(/[.!?…✓]$/.test(t) ? t : t + "."); i = j; } if (i >= se.length) return out.join(" "); }
+  if (/^[WL] \d+[–-]\d+/.test(s)) return (s[0] === "W" ? "G" : "P") + s.slice(1);
   if (/^(won|lost)(, (won|lost))*$/.test(s)) return s.replace(/won/g, "ganado").replace(/lost/g, "perdido");
   for (const p of pats) { if (!(caps ? s.includes(p.BIG) : s.includes(p.big))) continue;
     p.re ||= new RegExp("^" + p.k.split("{}").map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("([\\s\\S]*?)") + "$", "i");

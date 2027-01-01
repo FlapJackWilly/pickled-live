@@ -99,3 +99,6 @@ html[data-look=championship] .drl { background:#fff; box-shadow:0 0 0 1px #c6d2e
 html.lux.lux .card.set { overflow:visible; position:relative; } .card.set:has(.dr.op) { z-index:20; }
 @media (min-width:1000px) and (min-height:521px) { html[data-p=account]:not([data-p=index]) body.docked:not(.running,.on) #app:has(.dw) { max-width:none; } .dw { display:grid; grid-template-columns:minmax(330px,420px) minmax(0,1fr); gap:28px; align-items:start; } .dw > .doors { display:block !important; position:sticky; top:96px; margin-top:0; } .rooms { max-width:760px; } .rm .bk { display:none; } .rm > h1.disp { font-size:52px; margin:0 0 6px; } .door[aria-current] { background:rgba(212,245,61,.14); } }
 @media (prefers-reduced-motion:reduce) { .drl { animation:none; } }
+
+/* Spanish */
+@media (min-width:900px) { html[lang|="es"] .dock .plus::after { content:"Llevar marcador"; } html[lang="es-MX"] .dock .plus::after { content:"Llevar la cuenta"; } html[lang|="es"] #hi h1 { font-size:min(4.1vw,64px); } }

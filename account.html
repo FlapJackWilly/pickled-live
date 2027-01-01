@@ -70,7 +70,7 @@
 </style>
 <link rel="stylesheet" href="looks.css?v=2">
 <link rel="stylesheet" href="skin.css?v=4">
-<link rel="stylesheet" href="lux.css?v=2">
+<link rel="stylesheet" href="lux.css?v=3">
 <script src="net.js?v=1"></script>
 <script src="lang.js?v=1"></script>
 <script src="looks.js?v=1"></script>
@@ -144,7 +144,7 @@ const keep = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } c
 const LOOKS = [["broadcast", "Prime Broadcast", "Like a TV sports network, dark with neon."], ["championship", "Championship Court", "White and court blue. Easy to read outside."], ["nextGen", "Next Gen", "Bold color, gradients and round, playful type."]], look = () => LOOKS.find(l => l[0] === window.PB1Look?.now) || LOOKS[0], moves = () => keep.get("pb1.show") ?? !calm;
 const quick = () => keep.get("pb1.quick.last") || {}, setq = (k, v) => keep.set("pb1.quick.last", { ...quick(), [k]: v });
 const everyday = () => [
-  { id: "look", title: "Look and language", line: () => `${PB1Lang.now === "es" ? "Spanish" : "English"}, ${look()[1]}`, html: `<div class="card set">${D.drop("lang", { label: "Language", options: [["en", "English"], ["es", "Español"]], get: () => PB1Lang.now, set: v => PB1Lang.set(v) })}${D.drop("look", { label: "Look", options: LOOKS, get: () => look()[0], set: v => PB1Look.set(v) })}${D.flip("moves", { label: "Animations", note: "Fire, court reveals and the big moments.", get: moves, set: v => keep.set("pb1.show", v) })}</div>` },
+  { id: "look", title: "Look and language", line: () => `${{ en: "English", es: "Spanish", mx: "Mexa" }[PB1Lang.now]}, ${look()[1]}`, html: `<div class="card set">${D.drop("lang", { label: "Language", options: [["en", "English"], ["es", "Español", "Claro y sencillo."], ["mx", "Español bien mexa", "Como hablas con la banda."]], get: () => PB1Lang.now, set: v => PB1Lang.set(v) })}${D.drop("look", { label: "Look", options: LOOKS, get: () => look()[0], set: v => PB1Look.set(v) })}${D.flip("moves", { label: "Animations", note: "Fire, court reveals and the big moments.", get: moves, set: v => keep.set("pb1.show", v) })}</div>` },
   { id: "score", title: "Keeping score", line: () => `To ${quick().to || 11}, ${quick().rally ? "rally" : "side-out"} scoring`, html: `<p class="muted">What a quick game starts with. You can change it before any game.</p><div class="card set">${D.drop("to", { label: "Play to", options: [[11, "11"], [15, "15"], [21, "21"]], get: () => quick().to || 11, set: v => setq("to", v) })}${D.drop("rally", { label: "Scoring", options: [["", "Side-out", "Only the serving side scores. The usual way."], ["1", "Rally", "Every rally is a point."]], get: () => quick().rally ? "1" : "", set: v => setq("rally", v === "1") })}</div>` }];
 const helps = () => ({ id: "help", title: "Help", line: "Tour, guide, rules and contact", html: `<div class="card set">${D.link("./?walk=home", "Show me around", "Learn by tapping")}${D.link("guide.html", "Step-by-step guide", "With pictures")}${D.link("learn.html", "Rules, quiz and drills")}${D.link("switch.html", "Bring your group over")}${D.link("support.html", "Get help")}${D.link("privacy.html", "Privacy")}${D.link("terms.html", "Terms and refunds")}</div>` });
 // Out of free events: what they get by subscribing, and what happens to what they have.
