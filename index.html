@@ -71,13 +71,13 @@
   try {
     const L = localStorage, has = k => L.getItem(k) !== null;
     if (window.PB1App || location.hash || /[?&]([0-9a-f]{8}(&|$)|walk=)/i.test(location.search) || /bot|crawl|spider|preview/i.test(navigator.userAgent)) return;
-    if (["pb1.greeted", "pb1.walked"].some(has)) return;
+    if (["pb1.greeted", "pb1.walked"].some(has)) { if (!has("pb1.lang") && PB1Lang.now !== "en") history.replaceState(null, "", "./?walk=home&new=3"); return; }
     const been = ["pb1.account", "pb1.run.events", "pb1.quick.last"].some(has) || Object.keys(L).some(k => k.startsWith("pickled.checkin."));
     L.setItem("pb1.greeted", "1"); if (has("pb1.greeted")) history.replaceState(null, "", `./?walk=home&new=${been ? 2 : 1}`);
   } catch {}
 })();
 </script>
-<script src="walk.js?v=6"></script>
+<script src="walk.js?v=7"></script>
 </head>
 <body>
 <main id="hi" hidden>
