@@ -114,7 +114,7 @@
 <link rel="stylesheet" href="skin.css?v=4">
 <link rel="stylesheet" href="lux.css?v=3">
 <script src="net.js?v=1"></script>
-<script src="lang.js?v=2"></script>
+<script src="lang.js?v=3"></script>
 <script src="looks.js?v=1"></script>
 <script src="lux.js?v=1"></script>
 <script src="walk.js?v=7"></script>
@@ -134,17 +134,17 @@
 <script src="next.js?v=8"></script>
 <script src="assist.js?v=5"></script>
 <script src="out.js?v=1"></script>
-<script src="pot.js?v=1"></script>
+<script src="pot.js?v=2"></script>
 <script src="playoff.js?v=5"></script>
 <script src="ready.js?v=1"></script>
 <script src="account.js?v=7"></script>
 <script src="show.js?v=4"></script>
-<script src="arena.js?v=4"></script>
+<script src="arena.js?v=5"></script>
 <script src="book.js?v=7"></script>
 <script src="names.js?v=1"></script>
 <script src="signup.js?v=4"></script>
 <script src="results.js?v=1"></script>
-<script src="restart.js?v=3"></script>
+<script src="restart.js?v=4"></script>
 <script>
 (() => {
 // ── Setup ─────────────────────────────────────────────────────────────────────
@@ -1275,7 +1275,7 @@ if (mine()) PB1Account.together({ recent, setRecent: l => store.set("pb1.run.eve
 function tryIt() {
   const NAMES = ["Ed", "Ryan", "Amy", "John", "Sue", "Lou", "Kim", "Max"].map((n, i) => `${n} ${["Lopez", "Torres", "Chen", "Smith", "Park", "Diaz", "Vo", "Reed"][i]}`);
   createScreen();
-  $("name").value = "Practice round robin"; $("loc").value = "Your courts"; $("host").value = "You"; $("rounds").value = "3"; $("pin").value = "1234";
+  const inLang = window.PB1Lang?.t || (s => s); $("name").value = inLang("Practice round robin"); $("loc").value = inLang("Your courts"); $("host").value = "You"; $("rounds").value = "3"; $("pin").value = "1234";
   $("players").value = NAMES.join("\n"); $("players").oninput();
   $("cancel").onclick = e => { e.preventDefault(); location.href = "run.html"; };
   document.body.classList.add("trying");

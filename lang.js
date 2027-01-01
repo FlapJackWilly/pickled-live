@@ -15,7 +15,7 @@ window.PB1Lang = { now, set, which, t: s => s };
 // The other language, at the bottom of every page next to the look.
 addEventListener("DOMContentLoaded", () => { if (window !== top || root.dataset.look0 === "no") return; const had = document.querySelector("[data-lang]"), b = had || document.createElement("button"), pill = document.querySelector(".lk-open"); b.type = "button"; if (!had) b.className = "lk-open lk-lang"; b.setAttribute("translate", "no"); b.lang = now === "en" ? "es" : "en"; b.textContent = now === "en" ? "Español" : "English"; b.onclick = () => now === "en" ? which() : set("en"); if (had) return; if (pill) pill.after(b); else (document.querySelector("main") || document.body).after(b); });
 if (now === "en") return;
-root.lang = now === "mx" ? "es-MX" : "es"; document.write('<script src="es.js?v=2"><\/script>' + (now === "mx" ? '<script src="mx.js?v=2"><\/script>' : ""));
+root.lang = now === "mx" ? "es-MX" : "es"; document.write('<script src="es.js?v=3"><\/script>' + (now === "mx" ? '<script src="mx.js?v=3"><\/script>' : ""));
 
 let D = null, low = null, up = null, pats = null; const memo = new Map(), done = new Set(), typed = new Set(), UP = /^[^a-z]*$/, LET = /[A-Za-z]/;
 function ready() {
