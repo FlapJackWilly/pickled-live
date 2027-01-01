@@ -15,7 +15,7 @@ const st = document.createElement("div"); st.id = "pbstage"; st.hidden = true; s
 const cv = $("#pbgl"), fx = $("#pbfx"), words = $("#pbshow"), f2 = fx.getContext("2d"), scr = document.createElement("canvas"); scr.width = 768; scr.height = 432; const sg = scr.getContext("2d");
 const PA = .46, PB = 1.42, FH = .5625, PH = PA + FH + PB;
 const L = { court: 0, rig0: 0, rig1: 0, rig2: 0, edge: 0, crowd: 0, screen: 1, tint: [1, 1, 1], flash: 0, flashC: [.83, .96, .24], heatT: 0, heatU: 0, smokeT: 0, smokeU: 0, spot: 0, spotY: .75, beat: 0, shade: 0, dim: 0, gold: 0, winT: 0, winU: 0 };
-const rings = []; let W = 1, H = 1, B = {}, t0 = performance.now(), paint = null, bits = [], shake = 0, slow = 0, q = 1.75;
+const rings = []; let W = 1, H = 1, B = {}, t0 = performance.now(), paint = null, bits = [], shake = 0, slow = 0, q = 1.75, qw = 1, heavy = 0;        // a full-width court has four times the dots, so it starts softer and eases off if it has to
 const VS = `#version 300 es
 in vec2 p;out vec2 s;void main(){s=p*.5+.5;gl_Position=vec4(p,0,1);}`, FS = `#version 300 es
 precision highp float;in vec2 s;out vec4 o;
@@ -66,7 +66,7 @@ const names = ["court", "rig0", "rig1", "rig2", "edge", "crowd", "sl"], units = 
 const tex = (i, src, mip) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); if (src) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.uniform1i(u(units[i]), i); return t; };
 const img = s => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = BASE + s; });
 const ready = (async () => { if (!gl) throw Error("no webgl2"); const got = await Promise.all(names.map(n => img(`${n}.webp`))); { gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); names.forEach((_, i) => tex(i, got[i])); tex(7, scr, true); } fit(); })();
-function fit() { W = st.clientWidth; H = st.clientHeight; if (!W || !H) return; const d = Math.min(devicePixelRatio || 1, q); cv.width = W * d; cv.height = H * d; gl?.viewport(0, 0, cv.width, cv.height); const e = Math.min(devicePixelRatio || 1, 2); fx.width = W * e; fx.height = H * e; const sw = Math.max(W / 2, H / PH, W < H ? W * .887 : 0), y = Math.max(H - (FH + PB) * sw, Math.min(PA * sw, H * .19)); B = { x: (W - sw) / 2, y, w: sw, h: sw * FH }; }
+function fit() { W = st.clientWidth; H = st.clientHeight; if (!W || !H) return; const d = Math.min(devicePixelRatio || 1, side.matches && st.classList.contains("under") ? qw : q); cv.width = W * d; cv.height = H * d; gl?.viewport(0, 0, cv.width, cv.height); const e = Math.min(devicePixelRatio || 1, 2); fx.width = W * e; fx.height = H * e; const sw = Math.max(W / 2, H / PH, W < H ? W * .887 : 0), y = Math.max(H - (FH + PB) * sw, Math.min(PA * sw, H * .19)); B = { x: (W - sw) / 2, y, w: sw, h: sw * FH }; }
 new ResizeObserver(fit).observe(st); addEventListener("resize", fit);
 // Paper, embers and steam: small things that move over everything.
 function bit(o) { if (bits.length < 420) bits.push({ a: 1, r: Math.random() * 7, vr: (Math.random() - .5) * 9, p: Math.random() * 7, vp: 4 + Math.random() * 9, t: 0, ...o }); }
@@ -80,7 +80,7 @@ function draw(dt) {
 }
 let last = 0, open = false, ticking = false;
 function frame(now) {
-  if (!open) { ticking = false; return; } requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || .016); if (st.classList.contains("under")) { const busy = L.heatT + L.heatU + L.smokeT + L.smokeU > .01 || rings.length || bits.length || L.flash > .01 || L.spot > .01 || shake > .3; if (now - last < (busy ? 24 : 480)) return; } last = now; if (document.hidden) return; if (dt > .034 && !st.classList.contains("under") && ++slow > 40 && q > 1) { q = Math.max(1, q - .35); slow = 0; fit(); }
+  if (!open) { ticking = false; return; } requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || .016); if (st.classList.contains("under")) { const busy = L.heatT + L.heatU + L.smokeT + L.smokeU > .01 || rings.length || bits.length || L.flash > .01 || L.spot > .01 || shake > .3; if (now - last < (busy ? 24 : 480)) return; if (busy && side.matches && now - last > 42 && now - last < 400 && ++heavy > 7 && qw > .5) { qw = Math.max(.5, qw - .2); heavy = 0; fit(); } } last = now; if (document.hidden) return; if (dt > .034 && !st.classList.contains("under") && ++slow > 40 && q > 1) { q = Math.max(1, q - .35); slow = 0; fit(); }
   const T = (now - t0) / 1000; if (L.court < 1) { sg.setTransform(1, 0, 0, 1, 0, 0); sg.globalAlpha = 1; sg.fillStyle = "#000"; sg.fillRect(0, 0, 768, 432); paint?.(sg, T); }
   shake *= Math.exp(-dt * 7); const sx = calm ? 0 : Math.sin(T * 71) * shake, sy = calm ? 0 : Math.cos(T * 83) * shake; for (const e of [cv, words]) e.style.transform = shake > .3 ? `translate(${sx}px,${sy}px) scale(${1 + shake * .002})` : "";
   if (gl) { if (L.court < 1) { gl.activeTexture(gl.TEXTURE7); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, scr); gl.generateMipmap(gl.TEXTURE_2D); }
