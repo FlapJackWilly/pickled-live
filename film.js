@@ -72,8 +72,8 @@ document.addEventListener("click", e => { if (e.target.closest?.("[data-menu]"))
 
 const signIn = () => { location.href = "account.html?next=film"; };
 async function lobby() {
-  document.body.className = "";
-  app.innerHTML = `${outRow(false)}<div class="card"><h1 class="disp">Film Room</h1><p class="muted">Put up a clip or paste a YouTube link, send one link, and watch it together. Anyone can stop it and draw.</p>${X ? `<div class="rms show" aria-label="Three rooms to pick from">${Object.entries(X.ROOM).map(([k, r]) => `<span><img alt="" src="rooms/${k}.webp?v=1"><b>${r.name}</b></span>`).join("")}</div>` : ""}
+  document.body.className = inApp ? "" : "docked";
+  app.innerHTML = `${outRow(false)}<div class="card"><h1 class="disp">Film Room</h1><p class="muted">Put up a clip or paste a YouTube link, send one link, and watch it together. Anyone can stop it and draw.</p>${X ? `<div class="rms show" aria-label="Three rooms to pick from">${Object.entries(X.ROOM).map(([k, r]) => `<span><picture><source media="(min-width:1000px)" srcset="rooms/${k}-wide.webp?v=1"><img alt="" src="rooms/${k}-card.webp?v=1"></picture><b>${r.name}</b></span>`).join("")}</div>` : ""}
       ${A?.on ? `<button class="btn" id="new">New film room</button>` : `<button class="btn" id="in">Sign up to make a room</button><p class="small muted" style="margin:10px 0 0">It's free. Homies you invite don't need an account.</p>`}
       <form id="jf"><label for="jc">Got a link or code?</label><div class="row"><input id="jc" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste it here" required><button class="btn sm">Join</button></div></form></div><div id="mine"></div>`;
   if ($("in")) $("in").onclick = signIn; if ($("new")) $("new").onclick = () => add(null);

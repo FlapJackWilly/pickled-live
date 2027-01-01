@@ -7,6 +7,8 @@
 if (!window.Show || window.PB1Arena) return;
 const BASE = (document.currentScript?.src || "").replace(/[^/]*$/, "") + "arena/";
 let Stage = null, failed = false;
+// On a computer the court lies on its side: you on the left, them on the right.
+const side = matchMedia("(min-width:1000px) and (min-height:521px) and (min-aspect-ratio:11/10)");
 const build = () => {
 const $ = q => document.querySelector(q), calm = false, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, x) => a + (b - a) * x;
 const st = document.createElement("div"); st.id = "pbstage"; st.hidden = true; st.innerHTML = `<canvas id="pbgl" aria-hidden="true"></canvas><div id="pbshow" role="status"></div><canvas id="pbfx" aria-hidden="true"></canvas>`; document.body.appendChild(st);
@@ -17,7 +19,7 @@ const rings = []; let W = 1, H = 1, B = {}, t0 = performance.now(), paint = null
 const VS = `#version 300 es
 in vec2 p;out vec2 s;void main(){s=p*.5+.5;gl_Position=vec4(p,0,1);}`, FS = `#version 300 es
 precision highp float;in vec2 s;out vec4 o;
-uniform vec2 view;uniform vec4 box;uniform sampler2D c0,r0,r1,r2,ed,cr,sl,film;uniform float T,court,rig0,rig1,rig2,edge,crowd,screen,flash,dim,gold,spot,spotY,beat,shade;uniform vec3 tint,flashC;uniform vec4 heat;uniform vec2 win;uniform vec4 ring[4];uniform vec3 ringC[4];
+uniform vec2 view;uniform vec4 box;uniform sampler2D c0,r0,r1,r2,ed,cr,sl,film;uniform float T,court,rig0,rig1,rig2,edge,crowd,screen,flash,dim,gold,spot,spotY,beat,shade;uniform vec3 tint,flashC;uniform vec4 heat;uniform vec2 win;uniform float wide;uniform vec4 ring[4];uniform vec3 ringC[4];
 const float PA=.46,FH=.5625,PH=2.4425;
 vec3 lin(vec3 c){return pow(c,vec3(2.2));}
 vec3 tone(vec3 x){const float a=.44;return mix(x,a+(1.-a)*(1.-exp(-(x-a)/(1.-a))),step(a,x));}
@@ -38,14 +40,14 @@ vec3 smoke(float x,float y,float k){if(k<.01)return vec3(0);float v=fbm(vec2(x*2
 void main(){
   vec2 px=vec2(s.x,1.-s.y)*view;vec3 col=vec3(0);float a=view.x;
   if(court>0.){                                                       // from above
-    float y=px.y/view.y,top=step(y,.5),ht=top>.5?heat.x:heat.y,sm=top>.5?heat.z:heat.w;float up=(top>.5?.5-y:1.-y)*view.y/a;
+    float fx=px.x/a,y=px.y/view.y,top=wide>.5?step(.5,fx):step(y,.5),ht=top>.5?heat.x:heat.y,sm=top>.5?heat.z:heat.w;float hw=wide>.5?a*.5:a,lx=wide>.5?fract(fx*2.):fx,up=(wide>.5?1.-y:top>.5?.5-y:1.-y)*view.y/hw;
     vec2 u=vec2(px.x/a,y);if(ht>.01){float w=n(vec2(u.x*14.,up*12.-T*5.));u+=vec2(w-.5,0.)*.013*ht*exp(-up*1.5);}
-    float iw=a*1.1128,ih=max(iw*1.947,view.y*1.01);iw=ih/1.947;vec3 c=lin(texture(c0,vec2(.5+(u.x*a-a*.5)/iw,.5+(u.y-.5)*view.y/ih)).rgb);
+    float iw=a*1.1128,ih=max(iw*1.947,view.y*1.01);iw=ih/1.947;float il=a*1.01,iv=max(view.y*1.01,il/1.947);vec3 c=lin(texture(c0,wide>.5?vec2(.5+(u.y-.5)*view.y/iv,.5-(u.x-.5)*a/il):vec2(.5+(u.x*a-a*.5)/iw,.5+(u.y-.5)*view.y/ih)).rgb);
     float g=dot(c,vec3(.3,.6,.1));c=mix(c,vec3(g*1.5,g*.22,g*.035)+vec3(.07,.008,.0),min(1.,ht*(1.35-.45*up)));
-    vec2 q=vec2(px.x/a-.5,(px.y-view.y*spotY)/a);float sp=smoothstep(.62,.12,length(q*vec2(1.,1.15)));c*=mix(1.,.035+sp*(1.45+.35*beat),spot);
+    vec2 q=wide>.5?vec2(fx-(.25+(.74-spotY)*1.064),(y-.5)*view.y/a)*1.7:vec2(px.x/a-.5,(px.y-view.y*spotY)/a);float sp=smoothstep(.62,.12,length(q*vec2(1.,1.15)));c*=mix(1.,.035+sp*(1.45+.35*beat),spot);
     float wn=top>.5?win.x:win.y;c=mix(c,vec3(.42,.6,.03)*(.55+g*3.),wn*.75);
-    c+=flames(px.x/a,up,ht)+vec3(2.2,.8,.15)*sparks(vec2(px.x/a,up),ht)*ht+smoke(px.x/a,up,sm);
-    for(int i=0;i<4;i++){float r=ring[i].z;if(ring[i].w>0.){float d=length(px-ring[i].xy)/a;c+=ringC[i]*ring[i].w*(smoothstep(.09,0.,abs(d-r))*.9+smoothstep(r,0.,d)*.18);}}
+    c+=flames(lx,up,ht)+vec3(2.2,.8,.15)*sparks(vec2(lx,up),ht)*ht+smoke(lx,up,sm);
+    for(int i=0;i<4;i++){float r=ring[i].z;if(ring[i].w>0.){float d=length(px-ring[i].xy)/hw;c+=ringC[i]*ring[i].w*(smoothstep(.09,0.,abs(d-r))*.9+smoothstep(r,0.,d)*.18);}}
     col+=c*court;
   }
   if(court<1.){                                                       // the arena
@@ -82,7 +84,7 @@ function frame(now) {
   const T = (now - t0) / 1000; if (L.court < 1) { sg.setTransform(1, 0, 0, 1, 0, 0); sg.globalAlpha = 1; sg.fillStyle = "#000"; sg.fillRect(0, 0, 768, 432); paint?.(sg, T); }
   shake *= Math.exp(-dt * 7); const sx = calm ? 0 : Math.sin(T * 71) * shake, sy = calm ? 0 : Math.cos(T * 83) * shake; for (const e of [cv, words]) e.style.transform = shake > .3 ? `translate(${sx}px,${sy}px) scale(${1 + shake * .002})` : "";
   if (gl) { if (L.court < 1) { gl.activeTexture(gl.TEXTURE7); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, scr); gl.generateMipmap(gl.TEXTURE_2D); }
-    gl.uniform2f(u("view"), W, H); gl.uniform4f(u("box"), B.x, B.y, B.w, B.h); gl.uniform1f(u("T"), T % 500); for (const k of ["court", "rig0", "rig1", "rig2", "edge", "crowd", "screen", "flash", "dim", "gold", "spot", "spotY", "beat", "shade"]) gl.uniform1f(u(k), L[k]); gl.uniform3f(u("tint"), ...L.tint); gl.uniform3f(u("flashC"), ...L.flashC); gl.uniform4f(u("heat"), L.heatT, L.heatU, L.smokeT, L.smokeU); gl.uniform2f(u("win"), L.winT, L.winU);
+    gl.uniform2f(u("view"), W, H); gl.uniform4f(u("box"), B.x, B.y, B.w, B.h); gl.uniform1f(u("T"), T % 500); for (const k of ["court", "rig0", "rig1", "rig2", "edge", "crowd", "screen", "flash", "dim", "gold", "spot", "spotY", "beat", "shade"]) gl.uniform1f(u(k), L[k]); gl.uniform1f(u("wide"), st.classList.contains("under") && side.matches ? 1 : 0); gl.uniform3f(u("tint"), ...L.tint); gl.uniform3f(u("flashC"), ...L.flashC); gl.uniform4f(u("heat"), L.heatT, L.heatU, L.smokeT, L.smokeU); gl.uniform2f(u("win"), L.winT, L.winU);
     const R = new Float32Array(16), C = new Float32Array(12); rings.splice(0, Math.max(0, rings.length - 4)); rings.forEach((r, i) => { r.t += dt; const k = r.t / r.life; R.set([r.x, r.y, (1 - (1 - Math.min(1, k)) ** 2) * r.far, Math.max(0, 1 - k) * r.a], i * 4); C.set(r.c, i * 3); }); gl.uniform4fv(u("ring"), R); gl.uniform3fv(u("ringC"), C); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   draw(dt);
 }
@@ -99,7 +101,7 @@ return { L, to, wait, dark, rings, confetti, burst, flecks, calm, clamp, mix, EA
 const Old = { ...window.Show }, on = () => Show.on(), warn = e => console.warn("arena:", e), LIME = "#d4f53d", GOLD = "#ffd36b", NAVY = "#0f2a86", F = "Barlow Condensed", now = () => performance.now();
 const css = document.createElement("style"); css.textContent = `#pbstage{position:fixed;inset:0;z-index:60;overflow:hidden;background:#000;color:#fff;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;font:600 16px/1.35 Barlow,system-ui,sans-serif}#pbstage[hidden]{display:none!important}#pbstage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#pbfx{pointer-events:none;z-index:2}#pbshow{position:absolute;inset:0;z-index:1;pointer-events:none}#pbshow>*{position:absolute}#pbshow .c{left:0;right:0;text-align:center;white-space:nowrap}#pbshow .c>span{display:inline-block;transform-origin:50% 50%}
 #pbshow .big{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-style:italic;font-weight:900;line-height:.95}#pbshow .row{border-radius:16px;background:rgba(8,12,40,.92);display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;padding:0 16px;font-weight:700;overflow:hidden}#pbshow .row .big{min-width:34px;text-align:center;color:${LIME}}#pbshow .row div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#pbstage.under{z-index:-1;left:50%;right:auto;width:min(100vw,max(62vh,360px));transform:translateX(-50%)}#pbstage.under{pointer-events:none}`; document.head.appendChild(css);
+#pbstage.under{z-index:-1;left:50%;right:auto;width:min(100vw,max(62vh,360px));transform:translateX(-50%)}#pbstage.under{pointer-events:none}@media (min-width:1000px) and (min-height:521px) and (min-aspect-ratio:11/10){#pbstage.under{width:100vw}}`; document.head.appendChild(css);
 let loading = null; const load = () => loading ||= (async () => { Stage = build(); await Stage.ready; return Stage; })().catch(e => { failed = true; warn(e); throw e; });
 const soon = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error("slow")), ms))]);
 const seen = () => document.hidden ? new Promise(ok => { const f = () => { if (!document.hidden) { document.removeEventListener("visibilitychange", f); setTimeout(ok, 250); } }; document.addEventListener("visibilitychange", f); }) : Promise.resolve();
@@ -195,7 +197,7 @@ function board(state) {
 function hit(from, target) {
   if (!on() || !target) return; target.animate?.([{ transform: "translateY(26%) scale(.7)", opacity: .2 }, { transform: "scale(1.2)", opacity: 1, offset: .5 }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.16,1,.3,1)" });
   if (!bd || !Stage?.open || live) { const r = target.getBoundingClientRect(); return Old.burst(r.left + r.width / 2, r.top + r.height / 2); }
-  const S = Stage, k = from?.dataset.t === "mine" ? "U" : "T", x = S.W / 2, y = S.H * (k === "T" ? .27 : .74), hot = bd.k === k && bd.n >= 3; S.rings.push({ x, y, t: 0, life: hot ? .95 : .7, far: hot ? 1.5 : .95, a: hot ? 1.1 : .75, c: hot ? [1.9, .62, .08] : [.62, .92, .1] }); S.burst(x, y, hot ? 40 : 16, hot ? ["#fff1c2", "#ffb02e", "#ff6a1f"] : ["#fff", LIME], hot ? 1.4 : 1); S.shake(hot ? 6 : 3);
+  const S = Stage, k = from?.dataset.t === "mine" ? "U" : "T", x = side.matches ? S.W * (k === "T" ? .75 : .25) : S.W / 2, y = S.H * (side.matches ? .48 : k === "T" ? .27 : .74), hot = bd.k === k && bd.n >= 3; S.rings.push({ x, y, t: 0, life: hot ? .95 : .7, far: hot ? 1.5 : .95, a: hot ? 1.1 : .75, c: hot ? [1.9, .62, .08] : [.62, .92, .1] }); S.burst(x, y, hot ? 40 : 16, hot ? ["#fff1c2", "#ffb02e", "#ff6a1f"] : ["#fff", LIME], hot ? 1.4 : 1); S.shake(hot ? 6 : 3);
 }
 const caps = { final: 11000, champion: 9500, podium: 9000 };
 for (const k of ["reveal", "checkedIn", "deal", "served", "finish", "podium", "final", "champion"]) Show[k] = (...a) => { try { full(k, M[k], a, caps[k] || 7500); } catch (e) { warn(e); } };
