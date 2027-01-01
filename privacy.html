@@ -23,15 +23,16 @@
   .card strong { color:var(--lime); }
   a { color:var(--lime); }
   footer { color:var(--muted); font-size:.9rem; margin-top:44px; }
+  .date button { border:0; background:none; padding:10px 6px; font:inherit; color:var(--lime); text-decoration:underline; cursor:pointer; }
 </style>
 </head>
 <body>
-<main>
+<main id="en">
   <h1>PB<span>1</span> Privacy Policy</h1>
-  <p class="date">Effective December 29, 2026</p>
+  <p class="date">Effective January 1, 2027. <button type="button" data-to="es" lang="es">Leer en español</button></p>
 
   <div class="card">
-    <strong>The short version:</strong> Playing, scoring and stats work without an account. PB1 has no ads and no analytics, and nothing is sold. Your players, matches, events and coaching notes stay on your devices and, if you use iCloud, in your own private iCloud account. Nothing is shared with other people unless you choose to share it, for example by broadcasting a live score, turning on a shared event album or sending a card to a friend.
+    <strong>The short version:</strong> Playing, scoring and stats work without an account. PB1 has no ads and no third-party analytics, and nothing is sold. Your players, matches, events and coaching notes stay on your devices and, if you use iCloud, in your own private iCloud account. Nothing is shared with other people unless you choose to share it, for example by broadcasting a live score, turning on a shared event album, running an event on the web or sending a card to a friend.
   </div>
 
   <h2>Information stored on your device</h2>
@@ -72,11 +73,13 @@
     <li>Your email address, used to send your sign-in code</li>
     <li>Your plan, and which personal code you used, if any. The person who made the code can see the email that used it</li>
     <li>How many events you've started, and whether you asked to hear about subscriptions</li>
-    <li>A short summary of each event for PB1's owner: its name, time, place and organizer, how many people played and how far it got. It doesn't include player names or contacts</li>
     <li>If you pay: which plan or passes you have, when it renews, and the ID Stripe gave you. Stripe handles the payment and keeps your card details. PB1 never sees them</li>
     <li>The events you run and their PINs, and a link to your list of players and results, so they're there on your other devices</li>
   </ul>
   <p>This is kept with Supabase, our database provider. Sign-in emails go through Resend. We don't sell it or use it for ads. You can delete your account at any time from the account page, which also deletes your saved player list.</p>
+
+  <h2>Event summaries</h2>
+  <p>When an event is run on playpb1.com, or in the app in a way that web players or a web account connect to it, PB1's owner may get a short summary by email: the event's name, time and place, the organizer and their account email, how many people played and how far it got. It doesn't include players' names or contact details. It's sent through Resend and used to keep PB1 running and to help organizers.</p>
 
   <h2>Linking the app with playpb1.com</h2>
   <p>When you sign in to a PB1 account in the app, it links with playpb1.com unless you switch that off on the sign-in screen or later in Settings. While it's linked, PB1 keeps a copy of your name and skill level, your homies' names and levels, your finished games and your events in your account, so you can see them at playpb1.com. Phone numbers, emails, photos, notes, heart rate and videos are not included. Turning it off deletes that copy. Games and homies you add at playpb1.com are kept the same way.</p>
@@ -121,5 +124,109 @@
 
   <footer>© 2026 PB1</footer>
 </main>
+<main id="es" lang="es" hidden>
+  <h1>Política de privacidad de PB<span>1</span></h1>
+  <p class="date">Vigente a partir del 1 de enero de 2027. <button type="button" data-to="en">Read in English</button></p>
+
+  <div class="card">
+    <strong>En resumen:</strong> Usted puede jugar, llevar el marcador y consultar estadísticas sin tener una cuenta. PB1 no muestra anuncios, no utiliza servicios de análisis de terceros y no vende información. Sus jugadores, partidos, eventos y notas de entrenamiento permanecen en sus dispositivos y, si usa iCloud, en su propia cuenta privada de iCloud. Nada se comparte con otras personas a menos que usted decida hacerlo, por ejemplo, al transmitir un marcador en vivo, activar un álbum compartido de un evento, organizar un evento en la web o enviar una tarjeta a un amigo.
+  </div>
+
+  <h2>Información guardada en su dispositivo</h2>
+  <p>PB1 guarda lo siguiente en su iPhone y Apple Watch:</p>
+  <ul>
+    <li>Los jugadores («compas») que usted agrega: nombres, fotos y el nivel que les asigna</li>
+    <li>Partidos, marcadores, eventos, resultados y fotos de eventos</li>
+    <li>Contenido de la pestaña Coach: datos de alumnos, diagramas de jugadas y videos de ejercicios</li>
+    <li>Ajustes, como el enlace de calendario de CourtReserve que usted pegue</li>
+  </ul>
+  <p>Si ha iniciado sesión en iCloud, PB1 también guarda una copia de esta información en su cuenta privada de iCloud (CloudKit de Apple) para mantenerla sincronizada entre sus dispositivos. Solo usted puede ver sus datos privados de iCloud; nosotros (el desarrollador) no podemos verlos. Las fotos y los videos que agregue permanecen en el dispositivo. Puede desactivar iCloud para PB1 en Ajustes del iPhone → [su nombre] → iCloud.</p>
+
+  <h2>Apple Watch</h2>
+  <p>Los partidos que anota en el Apple Watch se envían directamente a su iPhone mediante Watch Connectivity de Apple. Si su teléfono está fuera de alcance, el reloj los conserva hasta que pueda sincronizarlos. Durante un partido, el reloj puede leer su frecuencia cardiaca para mostrarla en el marcador en vivo. El dictado de nombres de jugadores en el reloj lo procesa el reconocimiento de voz de Apple.</p>
+
+  <h2>Marcadores en vivo (solo cuando usted los activa)</h2>
+  <p>Cuando comparte un partido en vivo, PB1 lo guarda en iCloud de Apple (CloudKit) para que otras personas puedan seguirlo en la app o con un enlace web. Un partido compartido puede incluir:</p>
+  <ul>
+    <li>El marcador, el número de juegos y quién está sacando</li>
+    <li>Los nombres de los equipos o jugadores, el nombre de la cancha y el nombre del anfitrión que usted haya escrito</li>
+    <li>Su frecuencia cardiaca, si el partido se anota en el Apple Watch</li>
+    <li>Su ubicación aproximada, únicamente si usted decide mostrar el partido en el tablero de juego abierto cercano</li>
+  </ul>
+  <p>Cualquier persona que tenga el código o el enlace del partido puede verlo. Los usuarios de PB1 que estén cerca pueden ver los partidos cercanos. La transmisión en vivo está desactivada a menos que usted la active, y puede dejar de compartir en cualquier momento. Los partidos compartidos antiguos se eliminan automáticamente.</p>
+
+  <h2>Álbumes compartidos de eventos (solo cuando usted los activa)</h2>
+  <p>Cada evento tiene un álbum de fotos que permanece en su teléfono. Si activa el <em>Álbum compartido</em> de un evento, las fotos que agregue se guardan en iCloud de Apple (CloudKit) con su nombre de pila y la hora en que se tomó cada foto, para que todas las personas que tengan ese evento en PB1 puedan verlas y guardarlas. Solo pueden encontrar el álbum si tienen ese evento, el cual les proporciona un organizador o un contacto. Si elimina una foto suya, esta se retira del álbum compartido.</p>
+
+  <h2>Enlaces de eventos (solo cuando usted comparte uno)</h2>
+  <p>Un organizador puede compartir un enlace a la página de un evento, que cualquier persona puede abrir sin la app. Al compartirlo, se guardan en iCloud de Apple (CloudKit) el nombre, la hora y el lugar del evento, el nombre de pila del anfitrión, los nombres de pila de los jugadores invitados y de quienes participan, y las posiciones. Cualquier persona que tenga el enlace puede ver esa página. Las respuestas desde la página se envían como mensajes de texto comunes. El organizador puede retirar la página en cualquier momento con la opción para dejar de compartir el enlace.</p>
+
+  <h2>Clima en playpb1.com</h2>
+  <p>Si toca Clima en la página de inicio, su navegador le pedirá permiso para compartir su ubicación. Una versión redondeada de esta se envía al Servicio Meteorológico Nacional de Estados Unidos para obtener el pronóstico. PB1 no la recibe, y el pronóstico se guarda únicamente en su navegador.</p>
+
+  <h2>Cuentas web (para organizadores)</h2>
+  <p>Usted se registra con su correo electrónico para organizar sus propios eventos en playpb1.com. Los jugadores, los espectadores y los ayudantes que tengan el PIN de un organizador no necesitan una cuenta. Cuando se registra, guardamos:</p>
+  <ul>
+    <li>Su correo electrónico, que se usa para enviarle su código de acceso</li>
+    <li>Su plan y, en su caso, el código personal que utilizó. La persona que creó el código puede ver el correo que lo usó</li>
+    <li>Cuántos eventos ha iniciado y si pidió recibir información sobre suscripciones</li>
+    <li>Si realiza un pago: el plan o los pases que tiene, la fecha de renovación y el identificador que le asignó Stripe. Stripe procesa el pago y conserva los datos de su tarjeta. PB1 nunca los ve</li>
+    <li>Los eventos que organiza y sus PIN, así como un enlace a su lista de jugadores y resultados, para que estén disponibles en sus otros dispositivos</li>
+  </ul>
+  <p>Esta información se guarda en Supabase, nuestro proveedor de base de datos. Los correos de acceso se envían por medio de Resend. No la vendemos ni la usamos para publicidad. Puede eliminar su cuenta en cualquier momento desde la página de su cuenta, lo que también elimina su lista guardada de jugadores.</p>
+
+  <h2>Resúmenes de eventos</h2>
+  <p>Cuando se organiza un evento en playpb1.com, o desde la app de manera que jugadores o una cuenta web se conecten a él, el propietario de PB1 puede recibir por correo un resumen breve: el nombre, la hora y el lugar del evento, el organizador y el correo de su cuenta, cuántas personas jugaron y hasta dónde avanzó. El resumen no incluye los nombres ni los datos de contacto de los jugadores. Se envía por medio de Resend y se usa para mantener PB1 en funcionamiento y ayudar a los organizadores.</p>
+
+  <h2>Vinculación de la app con playpb1.com</h2>
+  <p>Cuando inicia sesión con una cuenta de PB1 en la app, esta se vincula con playpb1.com a menos que usted lo desactive en la pantalla de inicio de sesión o posteriormente en Ajustes. Mientras esté vinculada, PB1 guarda en su cuenta una copia de su nombre y nivel, los nombres y niveles de sus compas, sus partidos terminados y sus eventos, para que pueda verlos en playpb1.com. No se incluyen números de teléfono, correos electrónicos, fotos, notas, frecuencia cardiaca ni videos. Al desactivarla se elimina esa copia. Los partidos y compas que agregue en playpb1.com se guardan de la misma manera.</p>
+
+  <h2>Sala de video</h2>
+  <p>Cualquier persona que tenga el enlace de la sala puede ver los videos que usted suba, así como los nombres, notas y dibujos de todos. Suba únicamente videos con los que estén de acuerdo las personas que aparecen en ellos. Las salas se cierran después de 14 días y sus videos se eliminan posteriormente. La persona que creó una sala puede eliminarla en cualquier momento.</p>
+  <p>Una sala también puede reproducir un video de YouTube. Este se reproduce en el reproductor propio de YouTube (YouTube API Services), por lo que YouTube puede saber que usted lo está viendo, conforme a la <a href="https://policies.google.com/privacy?hl=es">política de privacidad de Google</a> y los <a href="https://www.youtube.com/t/terms?hl=es">Términos del Servicio de YouTube</a>. PB1 guarda únicamente el enlace y el título del video, y los elimina junto con la sala.</p>
+
+  <h2>Inscripciones a eventos en la web</h2>
+  <p>Cuando se inscribe en un evento, su nombre de pila y la inicial de su apellido aparecen en la página del evento para cualquier persona que tenga el enlace. Su nombre completo y el teléfono, correo electrónico o nota que agregue se entregan únicamente al organizador y a los ayudantes que tengan el PIN del evento. Ellos pueden usarlos para llevar a cabo el evento y comunicarse con usted al respecto. Si cancela su inscripción, todo excepto su nombre se borra de inmediato. La lista completa se borra aproximadamente 30 días después del evento.</p>
+  <p>Si un evento tiene costo, el enlace de pago dirige a la página del propio organizador en Venmo, Cash App, PayPal o Stripe. PB1 no recibe ni ve el pago.</p>
+
+  <h2>Juegos rápidos en la web</h2>
+  <p>Un juego rápido permanece en su navegador a menos que toque la opción para compartirlo en vivo. En ese caso, cualquier persona que tenga el enlace puede ver los nombres de los jugadores y el marcador.</p>
+
+  <h2>Compartir con personas cercanas</h2>
+  <p>La función de acercar los teléfonos, los códigos QR y AirDrop envían tarjetas y resultados directamente entre dispositivos mediante las funciones de Bluetooth, Wi-Fi e Interacción Cercana de Apple. Estos datos no pasan por nuestros servidores. PB1 solicita permiso de Red Local e Interacción Cercana únicamente para que esto funcione.</p>
+
+  <h2>Cámara, fotos y micrófono</h2>
+  <p>PB1 usa la cámara y la fototeca solo cuando usted toma o elige una foto o un video, como fotos de jugadores, fotos grupales de eventos y videos de ejercicios de Coach. Estos permanecen en su dispositivo a menos que usted los comparta, por ejemplo, al adjuntar una foto grupal a un mensaje con resultados.</p>
+
+  <h2>Face ID</h2>
+  <p>La pestaña Coach puede bloquearse con Face ID o con su código. Apple realiza esta verificación; PB1 nunca recibe los datos de su rostro ni su código.</p>
+
+  <h2>Búsqueda de canchas</h2>
+  <p>Cuando busca canchas, la zona de búsqueda (un punto en el mapa, no su identidad) se envía a Apple Maps y al servicio público de datos de canchas de OpenStreetMap (Overpass) para encontrarlas. Las canchas que usted agregue permanecen en su dispositivo.</p>
+
+  <h2>Otros sitios web y servicios</h2>
+  <p>PB1 puede abrir CourtReserve, PickleballTournaments.com y otros sitios de torneos dentro de la app. Cuando usa esos sitios, se aplican sus propias políticas de privacidad. PB1 no recopila sus datos de acceso a esos servicios.</p>
+
+  <h2>Pruebas (TestFlight)</h2>
+  <p>Si prueba PB1 mediante TestFlight, Apple puede compartir con el desarrollador los informes de fallos y los comentarios que usted envíe, según se describe en los términos de TestFlight de Apple.</p>
+
+  <h2>Menores de edad</h2>
+  <p>PB1 no está dirigida a menores de 13 años. Los entrenadores que agreguen alumnos menores deben conservar únicamente la información que necesiten. Esa información permanece en el dispositivo del entrenador.</p>
+
+  <h2>Cambios</h2>
+  <p>Si esta política cambia, actualizaremos esta página y la fecha de vigencia que aparece arriba.</p>
+
+  <h2>Contacto</h2>
+  <p>Si tiene preguntas, comuníquese con el desarrollador de PB1 por medio de <a href="https://github.com/FlapJackWilly">GitHub (FlapJackWilly)</a> o con la opción de comentarios de TestFlight.</p>
+
+  <footer>© 2026 PB1</footer>
+</main>
+<script>
+// English, or formal Spanish for anyone using PB1 in Spanish.
+(() => { let l = null; try { l = localStorage.getItem("pb1.lang"); } catch {} const q = new URLSearchParams(location.search).get("lang");
+  const show = es => { document.getElementById("es").hidden = !es; document.getElementById("en").hidden = es; document.documentElement.lang = es ? "es" : "en"; document.title = es ? "Política de privacidad de PB1" : "PB1 Privacy Policy"; };
+  show(q ? /^(es|mx)/.test(q) : l ? l !== "en" : /^es\b/i.test(navigator.language || ""));
+  document.querySelectorAll("[data-to]").forEach(b => b.onclick = () => { show(b.dataset.to === "es"); scrollTo(0, 0); }); })();
+</script>
 </body>
 </html>
