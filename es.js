@@ -2557,4 +2557,5 @@ window.PB1ES = {"PB1 · Your account":"PB1 · Tu cuenta",
 "Bronze":"Bronce",
 "{} shut out {}, {} to {}.":"Blanqueada de {} a {}, {} a {}.",
 "In games to 11 or 15, each team usually gets two one-minute timeouts; in games to 21, three.":"En juegos a 11 o 15, cada equipo suele tener dos tiempos fuera de un minuto; en juegos a 21, tres.",
-"Send Round {}?":"¿Enviar la ronda {}?"};
+"Send Round {}?":"¿Enviar la ronda {}?",
+"Send the message in":"Manda el mensaje en"};
